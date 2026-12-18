@@ -540,14 +540,27 @@ function initialize(stage,wells,plate){
   const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...origin,1];
   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:at.map((v,i)=>v+(i===0?rect.left:rect.top)),mouth:spout.map((v,i)=>v+(i===0?rect.left:rect.top))};
  }
+ // Compare the bristle tip, not the handle, against the projected marble back edge.
+ const tableBack=-5.50, tableHeight=-.925;
+ function tableBackY(x){
+  if(!proj)return NaN;
+  const r=stage.getBoundingClientRect(),a=project(-9.15,tableHeight,tableBack),b=project(9.15,tableHeight,tableBack);
+  return r.top+a[1]+(b[1]-a[1])*((x-r.left-a[0])/(b[0]-a[0]));
+ }
+ function heldBrushPose(x,y,pan){
+  const down=toolPose("oil",x,y,true,pan);
+  if(!down)return null;
+  const headUp=down.screen[1]<tableBackY(down.screen[0]);
+  return {...(headUp?toolPose("oil",x,y,false,pan):down),headUp};
+ }
  function panNear(x,y){
   const p=planeAt(x,y,.18);
   return !!p&&window.Takoyaki.panWorkArea(p.x,p.z);
  }
  function panAt(x,y){const p=planeAt(x,y,.18);return p&&window.Takoyaki.panContains(p.x,p.z)?p:null;}
  function tableAt(x,y){
-  const p=planeAt(x,y,-.925);
-  return !!p&&Math.abs(p.x)<=9.15&&Math.abs(p.z-.05)<=5.55;
+  const p=planeAt(x,y,tableHeight);
+  return !!p&&Math.abs(p.x)<=9.15&&p.z>=tableBack&&p.z<=5.60;
  }
  function plateAt(x,y){
   const p=planeAt(x,y,-.55);
@@ -953,7 +966,7 @@ for(let i=0;i<8;i++){
     }
   }
   if(hand){
-    const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?toolPose(hand.kind,hand.x,hand.y,hand.inside,pan):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside)):null;
+    const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside)):null;
     if(pose){
      if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part);
      else if(hand.kind==="fork")heldModel=part=>forkModel(pose.group,part);
@@ -967,7 +980,7 @@ for(let i=0;i<8;i++){
       }
      }
     }
-    stage.dataset.bottlePose=hand.kind==="oil"?(hand.inside?"brush":"hold"):(hand.inside?"pour":"upright");
+    stage.dataset.bottlePose=hand.kind==="oil"?(pose?.headUp?"head-up":"head-down"):(hand.inside?"pour":"upright");
     if(pose){
      stage.dataset.toolGrip=[hand.x,hand.y].map(v=>v.toFixed(2)).join(",");
      stage.dataset.toolOutlet=(pose.mouth||pose.screen).map(v=>v.toFixed(2)).join(",");
@@ -1032,7 +1045,7 @@ for(let i=0;i<8;i++){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,tableBackY,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

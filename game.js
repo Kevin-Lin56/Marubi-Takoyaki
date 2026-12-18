@@ -473,7 +473,7 @@ function heldKind(spec){return spec.kind==="dress"?spec.value||condiment.value:s
 function showPickup(spec,x,y,work){
  if(containerTool(spec.kind)){
   const kind=heldKind(spec), visible=handModel(kind,x,y,work);
-  ghost.hidden=visible;ghost.dataset.toolKind=kind;ghost.dataset.shape="held-bottle";ghost.dataset.action=handBottle?.inside?"pour":"hold";
+  ghost.hidden=visible;ghost.dataset.toolKind=kind;ghost.dataset.shape="held-bottle";ghost.dataset.action=kind==="oil"?(y+24<stage.getBoundingClientRect().top+stage.getBoundingClientRect().height*.22?"hold":"pour"):(handBottle?.inside?"pour":"hold");
   ghost.style.left=x+"px";ghost.style.top=y+"px";
   let art=ghost.querySelector(".held-bottle");
   if(!art){art=document.createElement("span");art.className="held-bottle";ghost.append(art);}
