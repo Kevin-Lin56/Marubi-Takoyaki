@@ -1,0 +1,795 @@
+"use strict";
+(function(root){
+const TAU=2*Math.PI, ambient=24, MAX_HEAT=250, PREHEAT=220, CHAR_HEAT=15.5, SMOKE_SECONDS=5;
+const ingredients=Object.freeze(["octo","cabbage","onion","scallion"]);
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), approach=(x,y,dt,tau)=>x+(y-x)*-Math.expm1(-dt/tau);
+const position=i=>[(i%4-1.5)*2.10,i<4?-1.10:1.00];
+const panContains=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=4.19&&Math.abs(z)<=2.15;
+function panLanding(x,z){
+ if(!panContains(x,z))return {i:-1,r:Infinity,inside:false};
+ let i=0,best=Infinity;
+ for(let j=0;j<8;j++){const [a,b]=position(j),d=(a-x)**2+(b-z)**2;if(d<best){i=j;best=d;}}
+ return {i,r:Math.sqrt(best),inside:best<.932*.932};
+}
+// One elliptical half-sphere for solid and liquid contact, iron mesh and clipping.
+const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
+function wellFloor(r){return WELL.lip-WELL.depth*Math.sqrt(Math.max(0,1-(r/WELL.radius)**2));}
+function wellFill(fraction){
+ const f=clamp(fraction,0,1);let a=0,b=1;
+ if(f>0&&f<1)for(let i=0;i<14;i++){
+  const h=(a+b)*.5;
+  if(h*h*(3-h)*.5<f)a=h;else b=h;
+ }
+ const h=f===0?0:f===1?1:(a+b)*.5;
+ return {radius:WELL.radius*Math.sqrt(h*(2-h)),y:WELL.lip-WELL.depth*(1-h)};
+}
+function wellPools(pan,spots){
+ const pools=new Map();
+ for(const s of spots){
+  if(!s.well||!((s.settle||0)>.0005)||pan[s.j]?.served)continue;
+  const k=s.j+':'+s.k, v=pools.get(k)||{j:s.j,k:s.k,mass:0};
+  v.mass+=s.mass*s.settle;pools.set(k,v);
+ }
+ for(let j=0;j<pan.length;j++){
+  const p=pan[j], mass=p.wellInflow||0;
+  if(mass<=.0005||p.gel>=.30||p.turns||p.served)continue;
+  const k=j+':batter', v=pools.get(k)||{j,k:"batter",mass:0};
+  v.mass+=mass;pools.set(k,v);
+ }
+ return Array.from(pools.values(),v=>{
+  const f=clamp(v.mass/(v.k==="batter"?1.05:v.k==="oil"?.78:1.03),0,1);
+  // Early fill rises from the deepest point; upper walls open faster per unit of height.
+  const {radius,y}=wellFill(f);
+  return {...v,radius:Math.min(.935,radius),y:Math.min(WELL.lip+.004,y+.012)};
+ });
+}
+function heatIngredient(s,iron,d,coated=false){
+ if(!ingredients.includes(s.key))return;
+ const h=clamp((iron-(coated?58:52))/154,0,1);
+ const rate=({octo:.086,cabbage:.104,onion:.097,scallion:.118})[s.key];
+ s.cooked=clamp((s.cooked||0)+d*h*rate*(coated?.82:1),0,1);
+ const dry=clamp((iron-(coated?190:166))/79,0,1);
+ s.toast=clamp((s.toast||0)+d*dry*.085*clamp((s.cooked-.65)/.35,0,1),0,1);
+}
+const materials=Object.freeze({
+ batter:{phase:"liquid",viscosity:.75},oil:{phase:"liquid",viscosity:.20},
+ sauce:{phase:"liquid",viscosity:.64},mayo:{phase:"liquid",viscosity:.94},mustard:{phase:"liquid",viscosity:.81},
+ octo:{phase:"solid",restitution:.42,friction:.20},cabbage:{phase:"solid",restitution:.17,friction:.42},onion:{phase:"solid",restitution:.28,friction:.32},
+ scallion:{phase:"solid",restitution:.23,friction:.36},nori:{phase:"solid",restitution:.12,friction:.52},bonito:{phase:"solid",restitution:.12,friction:.53},
+ cheese:{phase:"solid",restitution:.19,friction:.45},mentaiko:{phase:"solid",restitution:.13,friction:.54},sesame:{phase:"solid",restitution:.33,friction:.26}
+});
+const SCRAPER_RADIUS=.32;
+const WIPE_W=100,WIPE_H=52,WIPE_DX=8.38/WIPE_W,WIPE_DZ=4.30/WIPE_H;
+const spillAngle=(p,i)=>{
+ const [x,z]=position(i), dir=p.spillVector||[0,0], len=Math.hypot(...dir);
+ let a=len>.06?Math.atan2(dir[1],dir[0]):p.seed*TAU;
+ const nx=Math.cos(a),nz=Math.sin(a);
+ // An outlet near the raised rim bends sideways instead of drawing off the iron.
+ if(!panContains(x+nx*1.25,z+nz*1.25)){
+  const vx=Math.abs(x+nx*1.25)>4.12?-.31*Math.sign(x):nx;
+  const vz=Math.abs(z+nz*1.25)>2.08?-.31*Math.sign(z):nz;
+  a=Math.atan2(vz,vx);
+ }
+ return a;
+};
+function spillProfile(p,i){
+ const mass=p.overflow;
+ if(p.served||mass<=.012)return null;
+ const run=p.spillReach??Math.min(.82,mass*.95), gel=p.gel||0;
+ return {angle:spillAngle(p,i),run,body:clamp(mass/.83,0,1),gloss:.39+(1-gel)*.46};
+}
+// Every overflow outlet owns its original tabletop direction. A fresh pour can
+// feed a new outlet, but it may never steer the puddle from a previous pour.
+const SPILL_SECTORS=12, SPILL_SECTOR=TAU/SPILL_SECTORS;
+function recordSpill(p,i,dx,dz,amount){
+ if(!(amount>0))return;
+ const lanes=p.spillLanes??=[];
+ const major=lanes.reduce((best,q)=>!best||q.mass>best.mass?q:best,null);
+ const directed=Math.hypot(dx,dz)>.095;
+ const angle=directed?spillAngle({seed:p.seed,spillVector:[dx,dz]},i):major?.angle??spillAngle(p,i);
+ const index=(Math.round(angle/SPILL_SECTOR)+SPILL_SECTORS)%SPILL_SECTORS;
+ let lane=lanes.find(x=>x.index===index);
+ if(!lane){lane={index,angle,mass:0,run:0};lanes.push(lane);}
+ lane.mass+=amount;
+}
+function spillProfiles(p,i){
+ const baseline=spillProfile(p,i);if(!baseline)return [];
+ if(!p.spillLanes?.length)return [baseline];
+ return p.spillLanes.filter(v=>v.mass>.008).map(v=>({angle:v.angle,run:v.run,body:clamp(v.mass/.53,0,1),gloss:baseline.gloss}));
+}
+function advanceSpill(p,dt,i){
+ if(p.overflow<=.012||p.served){p.spillReach=0;p.spillLanes=[];return;}
+ const gel=p.gel||0, spread=clamp(p.overflow/.92,0,1);
+ const target=.025+spread*.96;
+ const prev=p.spillReach||0;
+ p.spillReach=approach(prev,target,dt*(target>prev?Math.pow(1-gel,1.8):1),.47/(1+spread*.58));
+ const [dx,dz]=p.spillVector||[0,0];
+ const lanes=p.spillLanes??=[], total=lanes.reduce((sum,v)=>sum+v.mass,0);
+ if(total+1e-6<p.overflow)recordSpill(p,i,dx,dz,p.overflow-total);
+ else if(total>p.overflow+1e-6)for(const v of lanes)v.mass*=p.overflow/total;
+ for(const v of lanes){
+  const m=clamp(v.mass/.72,0,1), run=.02+m*.91;
+  v.run=approach(v.run,run,dt*(run>v.run?Math.pow(1-gel,1.8):1),.45/(1+m*.53));
+ }
+
+}
+
+const DEFAULT_HEAT=0;
+const setpointHeat=value=>Number.isFinite(value)?clamp(value,0,MAX_HEAT):0;
+const atHeat=old=>ambient+(old-ambient)*(MAX_HEAT-ambient)/(225-ambient);
+// Project signed motion onto the workbench axes. Right/down move the top surface right/down.
+function dragRoll(dx,dy,width,yaw=0){
+ const scale=Math.PI/Math.max(25,width*.48),a=yaw*Math.PI/180, heading=Math.atan2(.68*Math.sin(a),.78*Math.cos(a));
+ const horizontal=dx*.85;
+ return [(dy*Math.cos(heading)+horizontal*Math.sin(heading))*scale,(dy*Math.sin(heading)-horizontal*Math.cos(heading))*scale];
+}
+const cross3=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=v=>{const l=Math.hypot(...v)||1;return v.map(t=>t/l);};
+const around=(axis,a)=>[...unit(axis).map(t=>t*Math.sin(a*.5)),Math.cos(a*.5)];
+function multiplyQ(a,b){
+ const v=a.slice(0,3),u=b.slice(0,3),c=cross3(v,u);
+ return unit([...c.map((x,i)=>x+a[3]*u[i]+b[3]*v[i]),a[3]*b[3]-v.reduce((n,x,i)=>n+x*u[i],0)]);
+}
+const fromSpin=(s)=>multiplyQ(around([1,0,0],s[0]),around([0,0,1],s[1]));
+function rotateQ(v,q,inverse=false){
+ const a=q.slice(0,3).map(t=>inverse?-t:t), t=cross3(a,v).map(x=>2*x), u=cross3(a,t);
+ return v.map((x,i)=>x+q[3]*t[i]+u[i]);
+}
+function blendOrientation(a,b,t){
+ const sign=a.reduce((n,x,i)=>n+x*b[i],0)<0?-1:1;
+ return unit(a.map((v,i)=>v*(1-t)+sign*b[i]*t));
+}
+function cameraRollFrame(vector){
+ const facing=unit(vector),right=unit(cross3([0,1,0],facing));
+ return {facing,right,up:cross3(facing,right)};
+}
+function dragOrientation(dx,dy,width,frame=cameraRollFrame([0,.60,.78])){
+ const distance=Math.hypot(dx,dy);
+ if(!Number.isFinite(distance)||distance===0)return {axis:[1,0,0],angle:0};
+ const tangent=frame.right.map((x,i)=>x*dx-frame.up[i]*dy);
+ return {axis:unit(cross3(frame.facing,tangent)),angle:.76*Math.PI*distance/Math.max(25,width*.48)};
+}
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function trackRounding(p,before,after){
+ const old=rotateQ([0,-1,0],before,true), next=rotateQ([0,-1,0],after,true);
+ const track=p.roundTrack??={anchor:old,seen:[old]};
+ const gel=p.gel||0, warmth=clamp((Math.max(...p.heat)-1.75)/7.4,0,1);
+ // Keep a contact normal anchor, not a distance counter: shaking back and forth has no reward.
+ if(gel<.27&&warmth<.22){track.anchor=next;return;}
+ if(dot3(track.anchor,next)>.785)return;
+ track.anchor=next;
+ if(track.seen.some(v=>dot3(v,next)>.875)||track.seen.length>=18)return;
+ track.seen.push(next);
+ p.shapeWork=Math.min(1,(p.shapeWork||0)+.155*(.47+.41*gel+.12*warmth));
+}
+function rotateBy(p,axis,angle){
+ const before=p.orientation||fromSpin(p.spin);
+ p.orientation=multiplyQ(around(axis,angle),before);
+ trackRounding(p,before,p.orientation);
+ const face=rotateQ([0,1,0],p.orientation)[1],next=face<-.14?1:face>.14?0:p.side;
+ if(next!==p.side){p.side=next;p.turns++;}
+}
+const newPan=()=>Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],seed:Math.random()}));
+// Cooked dough and ingredients share the same local pose, including when the shell is half open.
+function doughPose(p){
+ const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=fill/1.05,roundness=p.roundness||0;
+ const base=(.22+.67*Math.pow(amount,.48))*(1-.12*gel);
+ const size=base+(.45+fill*.42-base)*form,pool=-.36+.41*amount;
+ const thickness=.032+amount*.112+gel*(.045+amount*.061),height=thickness+(.43+fill*.12)*form;
+ const y=pool-.077+(.40-pool)*form+gel*.025;
+ const spin=p.spin, orientation=p.visualOrientation||p.orientation||fromSpin(spin);
+ const open=p.half?1:p.turns&&p.seam>0?Math.max(0,1-(p.closing||0)*1.67):0;
+ if(open>.12){
+  const sz=.61+.21*fill, blend=clamp((open-.12)/.44,0,1);
+  const mix=(a,b)=>a+(b-a)*blend;
+
+  return {fill,form,gel,roundness,open,skinRadius:mix(1,.84),y:mix(y,y+.13+.13*open),z:-.24*open*blend,scale:[mix(size,sz),mix(height,.68+.12*open),mix(size*(1+.09*Math.sin(p.seed*8)),sz*.96)],orientation};
+ }
+ const rawScale=[size,height,size*(1+.09*Math.sin(p.seed*8))], radius=Math.cbrt(rawScale[0]*rawScale[1]*rawScale[2]);
+ const even=roundness*.84;
+ // Move toward the equivalent round volume, preserving slight handmade irregularity.
+ const scale=rawScale.map(v=>v*(1-even)+radius*even);
+ return {fill,form,gel,roundness,open,skinRadius:1,y:y+.26*(scale[1]-height),z:0,scale,orientation};
+}
+// R = Rx * Rz; inverse rotates world-relative contacts back into dough coordinates.
+function doughRotate(v,spin,inverse=false){
+ const [x,y,z]=v,[a,b]=spin,c=Math.cos(a),s=Math.sin(a),k=Math.cos(b),j=Math.sin(b);
+ if(inverse){const u=c*y+s*z;return [k*x+j*u,-j*x+k*u,-s*y+c*z];}
+ const u=j*x+k*y;return [k*x-j*y,c*u-s*z,s*u+c*z];
+}
+function needleTip(x,y,scale=1,facing=1){return [x+(facing<0?-1:1)*60*scale,y-32*scale];}
+function needleImpact(pan,from,to){
+ let closest=null;
+ for(let i=0;i<pan.length;i++){
+  const p=pan[i];if(p.served||p.batter<=.025)continue;
+  const pose=doughPose(p),[cx,cz]=position(i), center=[cx,pose.y,cz+pose.z];
+  const local=v=>rotateQ(v.map((q,j)=>q-center[j]),pose.orientation,true).map((q,j)=>q/pose.scale[j]);
+  const a=local(from),b=local(to),d=b.map((q,j)=>q-a[j]);
+  const aa=d.reduce((s,q)=>s+q*q,0), ab=d.reduce((s,q,j)=>s+q*a[j],0);
+  const r=pose.open>.12?pose.skinRadius:1;
+  const cc=a.reduce((s,q)=>s+q*q,0)-r*r, disc=ab*ab-aa*cc;
+  if(aa<1e-9||disc<0)continue;
+  const t=(-ab-Math.sqrt(disc))/aa;
+  if(t<0||t>1||t>=(closest?.t??Infinity))continue;
+  const [x,y,z]=from.map((q,j)=>q+t*(to[j]-q));
+  closest={i,t,x,y,z};
+ }
+ return closest;
+}
+function doughSurface(p,dx,dz,pose=doughPose(p)){
+ if(p.served||!p.batter)return null;
+ const o=rotateQ([dx,-pose.y,dz-pose.z],pose.orientation,true).map((v,j)=>v/pose.scale[j]);
+ const d=rotateQ([0,1,0],pose.orientation,true).map((v,j)=>v/pose.scale[j]);
+ const radius=pose.skinRadius;
+ const a=d.reduce((n,v)=>n+v*v,0),b=d.reduce((n,v,j)=>n+v*o[j],0),c=o.reduce((n,v)=>n+v*v,0)-radius*radius;
+ const disc=b*b-a*c;if(disc<0)return null;
+ const y=(-b+Math.sqrt(disc))/a;
+ const anchor=o.map((v,j)=>(v+y*d[j])/radius);
+ // The open shell has no dough beyond its cut lip; don't attach garnish in that gap.
+ if(pose.open>.12&&anchor[1]<-.13)return null;
+ return {y,anchor};
+}
+function doughFoodOffset(p,item,pose=doughPose(p)){
+ if(!item.anchor)return null;
+ const [x,y,z]=rotateQ(item.anchor.map((v,j)=>v*pose.scale[j]*pose.skinRadius),pose.orientation);
+ return [x,y+pose.y,z+pose.z];
+}
+function bindCoveredFood(p){
+ if(!p.batter||p.served||p.scatter.every(x=>x.anchor))return;
+ const pose=doughPose(p);
+ for(const item of p.scatter){
+  if(item.anchor)continue;
+  const r=Math.hypot(item.dx,item.dz),iron=wellFloor(r);
+  const hit=doughSurface(p,item.dx,item.dz,pose);
+  if(hit&&hit.y>=iron-.025)item.anchor=hit.anchor;
+ }
+}
+function targetHeat(level){
+ return Math.max(ambient,setpointHeat(level));
+}
+// Texture samples are fixed to the material; contact follows rotation, not named rings/faces.
+const contactWidth=40,contactHeight=22,contactCount=contactWidth*contactHeight;
+const sphereSamples=Array.from({length:contactCount},(_,i)=>{
+ const u=((i%contactWidth+.5)/contactWidth-.5)*TAU,v=(Math.floor(i/contactWidth)+.5)/contactHeight*Math.PI,s=Math.sin(v);
+ return [Math.cos(u)*s,Math.cos(v),Math.sin(u)*s];
+});
+// Keep doneness separate from slow, dry high-temperature scorching.
+const scorchPower=t=>Math.pow(clamp((t-147)/103,0,1),1.50);
+const SCORCH_DOSE=10.8;
+function doughTick(p,dt){
+ const mass=.66+p.batter*.88;
+ const contactIndex=p.side, away=1-contactIndex;
+ const contactT=p.localFace[contactIndex], awayT=p.localFace[away], plate=p.tempPlate;
+ const wet=p.wetness??1, evaporated=Math.min(wet,dt*.081*Math.max(0,contactT-atHeat(79))/(atHeat(142)-atHeat(79)));
+ p.wetness=clamp(wet-evaporated,0,1);
+ p.localFace[contactIndex]=clamp(contactT+dt*((plate-contactT)*.78+(awayT-contactT)*.13)/mass-13.18*evaporated,ambient,MAX_HEAT);
+ p.localFace[away]=clamp(awayT+dt*((ambient+(plate-ambient)*.23-awayT)*.089+(contactT-awayT)*.13)/mass,ambient,MAX_HEAT);
+ if(p.overflow>.025){
+  const intensity=Math.pow(Math.max(0,(plate-atHeat(105))/(atHeat(204)-atHeat(105))),1.33);
+  const limit=.59+scorchPower(plate)*.31;
+  p.filmBrown=Math.max(p.filmBrown||0,Math.min(limit,(p.filmBrown||0)+dt*.058*intensity));
+ }
+ const heatTint=Math.pow(Math.max(0,(contactT-atHeat(108))/(atHeat(172)-atHeat(108))),1.48);
+ const hasChar=p.heat[contactIndex]>=CHAR_HEAT, dryPower=scorchPower(contactT);
+ const warmRate=dt*.187*heatTint*(.17+.83*(1-wet));
+ const burntFor=p.sustainedChar?.[contactIndex]||0;
+ const goldCeiling=.60+.14*dryPower;
+ const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.5));
+ const rate=hasChar?Math.min(warmRate,dt*dryPower*.11):warmRate;
+ const crustLimit=hasChar?darkCeiling:goldCeiling;
+ if(!rate)return; // never darken away from iron, even if heat diffuses there
+ const [nx,ny,nz]=rotateQ([0,-1,0],p.orientation||fromSpin(p.spin),true);
+ const rim=p.turns||p.half?.75-p.batter*.27:.61-p.batter*.17;
+ const map=p.contactMap??=new Float32Array(contactCount);
+ let changed=false;
+ for(let k=0;k<contactCount;k++){
+  const v=sphereSamples[k],c=v[0]*nx+v[1]*ny+v[2]*nz;
+  if(c<=rim||map[k]>=crustLimit)continue;
+  const amount=clamp((c-rim)/.29,0,1);
+  map[k]=Math.min(crustLimit,map[k]+rate*amount*amount*(3-2*amount));changed=true;
+ }
+ if(changed)p.contactRevision=(p.contactRevision||0)+1;
+}
+function blendFresh(p,oldMass,addMass,side){
+ if(!(addMass>0)||!(oldMass>0))return;
+ const q=clamp(addMass/(oldMass+addMass),0,1);
+ p.localFace[side]=p.localFace[side]*(1-q)+ambient*q;
+ p.wetness=(p.wetness??1)*(1-q)+q;
+ if(!p.turns&&!p.half)p.gel=(p.gel||0)*(1-q);
+}
+function mergeRefill(p,amount){
+ const take=Math.min(p.refilled||0,amount);
+ if(!(take>0))return;
+ p.refilled=Math.max(0,p.refilled-take);
+ // A sufficiently formed shell traps part of the fresh batter, the rest can spill.
+ const next=p.batter+take, limit=1.34;
+ p.batter=Math.min(limit,next);p.overflow+=Math.max(0,next-limit);
+}
+function heatTick(pan,level,dt,stable){
+ for(const p of pan){
+  const goal=targetHeat(level);p.tempPlate=approach(p.tempPlate,goal,dt,level===0?12:5.7);if(Math.abs(p.tempPlate-goal)<.025)p.tempPlate=goal;
+  if(p.oil&&!p.batter)p.oilFilm=Math.min(1,(p.oilFilm||0)+dt*2.45);
+  if(p.served||!p.batter)continue;
+  bindCoveredFood(p);
+  const cooked=p.heat[0]+p.heat[1];
+  const surfaceHeat=p.localFace[p.side],setHeat=clamp((surfaceHeat-62)/42,0,1);
+  p.gel=clamp((p.gel||0)+dt*.265*setHeat/(.63+p.batter*.48),0,1);
+  const set=clamp(cooked/22,0,1);
+  if(!p.half&&p.turns&&p.refilled>0&&p.tempPlate>atHeat(81))mergeRefill(p,dt*.155*(p.tempPlate-atHeat(68))/(atHeat(188)-atHeat(68)));
+  p.freshCoat=Math.max(0,(p.freshCoat||0)-dt*(.035+.065*Math.max(0,p.tempPlate-atHeat(90))/(atHeat(230)-atHeat(90))));
+  p.seam=Math.max(0,(p.seam||0)-dt*.40);
+  p.closing=approach(p.closing||0,p.half?0:1,dt,.39);
+  const balanced=clamp((Math.min(...p.heat)-1.45)/7.5,0,1), work=p.shapeWork||0, gel=p.gel||0;
+  const roundTarget=p.half?.14+.19*gel:p.turns?clamp((.24+.44*work+.30*balanced)*(.39+.61*gel),0,.97):.075*gel;
+  const targetForm=p.half?.39+.09*gel:p.turns?clamp(.37+.51*roundTarget+.07*gel,0,.96):Math.min(.20,set*.34);
+  p.roundness=approach(p.roundness||0,roundTarget,dt,1.18-.40*gel);
+  p.form=approach(p.form||0,targetForm,dt,p.half?.69:(p.turns?1.35:2.4));
+  const mass=.65+p.batter*.7;
+  for(let i=0;i<2;i++){
+   const contact=i===p.side;
+   const target=contact?p.tempPlate:ambient+(p.tempPlate-ambient)*(.25+.17*Math.min(p.batter,1));
+   p.tempFace[i]=approach(p.tempFace[i],target,dt,(contact?2.05:8.5)*mass);
+   const energy=Math.max(0,p.tempFace[i]-atHeat(55));
+   const advance=dt*(energy/(atHeat(133)-atHeat(55)))**1.14*(contact?1:.35)*(stable&&p.heat[i]>10?.70:1);
+   const smoke=p.preChar??=[0,0], dose=p.burnDose??=[0,0], char=p.sustainedChar??=[0,0];
+   const power=scorchPower(p.tempFace[i]), dry=(p.wetness??1)<=.56;
+   if(p.heat[i]>=CHAR_HEAT){
+    if(contact){p.heat[i]+=advance*power;char[i]+=dt*power;}
+    continue;
+   }
+   if(contact&&dry&&p.heat[i]>=10.3&&p.tempFace[i]>=154){
+    dose[i]+=dt*power*(stable?.72:1);
+   }else dose[i]=Math.max(0,dose[i]-dt*(contact?.43:.16));
+   const atRisk=contact&&dry&&p.tempFace[i]>=154&&dose[i]>=SCORCH_DOSE&&p.heat[i]+advance>=CHAR_HEAT;
+   if(atRisk){
+    smoke[i]+=dt;
+    // Preserve the entire visible warning before char can accumulate.
+    p.heat[i]=smoke[i]+1e-8>=SMOKE_SECONDS?CHAR_HEAT:CHAR_HEAT-.0001;
+   }else{
+    smoke[i]=0;
+    p.heat[i]=Math.min(CHAR_HEAT-.0001,p.heat[i]+advance);
+   }
+  }
+  doughTick(p,dt);
+ }
+}
+function spread(pan,dt){
+  for(let i=0;i<pan.length;i++){
+   const p=pan[i];advanceSpill(p,dt,i);if(!p.batter||p.overflow<=.16||(p.gel||0)>=.64||p.heat[p.side]>=4.4||p.served)continue;
+   for(const j of [i%4<3?i+1:-1,i%4>0?i-1:-1,i<4?i+4:i-4]){
+    if(j<0)continue;const n=pan[j];if(n.served||n.turns||n.half||n.batter>=1.05)continue;
+    const a=spillAngle(p,i), [x,z]=position(i), [u,v]=position(j);
+    const alignment=(Math.cos(a)*(u-x)+Math.sin(a)*(v-z))/2.1;
+    const reach=p.spillReach||0;
+    const gate=clamp((reach-(.11-.065*alignment))/.32,0,1);
+    const vol=Math.min(p.overflow-.13,(p.overflow-.13)*dt*.71*gate*(.72+.34*alignment)*(1-(p.gel||0)),1.05-n.batter);
+    if(vol>0){p.overflow-=vol;blendFresh(n,n.batter,vol,1);n.batter+=vol;n.wellInflow=(n.wellInflow||0)+vol;(p.bridges||=(Array(8).fill(0)))[j]+=vol;}
+   }
+  }
+}
+function step(pan,level,dt,stable=false){
+ let rem=Number.isFinite(dt)?clamp(dt,0,600):0;
+ while(rem>1e-8){const slice=Math.min(rem,.08);heatTick(pan,level,slice,stable);spread(pan,slice);
+  for(const p of pan)if(!p.served)for(const s of p.scatter)heatIngredient(s,p.tempPlate,slice,Boolean(s.anchor||s.batterCoat>.12));
+  rem-=slice;
+ }
+}
+function smoking(p){return Boolean(p.batter&&!p.served&&(p.preChar?.[p.side]||0)>0&&p.heat[p.side]<CHAR_HEAT);}
+function canTurn(p){return p.batter>.18&&(p.turns>0||p.heat[p.side]>=1.7)}
+function turn360(p,dx,dz){
+ if(!p||p.served||!canTurn(p)||!Number.isFinite(dx)||!Number.isFinite(dz)||Math.max(Math.abs(dx),Math.abs(dz))>64*TAU)return false;
+ prepTurn(p);
+ const k=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.38));
+ for(let j=0;j<k;j++){
+   const a=Math.hypot(dx,dz);if(a===0)continue;
+   rotateBy(p,[dx,0,dz],a/k);
+   p.spin[0]+=dx/k;p.spin[1]+=dz/k;
+ }
+ return true;
+}
+function prepTurn(p){
+ bindCoveredFood(p);
+ if(p.half){p.half=false;p.closing=0;p.seam=1;mergeRefill(p,p.refilled||0);}
+ else if(p.refilled>.04)p.seam=Math.max(.65,p.seam);
+}
+function turnDragged(p,dx,dy,width,frame){
+ if(!p||p.served||!canTurn(p))return false;
+ const {axis,angle}=dragOrientation(dx,dy,width,frame);if(!angle)return false;
+ prepTurn(p);
+ const count=Math.max(1,Math.ceil(angle/.30));
+ for(let i=0;i<count;i++)rotateBy(p,axis,angle/count);
+ p.spin[0]+=axis[0]*angle;p.spin[1]+=axis[2]*angle;
+ p.visualOrientation=p.orientation;
+ return true;
+}
+function deposit(p,amount){
+ if(p.served||!Number.isFinite(amount)||amount<=0)return 0;
+ if(p.half||p.turns){
+  const available=Math.max(0,2.20-p.batter-p.overflow-(p.refilled||0));
+  const delivered=Math.min(available,amount);
+  const pocket=p.half?.63:.46;
+  const retained=Math.max(0,Math.min(delivered,pocket-(p.refilled||0)));
+  coolIron(p,delivered);blendFresh(p,p.batter+(p.refilled||0),retained,1-p.side);
+  p.refilled=(p.refilled||0)+retained;p.overflow+=delivered-retained;
+  p.freshCoat=Math.min(1,(p.freshCoat||0)+retained*2.1);
+  return delivered;
+ }
+ const before=p.batter+p.overflow;const total=clamp(before+amount,0,2.2);
+ blendFresh(p,p.batter,Math.min(total,1.05)-p.batter,1);p.batter=Math.min(total,1.05);p.overflow=Math.max(total-1.05,0);
+ coolIron(p,total-before);return total-before;
+}
+function coolIron(p,volume){if(volume>0)p.tempPlate=approach(p.tempPlate,ambient,volume,5.6);}
+function apply(p,tool,option,dose=.51){
+ if(!p||p.served&&tool!=="dress")return "這顆已上盤。";
+ switch(tool){
+ case "oil":if(p.batter)return "下了麵糊就不再刷油。";p.oil=true;return "已刷油。";
+ case "batter":deposit(p,dose);return p.overflow>.08?"麵糊溢到鍋面了。":p.turns||p.half?"新麵糊留在露出的孔邊與章魚燒表面。":"已倒入麵糊。";
+ case "fill":if(!ingredients.includes(option))return "請選擇有效的食材。";if(!p.batter)return "先倒麵糊，或把食材拖進空鍋孔。";p.fill[option]=Math.min((p.fill[option]||0)+1,6);return "已加料。";
+ case "half":if(p.half||!canTurn(p))return "請等麵糊略微定型，再立起半翻。";bindCoveredFood(p);p.half=true;p.closing=0;p.orientation=multiplyQ(around([1,0,0],1.16),p.orientation||fromSpin(p.spin));p.visualOrientation=p.orientation;p.spin[0]+=(Math.PI/2-p.spin[0]%Math.PI+Math.PI)%Math.PI;return "半翻完成，可往露出的鍋孔補麵糊、加料。";
+ case "turn":if(!p.batter)return "先倒麵糊再翻面。";if(!canTurn(p)){p.early++;return "這面還沒定型，等鍋面再熱一點。";}const half=p.half;turn360(p,half?Math.PI/2:Math.PI,0);return "翻過面了。也可以按住自由拖轉。";
+ case "plate":if(!p.batter)return "空鍋孔不能上盤。";p.served=true;return "已上盤，可加裝飾。";
+ case "dress":if(!p.served)return "請先把章魚燒上盤。";if(!p.dress.includes(option))p.dress.push(option);return "已加上裝飾。";
+ default:return "";
+ }
+}
+function score(pan){
+ const cooked=pan.filter(p=>p.served);if(!cooked.length)return {points:0,rows:[0,0,0,0,0]};
+ const h=x=>clamp(1-Math.abs(x-10)/(x>10?11:10),0,1);
+ const comps=cooked.map(p=>[(h(p.heat[0])+h(p.heat[1]))*.5*42,(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*22,((p.fill.octo>=1&&p.fill.octo<=2?.85:p.fill.octo?.45:.1)+(Object.keys(p.fill).length>=2?.15:0))*16,(.45+(p.oil?.22:0)+Math.min(p.dress.length,3)*.11-(p.early?.1:0))*12]);
+ const rows=[0,1,2,3].map(i=>Math.round(comps.reduce((n,p)=>n+p[i],0)/cooked.length));rows.push(cooked.length);return {points:clamp(rows.reduce((x,y)=>x+y,0),0,100),rows};
+}
+// Visual liquid: a bounded position/velocity particle approximation, not CFD.
+function createPour(random=Math.random){
+ const state={wipe:new Uint8Array(WIPE_W*WIPE_H),wipeRevision:0,drops:[],rings:[],spots:[],target:-1,free:null,kind:"batter",surfaceVolume:0,oilVolume:0,foodHits:0,x:0,z:0,outlet:null,tilt:0,acc:0,queue:0,hits:0,wallHits:0,misses:0,loaded:0,landed:0};
+ function aim(i,burst=false,amount=.22){if(i<0||i>=8)return;if(state.kind!=="batter")state.queue=0;state.kind="batter";state.free=null;state.outlet=null;if(state.target<0){[state.x,state.z]=position(i);state.acc=0;}if(i!==state.target&&!burst){state.queue=0;}state.target=i;if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.22);}
+ function stop(){state.queue=0;state.acc=0;}
+ function aimAt(x,z,burst=true,amount=.40,kind="batter",outlet=null){
+  const pos=panLanding(x,z);if(pos.i<0)return false;
+  if(state.target<0){state.x=x;state.z=z;state.acc=0;}
+  if(state.kind!==kind)state.queue=0;state.kind=kind;
+  state.target=pos.i;state.free={x,z};
+  state.outlet=outlet&&[outlet.x,outlet.y,outlet.z].every(Number.isFinite)&&outlet.y>.18?{x:outlet.x,y:outlet.y,z:outlet.z}:null;
+  if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.40);
+  return true;
+ }
+ function strokeMask(x,z,r,erased){
+  if(!panContains(x,z))return false;
+  let changed=false, value=erased?255:0;
+  const l=Math.max(0,Math.floor((x-r+4.19)/WIPE_DX)), right=Math.min(WIPE_W-1,Math.floor((x+r+4.19)/WIPE_DX));
+  const top=Math.max(0,Math.floor((z-r+2.15)/WIPE_DZ)), bottom=Math.min(WIPE_H-1,Math.floor((z+r+2.15)/WIPE_DZ));
+  for(let j=top;j<=bottom;j++)for(let i=l;i<=right;i++){
+   const a=(i+.5)*WIPE_DX-4.19,b=(j+.5)*WIPE_DZ-2.15,k=j*WIPE_W+i;
+   if((a-x)**2+(b-z)**2<=r*r&&state.wipe[k]!==value){state.wipe[k]=value;changed=true;}
+  }
+  if(changed)state.wipeRevision++;
+  return changed;
+ }
+ function wiped(x,z){
+  const i=clamp(Math.floor((x+4.19)/WIPE_DX),0,WIPE_W-1),j=clamp(Math.floor((z+2.15)/WIPE_DZ),0,WIPE_H-1);
+  return Boolean(state.wipe[j*WIPE_W+i]);
+ }
+ function eraseAt(x,z){return strokeMask(x,z,SCRAPER_RADIUS,true);}
+ function rewet(x,z,r=.18){if(state.wipeRevision)strokeMask(x,z,r,false);}
+ const MAX_DROPLETS=1200;
+ let dropSerial=0;
+ function liquidAt(k,x,z,pan=null){
+  if(!panContains(x,z)||materials[k]?.phase!=="liquid")return false;
+  const hit=panLanding(x,z), p=pan?.[hit.i], inWell=hit.inside&&p&&!p.served&&!p.turns&&!p.half&&p.gel<.20;
+  return film(k,x,z,.16,inWell?wellFloor(hit.r)+.022:.207,hit.i,null,false,Boolean(inWell));
+ }
+ function film(k,x,z,mass,y,j,impact=null,raw=false,well=false){
+  if(!panContains(x,z)||mass<=0||state.spots.length>=MAX_DROPLETS)return false;
+  rewet(x,z,k==="oil"?.18:.24);
+  const serial=++dropSerial;
+  // Preserve each original mass and identity. Nearby impacts fan out rather than combining.
+  const crowded=state.spots.slice(-32).reduce((n,v)=>n+(Math.abs(v.y-y)<.07&&Math.hypot(v.x-x,v.z-z)<.12?1:0),0);
+  const a=serial*2.399963,delta=well?0:Math.min(.14,Math.sqrt(crowded)*.032);
+  x=clamp(x+Math.cos(a)*delta,-4.19,4.19);z=clamp(z+Math.sin(a)*delta,-2.10,2.10);
+  state.spots.push({id:serial,raw,well,settle:0,x,z,y,size:(k==="oil"?.043:.047)+Math.sqrt(mass)*(k==="oil"?.43:.37),mass,v:0,j,k,
+   vx:(impact?.vx||0)+Math.cos(a)*delta*1.6,vz:(impact?.vz||0)+Math.sin(a)*delta*1.6,seed:random()});
+  return true;
+ }
+ function disturb(x,z,y,key,force=.5,exact=false){
+  const p=state.spots.find(s=>Math.hypot(s.x-x,s.z-z)<s.size*1.5&&Math.abs(s.y-y)<.22);
+  const k=exact?key:p?.k||key;if(!k)return;
+  const q=clamp(force,0,1), max=state.drops.length>130?0:(k==="oil"?4:2);
+  if(state.rings.length<36)state.rings.push({x,y:y+.015,z,t:0,q,k});
+  for(let j=0;j<max;j++){
+   const a=random()*TAU,s=.25+random()*q*1.32;
+   state.drops.push({x,y:y+.025,z,vx:Math.cos(a)*s,vy:.35+random()*q*1.45,vz:Math.sin(a)*s,vol:0,life:0,n:1,garnish:true,k,radius:(k==="oil"?.007:.011)+random()*.008});
+  }
+ }
+ function spawn(x,z,rate){
+  const v=.20+(random()-.5)*.28;
+  const ringNoise=(random()-.5)*.046;
+  if(state.drops.length>=165||state.spots.length+state.drops.length>=MAX_DROPLETS)return false;
+  const k=state.kind, volume=(k==="oil"?.007:.015)*rate;if(k==="batter")state.loaded+=volume;
+  const o=state.outlet;
+  state.drops.push({k,x:(o?.x??x-.096)+ringNoise,y:o?.y??1.10,z:(o?.z??z)+(random()-.5)*.049,vx:o?v*.14:v,vy:-.37,vz:(random()-.5)*.26,vol:volume,life:0,n:0,garnish:false,radius:(k==="oil"?.009:.014)+random()*.012});return true;
+ }
+ function nearest(x,z){let best=0,min=Infinity;for(let j=0;j<8;j++){const [a,b]=position(j),q=(x-a)**2+(z-b)**2;if(q<min){min=q;best=j}}return [best,Math.sqrt(min)];}
+ function simulate(pan,dt,held,deck=[]){
+  // Reuse one list per simulation step; attached ingredients remain part of the dough.
+  const dry=deck.map(food=>({food,x:food.x,z:food.z,y:food.y,deck:true}));
+  for(let i=0;i<pan.length;i++){
+   if(pan[i].served)continue;
+   const [x,z]=position(i);
+   for(const food of pan[i].scatter)if(!food.anchor){
+    const r=Math.hypot(food.dx,food.dz);
+    dry.push({food,x:x+food.dx,z:z+food.dz,y:wellFloor(r)+.036,deck:false});
+   }
+  }
+  const d=clamp(dt,0,.07);
+  if(state.target>=0){const [x,z]=state.free?[state.free.x,state.free.z]:position(state.target);state.x=approach(state.x,x,d,.05);state.z=approach(state.z,z,d,.05);}
+  const active=state.target>=0&&(held||state.queue>0);
+  state.tilt=approach(state.tilt,active?1:0,d,active?.14:.19);
+  if(active){
+   const rate=clamp((state.tilt-.16)*1.25,0,1);
+   state.acc+=d*(state.kind==="oil"?70:55)*rate;
+   while(state.acc>=1){state.acc--;if(spawn(state.x,state.z,1)&&state.queue>0)state.queue=Math.max(0,state.queue-(state.kind==="oil"?.007:.015));}
+  }else if(state.tilt<.013&&!state.drops.length){state.target=-1;state.free=null;state.outlet=null;state.acc=0;}
+  for(const v of state.drops){if(v.done)continue;
+   let rem=d;
+   while(rem>1e-7&&!v.done){const si=Math.min(rem,1/120);rem-=si;
+    const before=v.y;v.life+=si;v.vy-=9.5*si;v.x+=v.vx*si;v.y+=v.vy*si;v.z+=v.vz*si;
+    const [j,r]=nearest(v.x,v.z), [a,b]=position(j), p=pan[j], solid=p.served; 
+    const inWell=r<.932&&!solid;
+    const edgePool=wellFill((p.half||p.turns?p.refilled||0:p.batter)/1.05).y;
+    const cap=p.turns&&!p.half&&r<.68?.10+Math.sqrt(Math.max(0,1-(r/.72)**2))*(p.form||.3)*.39:edgePool;
+    const pool=Math.max(edgePool,cap);
+    const bowl=wellFloor(r);
+    const y=inWell?Math.max(bowl,pool):.18;
+    if(v.k==="batter"&&!v.garnish&&!v.foodContact&&v.vy<0&&v.y<.48&&panContains(v.x,v.z)){
+     for(const f of dry){
+      const reach=(f.food.key==="octo"?.23:.17)*f.food.size+.018;
+      const d2=((v.x-f.x)**2+(v.z-f.z)**2)/(reach*reach);
+      if(d2>=1)continue;
+      const top=f.y+.135*f.food.size*Math.sqrt(1-d2);
+      if(top<=y||v.y>top||before<top-.018)continue;
+      v.foodContact=true;state.foodHits++;
+      f.food.batterCoat=clamp((f.food.batterCoat||0)+v.vol*6,0,1);
+      if(!(f.food.impactCooldown>0)){
+       const force=clamp(-v.vy/5,.6,.95);
+       f.food.impactCooldown=.16;
+       disturb(v.x,v.z,top,"batter",force,true);
+       if(f.deck){
+        const nx=f.x-v.x,nz=f.z-v.z,mag=Math.hypot(nx,nz);
+        const ux=mag>.006?nx/mag:v.vx>=0?1:-1, uz=mag>.006?nz/mag:0;
+        const nx2=f.x+ux*.075*force,nz2=f.z+uz*.075*force;
+        const dest=panLanding(nx2,nz2);
+        // A brief small nudge stays on the same iron surface; no free teleport into a mold.
+        if(dest.i>=0&&(!dest.inside||pan[dest.i].served)){
+         f.food.x=f.x=nx2;f.food.z=f.z=nz2;
+        }
+        f.food.rot+=.11*force;
+       }
+      }
+      // Redirect the real drop, preserving its volume when it finally lands.
+      v.vx+=v.x>=f.x?.38:-.38;v.vz+=v.z>=f.z?.24:-.24;v.vy*=.52;
+      break;
+     }
+    }
+    if(v.y<=y&&v.vy<0){
+     if(v.garnish){v.done=true;continue;}
+     if(!panContains(v.x,v.z)){v.done=true;continue;}
+     if(v.k==="oil"){
+      state.oilVolume+=v.vol;
+      if(inWell&&!p.batter){p.oil=true;p.oilFilm=Math.max(p.oilFilm||0,.10);}
+      film("oil",v.x,v.z,v.vol,y+.019,j,v,false,inWell&&!p.turns&&!p.half&&p.gel<.20);
+      if(state.rings.length<32&&(!inWell||r<.65)&&!state.rings.some(r=>r.k==="oil"&&r.t<.08&&Math.hypot(r.x-v.x,r.z-v.z)<.16))disturb(v.x,v.z,y,"oil",.55);
+      v.done=true;continue;
+     }
+     if(inWell){
+       const wall=bowl>pool+.014;if(wall)state.wallHits++;
+       state.hits++;const impulse=Math.min(1,Math.abs(v.vy)/6), beforeSpill=p.overflow,beforeFill=p.batter,deposited=deposit(p,v.vol);
+       rewet(v.x,v.z,.16);
+       if(p.overflow>beforeSpill+.0001){
+        const dx=v.x-a,dz=v.z-b,reach=Math.hypot(dx,dz);
+        recordSpill(p,j,dx,dz,p.overflow-beforeSpill);
+        if(reach>.10){const prior=p.spillVector||[dx,dz];p.spillVector=[prior[0]*.90+dx*.10,prior[1]*.90+dz*.10];}
+       }
+       state.landed+=deposited;
+       const retained=p.batter-beforeFill;
+       if(retained>0&&!(p.half||p.turns)&&p.gel<.30)film("batter",v.x,v.z,retained,Math.min(.165,y+.026),j,v,true,true);
+       if(deposited<v.vol-.0001)film("batter",v.x,v.z,v.vol-deposited,.204,j,v);
+       if(r<.64&&!state.rings.some(r=>r.t<.065&&Math.hypot(r.x-v.x,r.z-v.z)<.19))state.rings.push({x:v.x,y:Math.max(pool,bowl)+.025,z:v.z,t:0,q:impulse});
+       if(state.rings.length>28)state.rings.shift();
+     }else{
+       state.misses++;state.surfaceVolume+=v.vol;
+       film("batter",v.x,v.z,v.vol,.202,j,v);
+     }
+     if(state.drops.length<120&&Math.abs(v.vy)>2&&!v.n&&inWell&&r<.65&&state.hits%3===0){
+      const nx=v.x-a,nz=v.z-b;
+      state.drops.push({x:v.x,y:y+.027,z:v.z,vx:-nx*.85+(random()-.5)*1.45,vy:-v.vy*.23,vz:-nz*.85+(random()-.5)*1.14,vol:0,life:0,n:1,garnish:true,k:"batter",radius:.009+random()*.008});
+     }
+     v.done=true;
+    }
+    if(v.life>1.8||v.y<-1.15)v.done=true;
+   }
+  }
+  state.drops=state.drops.filter(x=>!x.done);
+  for(const r of state.rings)r.t+=d;state.rings=state.rings.filter(r=>r.t<.43);
+  for(let i=state.spots.length-1;i>=0;i--){
+   const v=state.spots[i],p=pan[v.j];
+   if(v.raw&&(!p?.batter||p.served||p.gel>=.30||p.turns))state.spots.splice(i,1);
+  }
+  for(const s of state.spots){
+   if(s.well){
+    const [cx,cz]=position(s.j), viscosity=materials[s.k]?.viscosity??.75;
+    const r=Math.hypot(s.x-cx,s.z-cz), mobility=(1-.55*(s.gel||0))/(.70+viscosity);
+    const f=1-Math.exp(-d*3.85*mobility);
+    s.x+=(cx-s.x)*f;s.z+=(cz-s.z)*f;
+    const release=clamp(1-r/.93,.05,1);
+    s.settle+=(1-s.settle)*(1-Math.exp(-d*5.3*mobility*release));
+    const floor=wellFloor(Math.hypot(s.x-cx,s.z-cz))+.022;
+    s.y=Math.max(floor,approach(s.y,floor,d,.084));
+    if(s.v<.52&&state.wipeRevision)rewet(s.x,s.z,.10);
+   }else if(s.y>=.177){
+    const viscosity=materials[s.k]?.viscosity??.75, mobility=(1-viscosity*.72)*(1-(s.gel||0));
+    s.x=clamp(s.x+(s.vx||0)*d*mobility,-4.19,4.19);s.z=clamp(s.z+(s.vz||0)*d*mobility,-2.10,2.10);
+    const friction=Math.exp(-d*(2.2+5.2*viscosity));s.vx=(s.vx||0)*friction;s.vz=(s.vz||0)*friction;
+    if(s.v<.97&&(s.vx*s.vx+s.vz*s.vz)>.0025){
+     const hit=panLanding(s.x,s.z), cell=pan[hit.i];
+     if(hit.inside&&cell&&!cell.served&&!cell.turns&&!cell.half&&cell.gel<.23){
+      let captured=s.mass;
+      if(s.k==="batter"){
+       const fill=cell.batter;
+       captured=Math.min(s.mass,Math.max(0,1.05-fill));
+       if(captured>0){deposit(cell,captured);state.landed+=captured;state.surfaceVolume=Math.max(0,state.surfaceVolume-captured);}
+       if(captured>0&&s.mass-captured>.0005&&state.spots.length<MAX_DROPLETS){
+        const [x,z]=position(hit.i),r=Math.max(.001,hit.r);
+        film(s.k,x+(s.x-x)*.945/r,z+(s.z-z)*.945/r,s.mass-captured,.203,hit.i);
+       }
+       s.raw=captured>0;
+      }
+      if(captured>0){
+       if(s.k==="oil"){cell.oil=true;cell.oilFilm=Math.max(cell.oilFilm||0,.10);}
+       s.mass=captured;s.well=true;s.j=hit.i;s.settle=0;
+      }
+     }
+    }
+   }
+   s.v=Math.min(1,s.v+d*(s.k==="batter"?2.5*(1-(s.gel||0)*.78):4));
+   if(s.k==="batter"){
+    const iron=pan[s.j]?.tempPlate||ambient;
+    s.gel=clamp((s.gel||0)+d*.21*clamp((iron-59)/45,0,1),0,1);
+   }
+  }
+  for(const {food} of dry)food.impactCooldown=Math.max(0,(food.impactCooldown||0)-d);
+ }
+ return {state,aim,aimAt,liquidAt,simulate,disturb,stop,eraseAt,rewet,wiped};
+}
+// Visual bodies use fixed substeps. They never change scoring or cooked state.
+function createBodies(random=Math.random){
+ const bodies=[],surface=[];let contactEffects=0;
+ const clampV=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ function add(kind,i,key="",size=1){
+  if(kind!=="fill")return null;
+  const [sx,sz]=position(i);
+
+  const theta=random()*TAU, radius=Math.sqrt(random())*.44, dx=Math.cos(theta)*radius,dz=Math.sin(theta)*radius;
+  const b={kind,i,key,x:sx+dx*.46,y:.74+random()*.34,z:sz+dz*.46,vx:dx*1.16+(random()-.5)*.22,vy:-.54-random()*.46,vz:dz*1.16+(random()-.5)*.22,cx:sx,cz:sz,r:.13*size,size,rot:random()*TAU,age:0,hits:0};bodies.push(b);return b;
+ }
+ function sprinkle(i,key){
+  const n=key==="octo"?1:4+Math.floor(random()*3);
+  for(let j=0;j<n;j++)add("fill",i,key,key==="octo"?.89+random()*.20:.39+random()*.34);
+  return n;
+ }
+ function sprinkleAt(x,z,key,portion=1){
+  const info=panLanding(x,z);if(info.i<0||materials[key]?.phase!=="solid")return false;
+  const group={key,portion,credited:false};const n=key==="octo"?1:4+Math.floor(random()*3);
+  for(let j=0;j<n;j++){
+   const b=add("fill",info.i,key,key==="octo"?.90+random()*.2:.38+random()*.34);
+   if(!b)continue;
+   b.free=true;b.group=group;b.x=x+(random()-.5)*.12;b.z=z+(random()-.5)*.12;b.vx=(random()-.5)*1.34;b.vz=(random()-.5)*1.34;
+  }
+  return true;
+ }
+ function step(dt,pan,impact){
+  for(const s of surface)heatIngredient(s,pan[panLanding(s.x,s.z).i]?.tempPlate||ambient,dt,s.batterCoat>.12);
+  let rest=clampV(Number.isFinite(dt)?dt:0,0,.10);
+  while(rest>1e-8){
+   const s=Math.min(rest,1/120);rest-=s;
+   for(const b of bodies){
+    if(b.age>.78)continue;
+    b.age+=s;b.vy-=8.9*s;
+    b.rot+=(b.vx+b.vz*.65)*s*(b.key==="octo"?1.9:3.4);
+    b.x+=b.vx*s;b.y+=b.vy*s;b.z+=b.vz*s;
+    let open=true;
+    if(b.free){
+     const at=panLanding(b.x,b.z);if(at.i>=0)b.i=at.i;
+     const [x,z]=position(b.i);b.cx=x;b.cz=z;
+     if(Math.abs(b.x)>4.19){b.x=clampV(b.x,-4.19,4.19);b.vx*=-.44;contactEffects++}
+     if(Math.abs(b.z)>2.15){b.z=clampV(b.z,-2.15,2.15);b.vz*=-.44;contactEffects++}
+     open=at.inside&&!pan[b.i].served;
+    }
+    const p=pan[b.i], spec=materials[b.key]||materials.octo;
+    const actualR=Math.hypot(b.x-b.cx,b.z-b.cz);
+    const bowl=wellFloor(actualR);
+    const touch=open&&ingredients.includes(b.key)?doughSurface(p,b.x-b.cx,b.z-b.cz):null;
+    let floor=open?Math.max(bowl,touch?.y??-Infinity):.22;
+    const rad=actualR,wall=(b.free?.88:.68)-b.r*.37;
+    if(open&&rad>wall&&b.y<.27){
+     const dx=(b.x-b.cx)/rad,dz=(b.z-b.cz)/rad,v=b.vx*dx+b.vz*dz;
+     if(v>0){b.vx-=(1+spec.restitution)*v*dx;b.vz-=(1+spec.restitution)*v*dz;b.hits++;contactEffects++;}
+     b.x=b.cx+dx*wall;b.z=b.cz+dz*wall;floor+=.14;
+    }
+    if(b.y<=floor){
+     b.y=floor;
+     if(b.vy<-.38){if(!b.hits||!b.firstSurface){impact?.(b.x,b.z,floor,open&&p.batter?"batter":open&&p.oil?"oil":null,Math.abs(b.vy)/5);b.firstSurface=true;} const wet=Boolean(touch&&touch.y>=floor-.001), slick=open&&p.oil&&!wet; b.vy=-b.vy*spec.restitution*(wet?.25:slick?.73:1);b.hits++;contactEffects++;b.vx+=wet?.02:.08}
+     else b.vy=0;
+     if(touch&&touch.y>=floor-.001&&b.age>.075){b.bound=touch.anchor;b.age=.79;}
+     const drag=touch ? .48:spec.friction*(open&&p.oil?.16:.25);b.vx*=1-drag;b.vz*=1-drag;
+    }
+   }
+   for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){
+    const a=bodies[i],b=bodies[j];if(a.age>.78||b.age>.78||a.i!==b.i)continue;
+    const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,dist=Math.hypot(dx,dy,dz),limit=a.r+b.r;
+    if(dist<1e-6||dist>=limit)continue;
+    const n=[dx/dist,dy/dist,dz/dist],relative=(b.vx-a.vx)*n[0]+(b.vy-a.vy)*n[1]+(b.vz-a.vz)*n[2];
+    for(const [k,axis] of ["x","y","z"].entries()){
+     const push=(limit-dist)*.5*n[k];a[axis]-=push;b[axis]+=push;
+     if(relative<-.06){const impulse=-relative*.67*n[k];a["v"+axis]-=impulse;b["v"+axis]+=impulse}
+    }
+    if(relative<-.06){a.hits++;b.hits++}
+   }
+  }
+  for(let i=bodies.length-1;i>=0;i--)if(bodies[i].age>.78){
+  const b=bodies[i],hit=panLanding(b.x,b.z),p=pan[b.i];
+  const onDeck=b.free&&(!hit.inside||p.served);
+  if(onDeck||(b.free&&!ingredients.includes(b.key))){
+   surface.push({x:b.x,z:b.z,y:onDeck?.23:.16,key:b.key,size:b.size,rot:b.rot});
+   if(surface.length>128){
+    const newest=surface.pop();
+    const closest=surface.filter(s=>s.key===b.key).reduce((best,s)=>!best||Math.hypot(s.x-b.x,s.z-b.z)<Math.hypot(best.x-b.x,b.z-best.z)?s:best,null);
+    if(closest){closest.size=Math.min(2.1,Math.hypot(closest.size,newest.size));closest.pile=(closest.pile||1)+1;}
+    else surface.push(newest);
+   }
+  }else if(p&&!p.served){
+   if(b.group&&!b.group.credited){const k=b.group.key;p.fill[k]=Math.min(6,(p.fill[k]||0)+b.group.portion);b.group.credited=true;}
+   const dx=b.x-b.cx,dz=b.z-b.cz,l=Math.hypot(dx,dz),m=l>.57?.57/l:1;
+   const sample={key:b.key,dx:b.bound?dx:dx*m,dz:b.bound?dz:dz*m,size:b.size,rot:b.rot,late:p.turns>0||p.half,side:p.side,anchor:b.bound||null};
+   const pile=p.scatter.length>=44?p.scatter.filter(s=>s.key===b.key&&Boolean(s.anchor)===Boolean(sample.anchor)).reduce((best,s)=>!best||Math.hypot(s.dx-sample.dx,s.dz-sample.dz)<Math.hypot(best.dx-sample.dx,best.dz-sample.dz)?s:best,null):null;
+   if(pile){pile.size=Math.min(1.8,Math.hypot(pile.size,sample.size));pile.pile=(pile.pile||1)+1;}
+   else p.scatter.push(sample);
+   bindCoveredFood(p);
+  }
+  bodies.splice(i,1);
+ }
+ }
+ return {bodies,surface,add,sprinkle,sprinkleAt,step,get contacts(){return contactEffects}};
+}
+// Local stroke: liquid is masked per sample, loose material is removed only by direct contact.
+function cleanPanAt(pan,flow,solids,x,z){
+ const at=panLanding(x,z);if(at.i<0)return false;
+ let changed=flow.eraseAt(x,z);
+ const near=a=>Math.hypot(a.x-x,a.z-z)<=SCRAPER_RADIUS;
+ const remove=(list,match)=>{for(let j=list.length-1;j>=0;j--)if(match(list[j])){list.splice(j,1);changed=true;}};
+ for(let i=0;i<pan.length;i++){
+  const p=pan[i];if(p.served)continue;
+  const [a,b]=position(i), distance=Math.hypot(x-a,z-b);
+  if(distance>1.42)continue;
+  // A formed takoyaki is a discrete solid: scoop it only with a direct center pass.
+  const whole=p.batter>0&&distance<=.19&&(p.turns||p.gel>.42||p.batter>.045);
+  if(whole){
+   const fresh=newPan()[0];
+   fresh.tempPlate=p.tempPlate;fresh.contactRevision=(p.contactRevision||0)+1;
+   fresh.overflow=p.overflow;fresh.spillVector=p.spillVector;fresh.spillReach=p.spillReach;fresh.spillLanes=p.spillLanes;fresh.filmBrown=p.filmBrown;fresh.bridges=p.bridges;
+   pan[i]=fresh;changed=true;continue;
+  }
+  remove(p.scatter,item=>!item.anchor&&near({x:a+item.dx,z:b+item.dz}));
+  for(const key of Object.keys(p.fill))if(!p.scatter.some(item=>item.key===key)&&p.batter<=0)delete p.fill[key];
+  if(p.oil&&!p.batter&&distance<=.19){p.oil=false;p.oilFilm=0;changed=true;}
+ }
+ remove(solids.surface,near);
+ remove(solids.bodies,a=>a.y<=.36&&near(a));
+ // Keep large spots as sources so only the erased part of the film disappears.
+ remove(flow.state.spots,a=>Math.hypot(a.x-x,a.z-z)+(a.size??.04)*(a.k==="oil"?1.9:1.2)<SCRAPER_RADIUS*.88);
+ remove(flow.state.rings,near);
+ remove(flow.state.drops,a=>a.y<=.28&&near(a));
+ return changed;
+}
+const core={WELL,wellFloor,wellFill,wellPools,spillProfile,spillProfiles,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+if(typeof module!=="undefined"&&module.exports)module.exports=core;
+root.Takoyaki=core;
+})(globalThis);
