@@ -474,15 +474,44 @@ function initialize(stage,wells,plate){
    gl.uniform1f(loc.panFood,panFood);
    gl.uniformMatrix4fv(loc.m,false,M);gl.uniform3fv(loc.base,col);gl.uniform3fv(loc.second,extra?.second||col);gl.uniform1f(loc.duo,extra?.second?1:0);gl.uniform1f(loc.gloss,g);gl.uniform1f(loc.kind,kind);gl.uniform1f(loc.skin,extra?.skin||0);gl.uniform2f(loc.roughForm,extra?.rough||0,(extra?.seed||0)*26);gl.uniform1f(loc.thermal,Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))gl.uniform1f(loc.contactRow,extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
  }
+ function convexOutline(points){
+  if(points.length<3)return [];
+  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  function chain(pp){const edge=[];for(const p of pp){while(edge.length>1&&cross(edge.at(-2),edge.at(-1),p)<=.0001)edge.pop();edge.push(p)}return edge.slice(0,-1);}
+  return chain(points).concat(chain(points.slice().reverse()));
+ }
+ const hudLabels=["#heatAdvice","#thermalReading","#count","#grillHeatReading","#grillDial"].map(id=>stage.querySelector(id)).filter(Boolean);
+ const maskedHud=new Set();
+ function clearHudMask(el){if(maskedHud.delete(el))el.style.clipPath="";}
+ function localHudRects(){
+  const origin=stage.getBoundingClientRect();
+  return hudLabels.map(el=>{
+   const r=el.getBoundingClientRect?.();
+   return [el,r&&{x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height}];
+  });
+ }
+ function maskHud(rects,points){
+  if(points.length<3){for(const el of hudLabels)clearHudMask(el);stage.dataset.hudOcclusion="0";return;}
+  const hull=convexOutline(points),xs=hull.map(p=>p[0]),ys=hull.map(p=>p[1]);
+  const bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+  for(const [el,r] of rects){
+   if(!r||!r.w||!r.h||bounds[0]>r.x+r.w||bounds[1]>r.y+r.h||bounds[2]<r.x||bounds[3]<r.y){clearHudMask(el);continue;}
+   // Keep badges on their own surfaces. A moving foreground tool cuts only its silhouette out.
+   const point=([x,y])=>(x-r.x).toFixed(2)+"px "+(y-r.y).toFixed(2)+"px";
+   const inner=hull.map(point);
+   if(inner.length<3){clearHudMask(el);continue;}
+   // Repeat the connecting edge in both directions; even-odd fill leaves the silhouette open.
+   el.style.clipPath="polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 0px 0px,"+inner.concat(inner[0],"0px 0px").join(",")+")";
+   maskedHud.add(el);
+  }
+  stage.dataset.hudOcclusion=String(maskedHud.size);
+ }
  function withHit(selector,renderMesh){
   const button=stage.querySelector("#nearbyStock "+selector);
   if(!button||hitCache.get(selector)===hitLayout){renderMesh();return;}
   const points=[];hitSampler=points;renderMesh();hitSampler=null;
-  if(points.length<3)return;
-  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  function chain(pp){const edge=[];for(const p of pp){while(edge.length>1&&cross(edge.at(-2),edge.at(-1),p)<=.0001)edge.pop();edge.push(p)}return edge.slice(0,-1);}
-  const hull=chain(points).concat(chain(points.slice().reverse()));if(hull.length<3)return;
+  const hull=convexOutline(points);if(hull.length<3)return;
   const l=Math.min(...hull.map(p=>p[0])),rr=Math.max(...hull.map(p=>p[0])),t=Math.min(...hull.map(p=>p[1])),b=Math.max(...hull.map(p=>p[1]));
   const ww=Math.max(1,rr-l),hh=Math.max(1,b-t);
   const polygon=hull.map(([x,y])=>((x-l)/ww*100).toFixed(2)+"% "+((y-t)/hh*100).toFixed(2)+"%").join(",");
@@ -540,19 +569,8 @@ function initialize(stage,wells,plate){
   const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...origin,1];
   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:at.map((v,i)=>v+(i===0?rect.left:rect.top)),mouth:spout.map((v,i)=>v+(i===0?rect.left:rect.top))};
  }
- // Compare the bristle tip, not the handle, against the projected marble back edge.
  const tableBack=-5.50, tableHeight=-.925;
- function tableBackY(x){
-  if(!proj)return NaN;
-  const r=stage.getBoundingClientRect(),a=project(-9.15,tableHeight,tableBack),b=project(9.15,tableHeight,tableBack);
-  return r.top+a[1]+(b[1]-a[1])*((x-r.left-a[0])/(b[0]-a[0]));
- }
- function heldBrushPose(x,y,pan){
-  const down=toolPose("oil",x,y,true,pan);
-  if(!down)return null;
-  const headUp=down.screen[1]<tableBackY(down.screen[0]);
-  return {...(headUp?toolPose("oil",x,y,false,pan):down),headUp};
- }
+ function heldBrushPose(x,y,pan){return toolPose("oil",x,y,true,pan);}
  function panNear(x,y){
   const p=planeAt(x,y,.18);
   return !!p&&window.Takoyaki.panWorkArea(p.x,p.z);
@@ -980,7 +998,7 @@ for(let i=0;i<8;i++){
       }
      }
     }
-    stage.dataset.bottlePose=hand.kind==="oil"?(pose?.headUp?"head-up":"head-down"):(hand.inside?"pour":"upright");
+    stage.dataset.bottlePose=hand.kind==="oil"?"head-down":(hand.inside?"pour":"upright");
     if(pose){
      stage.dataset.toolGrip=[hand.x,hand.y].map(v=>v.toFixed(2)).join(",");
      stage.dataset.toolOutlet=(pose.mouth||pose.screen).map(v=>v.toFixed(2)).join(",");
@@ -1035,17 +1053,22 @@ for(let i=0;i<8;i++){
   if(!heldModel&&animatedBottle)heldModel=part=>bottle(...animatedBottle,null,part);
   if(heldModel){
    // Only the working end shares the world's depth; the body has its own depth pass.
-   // This keeps the grip visible without making the working end show through food.
+   const rects=localHudRects(),stageRect=stage.getBoundingClientRect(),grip=hand?.visible?[hand.x-stageRect.left,hand.y-stageRect.top]:null;
+   const nearby=rects.some(([,r])=>r&&(!grip||grip[0]>r.x-170&&grip[0]<r.x+r.w+170&&grip[1]>r.y-170&&grip[1]<r.y+r.h+170));
+   let covered=[];
+   if(nearby)hitSampler=covered;
    heldModel("contact");
    gl.clear(gl.DEPTH_BUFFER_BIT);
    heldModel("body");
-  }
+   hitSampler=null;
+   maskHud(rects,covered);
+  }else if(maskedHud.size)maskHud([],[]);
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;
  }
- canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
+ canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,tableBackY,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

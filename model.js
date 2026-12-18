@@ -515,8 +515,12 @@ function turn360(p,dx,dz){
  return true;
 }
 // A tap only turns the piece touched on both press and release, not food or bare iron.
+function skewerContact(pan,start,tip,pressed){
+ if(!pressed||!start||!tip||start.i!==tip.i||!canTurn(pan[tip.i]))return null;
+ return tip;
+}
 function skewerTap(pan,start,end,travel,half=false){
- if(!start||!end||start.i!==end.i||!Number.isFinite(travel)||travel>=4)return false;
+ if(!skewerContact(pan,start,end,true)||!Number.isFinite(travel)||travel>=4)return false;
  const p=pan[end.i];
  if(!p||p.served||!canTurn(p)||half&&p.half)return false;
  if(half){apply(p,"half");return true;}
@@ -577,7 +581,7 @@ function score(pan){
  const rows=[0,1,2,3].map(i=>Math.round(comps.reduce((n,p)=>n+p[i],0)/cooked.length));rows.push(cooked.length);return {points:clamp(rows.reduce((x,y)=>x+y,0),0,100),rows};
 }
 // Visual liquid: a bounded position/velocity particle approximation, not CFD.
-function createPour(random=Math.random){
+function createPour(random=Math.random,onImpact){
  const state={oilMask:new Uint8Array(OIL_W*OIL_H),oilRevision:0,wipe:new Uint8Array(WIPE_W*WIPE_H),wipeRevision:0,drops:[],rings:[],spots:[],target:-1,free:null,kind:"batter",surfaceVolume:0,oilVolume:0,foodHits:0,x:0,z:0,outlet:null,tilt:0,acc:0,queue:0,hits:0,wallHits:0,misses:0,loaded:0,landed:0};
  function aim(i,burst=false,amount=.22){if(i<0||i>=8)return;if(state.kind!=="batter")state.queue=0;state.kind="batter";state.free=null;state.outlet=null;if(state.target<0){[state.x,state.z]=position(i);state.acc=0;}if(i!==state.target&&!burst){state.queue=0;}state.target=i;if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.22);}
  function stop(){state.queue=0;state.acc=0;}
@@ -701,7 +705,7 @@ function createPour(random=Math.random){
       if(d2>=1)continue;
       const top=f.y+.135*f.food.size*Math.sqrt(1-d2);
       if(top<=y||v.y>top||before<top-.018)continue;
-      v.foodContact=true;state.foodHits++;
+      v.foodContact=true;state.foodHits++;onImpact?.(v.k,"food",clamp(-v.vy/6,.12,1));
       f.food.batterCoat=clamp((f.food.batterCoat||0)+v.vol*6,0,1);
       if(!(f.food.impactCooldown>0)){
        const force=clamp(-v.vy/5,.6,.95);
@@ -725,8 +729,9 @@ function createPour(random=Math.random){
      }
     }
     if(v.y<=y&&v.vy<0){
-     if(v.garnish){v.done=true;continue;}
+     if(v.garnish){onImpact?.(v.k,"batter",clamp(-v.vy/6,.12,1));v.done=true;continue;}
      if(!panContains(v.x,v.z)){v.done=true;continue;}
+     onImpact?.(v.k,inWell&&p.batter>.03?"batter":"iron",clamp(-v.vy/6,.12,1));
      if(v.k==="oil"){
       state.oilVolume+=v.vol;
       if(inWell&&!p.batter){p.oil=true;p.oilFilm=Math.max(p.oilFilm||0,.10);}
@@ -871,7 +876,7 @@ function growPile(target,added){
  target.cooked=Math.max(target.cooked||0,added.cooked||0); target.toast=Math.max(target.toast||0,added.toast||0);
  target.batterCoat=Math.max(target.batterCoat||0,added.batterCoat||0);
 }
-function createBodies(random=Math.random){
+function createBodies(random=Math.random,onImpact){
  const bodies=[],surface=[];let contactEffects=0;
  const clampV=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
  function add(kind,i,key="",size=1){
@@ -953,12 +958,12 @@ function createBodies(random=Math.random){
     const rad=actualR,wall=(b.free?.88:.68)-b.r*.37;
     if(open&&!b.free&&!touch&&rad>wall&&b.y<.27){
      const dx=(b.x-b.cx)/rad,dz=(b.z-b.cz)/rad,v=b.vx*dx+b.vz*dz;
-     if(v>0){b.vx-=(1+spec.restitution)*v*dx;b.vz-=(1+spec.restitution)*v*dz;b.hits++;contactEffects++;}
+     if(v>0){onImpact?.(b.key,"iron",clamp(v/5,.12,1));b.vx-=(1+spec.restitution)*v*dx;b.vz-=(1+spec.restitution)*v*dz;b.hits++;contactEffects++;}
      b.x=b.cx+dx*wall;b.z=b.cz+dz*wall;floor+=.14;
     }
     if(b.y<=floor){
      b.y=floor;
-     if(b.vy<-.38){if(!b.hits||!b.firstSurface){impact?.(b.x,b.z,floor,open&&p.batter?"batter":open&&p.oil?"oil":null,Math.abs(b.vy)/5);b.firstSurface=true;} const wet=Boolean(touch), slick=open&&p.oil&&!wet; b.vy=-b.vy*spec.restitution*(wet?.25:slick?.73:1);b.hits++;contactEffects++;b.vx+=wet?.02:.08}
+     if(b.vy<-.38){onImpact?.(b.key,touch?"batter":"iron",clamp(-b.vy/5,.12,1));if(!b.hits||!b.firstSurface){impact?.(b.x,b.z,floor,open&&p.batter?"batter":open&&p.oil?"oil":null,Math.abs(b.vy)/5);b.firstSurface=true;} const wet=Boolean(touch), slick=open&&p.oil&&!wet; b.vy=-b.vy*spec.restitution*(wet?.25:slick?.73:1);b.hits++;contactEffects++;b.vx+=wet?.02:.08}
      else b.vy=0;
      if(touch&&b.age>.075){b.bound=touch.anchor;b.batterCoat=Math.max(b.batterCoat||0,.74);b.age=.79;}
      if(b.free&&!touch){
@@ -981,7 +986,7 @@ function createBodies(random=Math.random){
      const push=(limit-dist)*.5*n[k];a[axis]-=push;b[axis]+=push;
      if(relative<-.06){const impulse=-relative*.67*n[k];a["v"+axis]-=impulse;b["v"+axis]+=impulse}
     }
-    if(relative<-.06){a.hits++;b.hits++}
+    if(relative<-.06){a.hits++;b.hits++;onImpact?.(a.key,"food",clamp(-relative/4,.12,1));}
    }
   }
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].age>.78){
@@ -1102,7 +1107,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
