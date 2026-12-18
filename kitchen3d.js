@@ -327,7 +327,10 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   }
   if(kind==12.0)c=mix(c,material*(.58+.42*shade),.43);
  }if(kind==10.0){
-  float grain=(stoneNoise(W.xz*38.+W.y*11.)-.5)*.105;
+  vec3 weight=abs(N1);weight*=weight;weight/=max(.001,weight.x+weight.y+weight.z);
+  float casting=dot(weight,vec3(stoneNoise(W.zy*71.),stoneNoise(W.xz*71.),stoneNoise(W.xy*71.)));
+  float grain=(casting-.5)*.079+(stoneNoise(W.xz*12.+W.y*8.)-.5)*.058;
+  c+=vec3(.42,.53,.63)*sp*.16;
   float hollow=(1.-smoothstep(-.50,.17,W.y))*max(N1.y,0.);
   c*=1.-.31*hollow;
   c+=vec3(grain)+vec3(.07,.072,.075)*pow(1.-max(dot(N1,view),0.),3.);
@@ -335,28 +338,77 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c=mix(c,c*vec3(1.22,1.08,.57)+vec3(.285,.207,.018),brushed*.76);
  }
  if(kind==7.0){
-  vec2 p=W.xz;
-  float fog=stoneNoise(p*.57)*.67+stoneNoise(p*1.34)*.23+stoneNoise(p*3.8)*.10;
-  float fold=(p.x*.74+p.y*.93)*2.7+fog*7.5+sin(p.y*.64)*1.4;
-  float v=abs(sin(fold)), hair=abs(sin(fold*2.05+fog*.66));
-  float cloud=1.-smoothstep(.08,.48,v), spine=1.-smoothstep(.018,.087,v), thread=1.-smoothstep(.024,.07,hair);
-  vec3 jade=mix(vec3(.035,.105,.097),vec3(.13,.30,.252),smoothstep(.19,.78,fog));
-  jade=mix(jade,vec3(.55,.68,.64),cloud*.26+spine*.28);
-  jade+=vec3(.38,.25,.10)*thread*cloud*.70;
-  vec3 bounce=reflect(-view,N1);
-  float lavender=max(0.,1.-abs(bounce.x*.55+bounce.z+.12)*2.9)*max(bounce.y,0.);
-  float blue=max(0.,1.-abs(bounce.x*.65-bounce.z-.25)*2.8)*max(bounce.y,0.);
-  c=jade*(.53+.51*shade)+(vec3(.42,.30,.59)*lavender+vec3(.16,.45,.63)*blue)*(.10+.20*gloss);
-  c+=vec3(.78,.60,.39)*pow(max(0.,dot(bounce,normalize(vec3(-.45,.81,-.36)))),24.)*.29;
+  // Layered polished jade: broad cloudy fields, broken mineral veins and a glossy top coat.
+  vec2 q=W.xz;
+  float fog=stoneNoise(q*.49)*.62+stoneNoise(q*1.62)*.27+stoneNoise(q*4.1)*.11;
+  float v=abs(sin((q.x*.72+q.y*.89)*2.25+fog*7.8+sin(q.y*.51)*1.22));
+  float branch=abs(sin((q.x*.48-q.y*.81)*3.9+fog*10.4));
+  float cloud=1.-smoothstep(.11,.53,v),spine=1.-smoothstep(.014,.083,v);
+  float hair=(1.-smoothstep(.013,.054,branch))*(.24+.76*cloud);
+  vec3 jade=mix(vec3(.017,.065,.059),vec3(.108,.269,.217),smoothstep(.17,.83,fog));
+  jade=mix(jade,vec3(.69,.80,.72),cloud*.23+spine*.40+hair*.11);
+  jade+=vec3(.36,.22,.089)*hair*cloud*.40;
+  vec3 R=reflect(-view,N1);
+  float fresnel=pow(1.-max(dot(N1,view),0.),4.);
+  float strip=pow(max(0.,1.-abs(R.z+.39)*2.5),7.)*smoothstep(-.25,.93,R.x);
+  float strip2=pow(max(0.,1.-abs(R.x*.57+R.z+.35)*4.0),5.)*smoothstep(-.5,.6,-R.x);
+  c=jade*(.56+.47*shade)+vec3(.47,.68,.64)*strip*.24+vec3(.44,.30,.60)*strip2*.18;
+  c+=vec3(.25,.39,.45)*fresnel*.20+vec3(.80,.60,.43)*pow(max(0.,dot(R,normalize(vec3(-.45,.81,-.36)))),24.)*.24;
  }
  if(kind==8.0){
-  float rib=.5+.5*cos(W.x*34.), velvet=stoneNoise(W.xy*1.1);
-  c=base*(.53+.38*shade+.13*velvet-.21*pow(rib,7.));
-  c+=second*pow(max(0.,1.-abs(W.y-.74)*.31),3.)*.26;
-  c+=second*sp*.22;
+  // Tinted lacquered slats: defined seams, subtle brushed vertical fibers, and a soft warm falloff.
+  float fiber=stoneNoise(vec2(W.x*61.,W.y*2.8));
+  float slat=fract(W.x*5.45);
+  float seam=1.-smoothstep(.026,.125,min(slat,1.-slat));
+  float shoulder=exp(-48.*(slat-.21)*(slat-.21));
+  float warm=exp(-.28*pow(W.y-1.94,2.))*pow(.52+.48*cos(W.x*.54),2.);
+  vec3 lacquer=mix(base,second,.13+.19*warm+.14*shoulder);
+  c=lacquer*(.57+.39*shade+.13*fiber-.32*seam);
+  c+=second*(.17*sp+.046*shoulder)+vec3(.35,.20,.12)*warm*.18;
+ }
+ if(kind==15.0){
+  // Warm brass / anodized steel: energy concentrates into a narrow directional highlight.
+  vec3 R=reflect(-view,N1);
+  float strip=pow(max(0.,1.-abs(dot(R,normalize(vec3(.85,.17,.46))))),6.0);
+  float brushing=stoneNoise(vec2(W.x*8.+W.z*21.,W.y*142.));
+  float edge=pow(1.-max(dot(view,N1),0.),3.0);
+  c=material*(.35+.61*shade+.10*(brushing-.5));
+  c+=mix(vec3(.62,.38,.22),vec3(1.,.87,.61),.61*edge+.24)*(.21*strip+.11*edge+.59*sp)*gloss;
+ }
+ if(kind==16.0){
+  // Food-safe frosted plastic and painted caps without changing the tray silhouette.
+  float edge=pow(1.-max(dot(view,N1),0.),2.);
+  float satin=stoneNoise(W.xz*72.+W.y*vec2(37.,-27.));
+  float band=smoothstep(.18,.92,abs(L.y));
+  c=material*(.63+.39*shade+.074*(satin-.5));
+  c+=mix(vec3(.63,.76,.79),material,.25)*(.31*sp+.15*edge+.046*band)*gloss;
+ }
+ if(kind==17.0){
+  // Moist produce and seafood, with specimen-scale fibers and a thin hydrated edge.
+  float fiber=stoneNoise(L.xz*16.+L.y*vec2(24.,11.));
+  float tissue=stoneNoise(L.xz*5.8+L.y*vec2(2.2,-4.7));
+  float translucency=pow(1.-max(0.,dot(N1,view)),2.0);
+  c=material*(.55+.56*shade+.19*(tissue-.5)+.065*(fiber-.5));
+  c+=mix(material,vec3(1.,.84,.59),.47)*(.18*translucency+.27*sp)*gloss;
+ }
+ if(kind==18.0){
+  // Oiled end-grain and long wood fibers wrapping across the same serving tray.
+  float warp=stoneNoise(vec2(W.x*.74,W.z*4.1+W.y*3.8));
+  float grain=stoneNoise(vec2(W.x*2.2,(W.z+W.y*.71)*46.+warp*4.));
+  float pore=pow(stoneNoise(vec2(W.x*4.,W.z*91.+W.y*56.)),6.);
+  c=material*(.60+.38*shade+.33*(grain-.50)+.15*(warp-.5)-.11*pore);
+  c+=vec3(.89,.61,.37)*(.27*sp+.036)*gloss;
+ }
+ if(kind==19.0){
+  // Luminous amber paper; softly lit core and ribbing stay visible.
+  float ribs=pow(abs(sin(L.y*33.)),9.);
+  float paper=stoneNoise(L.xz*17.+L.y*4.0);
+  float heart=exp(-1.12*(L.y+.16)*(L.y+.16));
+  c=material*(.56+.34*shade+.19*heart-.13*ribs+.12*(paper-.5));
+  c+=vec3(1.,.51,.18)*heart*.28;
  }
  float sheen=kind==6.0?mix(1.12,.42,smoothstep(.08,.90,skin)):kind==10.0?.39:1.;
- if(kind!=11.0&&kind!=12.0&&kind!=13.0&&kind!=14.0)c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
+ if(kind<11.0)c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 const ingr={octo:[.80,.34,.40],cabbage:[.66,.82,.27],onion:[.94,.87,.72],scallion:[.21,.68,.26]}, dressColors={sauce:[.39,.10,.04],mayo:[1,.92,.67],nori:[.17,.41,.14],bonito:[.88,.57,.39],mustard:[.98,.70,.12],cheese:[1,.67,.24],mentaiko:[.96,.26,.23],sesame:[.94,.83,.58]};
 const hot=(h)=>{const t=Math.min(22,h)/22;return [1-t*.63,.83-t*.71,.45-t*.38]};
@@ -511,7 +563,7 @@ function initialize(stage,wells,plate){
   const tone=col=>col.map((v,i)=>(v+(mature[i]-v)*cooked*(i===0?.52:.55))*(1-toast*(.47+i*.10)));
   sz*=1-cooked*(key==="octo"?.10:.21);
   const mesh=(id,x,y,z,sx,sy,sz,col,g,kind=0,ry=0,rz=0,opt={})=>
-   draw(id,x,y,z,sx,sy,sz,tone(col),g+cooked*.07-toast*.16,kind,ry,rz,
+   draw(id,x,y,z,sx,sy,sz,tone(col),g+cooked*.07-toast*.16,17,ry,rz,
      {...opt,second:opt.second?tone(opt.second):undefined,group:parent?(opt.group?mult(parent,opt.group):parent):opt.group});
   const col=ingr[key];if(!col)return;
   if(key==="octo"){
@@ -571,13 +623,13 @@ function initialize(stage,wells,plate){
   }
   if(part==="contact")return;
   if(p.mesh==="cup"){
-   draw("cup",0,-.22,0,.50,.63,.45,p.body,.57,0,0,0,opt);
-   for(let j=0;j<9;j++){const a=j*2.4,r=.12+j%3*.078;draw(k==="cheese"?"chip":"drop",Math.cos(a)*r,-.13+(j%3)*.026,Math.sin(a)*r,k==="cheese"?.12:.066,.070,.083,p.cap,.35,0,a,0,opt)}
+   draw("cup",0,-.22,0,.50,.63,.45,p.body,.63,16,0,0,opt);
+   for(let j=0;j<9;j++){const a=j*2.4,r=.12+j%3*.078;draw(k==="cheese"?"chip":"drop",Math.cos(a)*r,-.13+(j%3)*.026,Math.sin(a)*r,k==="cheese"?.12:.066,.070,.083,p.cap,.48,17,a,0,opt)}
    draw("peg",.18,.05,-.13,.035,.73,.035,[.80,.67,.49],.78,0,.15,-.57,opt);return;
   }
-  draw(p.mesh,0,0,0,.36,1.06,.34,p.body,.76,0,0,0,opt);
-  draw("peg",0,p.mesh==="spiceJar"?.52:.60,0,p.mesh==="spiceJar"?.365:.22,.12,p.mesh==="spiceJar"?.35:.215,p.cap,.68,0,0,0,opt);
-  if(p.mesh!=="spiceJar")draw("peg",0,.72,0,.084,.17,.082,p.cap,.53,0,0,0,opt);
+  draw(p.mesh,0,0,0,.36,1.06,.34,p.body,.82,16,0,0,{...opt,second:p.body.map(v=>Math.min(1,v*1.24+.023))});
+  draw("peg",0,p.mesh==="spiceJar"?.52:.60,0,p.mesh==="spiceJar"?.365:.22,.12,p.mesh==="spiceJar"?.35:.215,p.cap,.75,p.mesh==="spiceJar"?15:16,0,0,opt);
+  if(p.mesh!=="spiceJar")draw("peg",0,.72,0,.084,.17,.082,p.cap,.61,16,0,0,opt);
   else for(let j=0;j<5;j++)draw("drop",(j-2)*.092,.586,.06*Math.cos(j),.021,.011,.021,[.15,.13,.11],.2,0,0,0,opt);
   draw("board",0,.02,.307,.24,.28,.035,p.mark,.16,0,0,0,opt);
   draw("ball",0,.035,.343,.074,.076,.017,p.cap,.31,0,0,0,opt);
@@ -629,8 +681,8 @@ function initialize(stage,wells,plate){
   }
  }
  function foodTub(name,group){
-  draw("tub",0,0,0,.75,.51,.76,[.53,.65,.69],.78,0,0,0,{group,second:[.78,.86,.89]});
-  draw("board",0,-.174,0,.51,.031,.51,[.48,.57,.60],.45,0,0,0,{group});
+  draw("tub",0,0,0,.75,.51,.76,[.41,.58,.63],.91,16,0,0,{group,second:[.70,.85,.88]});
+  draw("board",0,-.174,0,.51,.031,.51,[.33,.50,.54],.64,16,0,0,{group});
   for(let j=0;j<(name==="octo"?7:16);j++){
    const a=j*2.39996,R=.10+Math.sqrt(j/(name==="octo"?6:15))*(name==="octo"?.32:.42);
    ingredient(name,Math.cos(a)*R,-.04+(j%3)*.035,Math.sin(a)*R,j,name==="octo"?.98:1.22,group);
@@ -671,26 +723,26 @@ function initialize(stage,wells,plate){
   const brass=[.71,.44,.21];
   for(let i=0;i<5;i++){
    const x=(i-2)*4.15;
-   draw("board",x,1.82,-7.74,1.99,3.0,.10,brass,.80,0,0,0,{second:[.95,.72,.40]});
+   draw("board",x,1.82,-7.74,1.99,3.0,.10,brass,.87,15,0,0,{second:[.95,.72,.40]});
    draw("board",x,1.82,-7.62,1.94,2.92,.06,jewel[i],.84,8,0,0,{second:reflection[i]});
    draw("box",x,-.29,-7.50,3.91,.027,.11,reflection[i],.64);
    for(const dx of [-1,1]){
     draw("box",x+dx*1.99,1.66,-7.45,.12,5.63,.16,[.22,.105,.16],.52);
-    draw("box",x+dx*1.93,1.66,-7.32,.031,5.58,.029,[.84,.61,.33],.89);
+    draw("box",x+dx*1.93,1.66,-7.32,.031,5.58,.029,[.84,.61,.33],.89,15);
    }
    if(i%2===0){
-    draw("board",x,1.98,-7.39,.33,.61,.056,[.70,.44,.23],.66);
-    draw("peg",x,1.99,-7.28,.085,.83,.067,[.98,.76,.43],.83);
+    draw("board",x,1.98,-7.39,.33,.61,.056,[.70,.44,.23],.83,15);
+    draw("peg",x,1.99,-7.28,.085,.83,.067,[.98,.76,.43],.88,15);
    }
   }
-  for(const y of [-.90,-.34,3.82,4.35])draw("box",0,y,-7.39,24.1,.05,.071,y<0?[.67,.46,.26]:[.84,.69,.47],.79);
+  for(const y of [-.90,-.34,3.82,4.35])draw("box",0,y,-7.39,24.1,.05,.071,y<0?[.67,.46,.26]:[.84,.69,.47],.85,15);
   for(const x of [-5.9,5.9]){
-   draw("peg",x,3.56,-5.85,.025,.80,.025,[.74,.50,.30],.69);
-   draw("ball",x,2.78,-5.85,.28,.48,.28,[.98,.57,.31],.72,0,0,0,{second:[1,.78,.56]});
-   for(const y of [2.54,2.99])draw("ring",x,y,-5.85,.29,.073,.29,brass,.79);
+   draw("peg",x,3.56,-5.85,.025,.80,.025,[.74,.50,.30],.78,15);
+   draw("ball",x,2.78,-5.85,.28,.48,.28,[.98,.62,.35],.72,19,0,0,{second:[1,.78,.56]});
+   for(const y of [2.54,2.99])draw("ring",x,y,-5.85,.29,.073,.29,brass,.86,15);
   }
   draw("board",0,-1.18,.05,9.13,.41,5.53,[.06,.14,.135],.67,7);
-  draw("board",0,-1.057,.05,9.16,.044,5.57,[.72,.48,.23],.89);
+  draw("board",0,-1.057,.05,9.16,.044,5.57,[.72,.48,.23],.89,15);
   draw("board",0,-.97,.05,9.15,.09,5.55,[.08,.23,.18],.86,7);
   // Props keep the same physical worktop coordinates on the inset marble ledges.
   // Contact shadows fall on the same slab, without raised trim or harsh borders.
@@ -705,8 +757,8 @@ function initialize(stage,wells,plate){
   for(const x of [-5.38,5.38])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
-  draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,[.17,.075,.095],.64);
-  draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,[.57,.16,.25],.76,0,0,0,{second:[.89,.37,.23]});
+  draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,[.20,.090,.10],.71,15);
+  draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,[.55,.17,.21],.87,15,0,0,{second:[.89,.37,.23]});
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
   draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   draw("board",0,-.26,2.24,1.67,.13,.10,[.17,.11,.10],.36);
@@ -766,7 +818,7 @@ function initialize(stage,wells,plate){
     button.style.setProperty("--by",Math.max(button.offsetHeight+8,qp[1]-2)+"px");
    }
   }
-  if(stage.dataset.lantern==="true"){for(const x of [-4,4])draw("ball",x,1.45,-5.70,.32,.42,.32,[1,.43,.12],.73);}
+  if(stage.dataset.lantern==="true"){for(const x of [-4,4])draw("ball",x,1.45,-5.70,.32,.42,.32,[1,.48,.19],.72,19);}
 for(let i=0;i<8;i++){
     panFood=0;
     const [x,z]=coord(i),p=pan[i],wbtn=wells.children[i];
@@ -903,10 +955,10 @@ for(let i=0;i<8;i++){
     stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
    }
   panFood=0;
-   draw("board",0,-.69,4.04,3.66,.18,.70,[.70,.43,.23],.22,1);
-  draw("board",0,-.56,3.44,3.71,.23,.076,[.88,.59,.34],.28,1);
-  draw("board",0,-.56,4.61,3.71,.23,.076,[.91,.64,.39],.25,1);
-  for(const x of [-3.62,3.62])draw("board",x,-.55,4.03,.13,.27,.64,[.83,.56,.34],.23,1);
+   draw("board",0,-.69,4.04,3.66,.18,.70,[.53,.30,.16],.56,18);
+  draw("board",0,-.56,3.44,3.71,.23,.076,[.84,.55,.28],.57,18);
+  draw("board",0,-.56,4.61,3.71,.23,.076,[.88,.62,.34],.58,18);
+  for(const x of [-3.62,3.62])draw("board",x,-.55,4.03,.13,.27,.64,[.75,.49,.25],.54,18);
   for(let i=0;i<8;i++){
    const p=pan[i];if(!p.served)continue;const x=(i-3.5)*.86,z=4.02;
    const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin);
