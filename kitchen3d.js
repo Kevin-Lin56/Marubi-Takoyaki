@@ -268,6 +268,12 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
  vec2 filt=vec2(.75,.28);
  #endif
  float grain=dot(sin(fin)*filt,vec2(.013,.007)); c+=grain+vec3(.10,.20,.25)*pow(1.0-max(dot(N1,view),0.0),2.7);c+=vec3(.07,.13,.20)*max(dot(N1,rim),0.0)*.31;}if(kind==5.0){float f=pow(1.0-max(dot(N1,view),0.0),3.0);c=mix(vec3(.31,.25,.14)*shade,c,.62+f*.38);c+=vec3(.62,.43,.16)*sp*.55+vec3(.32,.24,.08)*f*.22;}if(kind==3.0){vec2 q=(W.xz)/vec2(5.7,2.7);float sh=exp(-dot(q,q)*1.45);c*=1.0-.44*sh;}
+ if(kind==10.0){
+  float grain=(stoneNoise(W.xz*38.+W.y*11.)-.5)*.105;
+  float hollow=(1.-smoothstep(-.50,.17,W.y))*max(N1.y,0.);
+  c*=1.-.31*hollow;
+  c+=vec3(grain)+vec3(.07,.072,.075)*pow(1.-max(dot(N1,view),0.),3.);
+ }
  if(kind==7.0){
   vec2 p=W.xz;
   float fog=stoneNoise(p*.57)*.67+stoneNoise(p*1.34)*.23+stoneNoise(p*3.8)*.10;
@@ -275,13 +281,13 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float v=abs(sin(fold)), hair=abs(sin(fold*2.05+fog*.66));
   float cloud=1.-smoothstep(.08,.48,v), spine=1.-smoothstep(.018,.087,v), thread=1.-smoothstep(.024,.07,hair);
   vec3 jade=mix(vec3(.035,.105,.097),vec3(.13,.30,.252),smoothstep(.19,.78,fog));
-  jade=mix(jade,vec3(.55,.68,.64),cloud*.31+spine*.53);
+  jade=mix(jade,vec3(.55,.68,.64),cloud*.26+spine*.28);
   jade+=vec3(.38,.25,.10)*thread*cloud*.70;
   vec3 bounce=reflect(-view,N1);
   float lavender=max(0.,1.-abs(bounce.x*.55+bounce.z+.12)*2.9)*max(bounce.y,0.);
   float blue=max(0.,1.-abs(bounce.x*.65-bounce.z-.25)*2.8)*max(bounce.y,0.);
   c=jade*(.53+.51*shade)+(vec3(.42,.30,.59)*lavender+vec3(.16,.45,.63)*blue)*(.10+.20*gloss);
-  c+=vec3(.78,.60,.39)*pow(max(0.,dot(bounce,normalize(vec3(-.45,.81,-.36)))),29.)*.47;
+  c+=vec3(.78,.60,.39)*pow(max(0.,dot(bounce,normalize(vec3(-.45,.81,-.36)))),24.)*.29;
  }
  if(kind==8.0){
   float rib=.5+.5*cos(W.x*34.), velvet=stoneNoise(W.xy*1.1);
@@ -289,7 +295,8 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c+=second*pow(max(0.,1.-abs(W.y-.74)*.31),3.)*.26;
   c+=second*sp*.22;
  }
- c+=vec3(1.0,.83,.60)*sp*gloss*.56;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
+ float sheen=kind==6.0?mix(1.12,.42,smoothstep(.08,.90,skin)):kind==10.0?.39:1.;
+ c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 const ingr={octo:[.80,.34,.40],cabbage:[.66,.82,.27],onion:[.94,.87,.72],scallion:[.21,.68,.26]}, dressColors={sauce:[.39,.10,.04],mayo:[1,.92,.67],nori:[.17,.41,.14],bonito:[.88,.57,.39],mustard:[.98,.70,.12],cheese:[1,.67,.24],mentaiko:[.96,.26,.23],sesame:[.94,.83,.58]};
 const hot=(h)=>{const t=Math.min(22,h)/22;return [1-t*.63,.83-t*.71,.45-t*.38]};
@@ -346,6 +353,13 @@ function initialize(stage,wells,plate){
  // The projected handle, 3D model and physical emission share this exact transform.
  function toolPose(kind,clientX,clientY,pouring=false){
   const meta=palette[kind];if(!meta||!proj)return null;
+  if(kind==="oil"){
+   const point=planeAt(clientX,clientY,pouring?.218:.66);if(!point)return null;
+   const tilt=pouring?.52:.67, size=w<560?.92:1.28;
+   const lift=.62*size;const gy=pouring?.218:.66;
+   const group=world(point.x-Math.sin(tilt)*lift,gy+Math.cos(tilt)*lift,point.z,size,size,size,.09,-tilt);
+   return {group,tip:{x:point.x,y:gy,z:point.z},screen:[clientX,clientY],mouth:[clientX,clientY]};
+  }
   const size=w<420?.78:w<680?.90:1.06;
   const gy=meta.mesh==="cup"?.83:1.00,g=planeAt(clientX,clientY,gy), left=planeAt(clientX-48,clientY,gy);
   if(!g||!left)return null;
@@ -363,6 +377,10 @@ function initialize(stage,wells,plate){
   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:at.map((v,i)=>v+(i===0?rect.left:rect.top)),mouth:spout.map((v,i)=>v+(i===0?rect.left:rect.top))};
  }
  function panAt(x,y){const p=planeAt(x,y,.18);return p&&window.Takoyaki.panContains(p.x,p.z)?p:null;}
+ function tableAt(x,y){
+  const p=planeAt(x,y,-.925);
+  return !!p&&Math.abs(p.x)<=9.15&&Math.abs(p.z-.05)<=5.55;
+ }
  function plateAt(x,y){
   const p=planeAt(x,y,-.55);
   return !!p&&Math.abs(p.x)<=3.74&&p.z>=3.35&&p.z<=4.72;
@@ -423,12 +441,14 @@ function initialize(stage,wells,plate){
  function bottle(k,x,y,z,s,tilt=0,pose=null){
   const p=palette[k], group=pose||world(x,y,z,s,s,s,0,tilt), opt={group};
   if(k==="oil"){
-   draw("flask",0,0,0,.365,1.10,.34,p.body,.84,0,0,0,{...opt,second:[.75,.91,.98]});
-   draw("oilBand",0,0,0,.369,1.10,.344,p.mark,.58,0,0,0,opt);
-   draw("peg",0,.682,0,.135,.19,.127,p.cap,.60,0,0,0,opt);
-   draw("peg",0,.781,0,.118,.025,.11,[.58,.75,.59],.68,0,0,0,opt);
-   draw("board",0,.045,.328,.19,.19,.024,[.13,.35,.20],.32,0,0,0,opt);
-   draw("drop",0,.055,.345,.037,.052,.014,[.98,.91,.62],.45,0,0,0,opt);
+   draw("peg",0,.06,0,.155,.67,.155,[.075,.05,.041],.65,0,0,0,{...opt,second:[.17,.105,.081]});
+   draw("peg",0,-.26,0,.177,.12,.176,[.17,.115,.081],.69,0,0,0,opt);
+   draw("drop",.115,-.06,.115,.035,.04,.024,[.68,.71,.69],.86,4,0,0,opt);
+   draw("peg",0,-.46,0,.143,.32,.145,[.76,.64,.46],.27,0,0,0,{...opt,second:[.91,.81,.62]});
+   for(let j=0;j<9;j++){
+    const a=j*TAU/9;
+    draw("peg",Math.cos(a)*.108,-.477,Math.sin(a)*.108,.025,.329,.023,[.93-(j%3)*.045,.825-(j%3)*.035,.634],.23,0,0,Math.cos(a)*.24,opt);
+   }
    return;
   }
   if(p.mesh==="cup"){
@@ -445,7 +465,7 @@ function initialize(stage,wells,plate){
   draw("board",0,-.054,.341,.135,.016,.011,p.cap,.19,0,0,0,opt);
  }
  const compactPantry=()=>w<=350||h<290;
- const pantrySpot=i=>compactPantry()?[-8.05+Math.floor(i/4)*1.89,-5.03+(i%4)*1.28]:[-8.01+Math.floor(i/4)*1.71,-4.68+(i%4)*.98];
+ const pantrySpot=i=>[(i<4?-1:1)*(5.25+(i%2)*2.39),-4.36+(Math.floor((i%4)/2))*1.69];
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
@@ -501,14 +521,14 @@ function initialize(stage,wells,plate){
   for(let i=0;i<4;i++)shadeAt(-(5.88+(i%2)*2.20)+.10,(i<2?-.16:2.13)+.12,1.09,.94,.58);
   for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true")continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
   shadeAt(5.83,1.20,.83,.66,.61);shadeAt(7.97,1.20,.83,.68,.62);
-  shadeAt(6.94,2.28,.76,.31,.47,.13);shadeAt(4.99,3.98,.71,.59,.45);
-  for(const x of [-6.42,6.42])shadeAt(x+.08,3.63,.81,.31,.51,x>0?.35:-.35);
+  shadeAt(6.94,2.28,.83,.27,.48,.13);
+  for(const x of [-5.38,5.38])shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
   draw("board",0,-.81,0,4.43,.28,2.42,[.17,.075,.095],.64);
   draw("board",0,-.75,0,4.42,.21,2.32,[.57,.16,.25],.76,0,0,0,{second:[.89,.37,.23]});
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
-  draw("iron",0,0,0,1,1,1,[.265+plateWarmth*.095,.31+plateWarmth*.022,.35-plateWarmth*.033],.74,4);
+  draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   draw("board",0,-.26,2.24,1.67,.13,.10,[.17,.11,.10],.36);
   draw("peg",1.02,-.415,2.43,.43,.14,.43,[.25,.21,.19],.65,0,Math.PI/2,Math.PI/2);
   const stageHeat=stage.querySelector("#stageHeat");
@@ -638,20 +658,9 @@ for(let i=0;i<8;i++){
    spotButton("[data-prop="+k+"]",x,grip+(mesh==="cup"?-.10:.05),z,compactPantry()?19:w<560?16:28,compactPantry()?9:w<560?16:24);
   }
 const bottleZ=1.03, oilX=7.83, batterX=5.70;
-   if(hand?.kind!=="oil"||!hand.visible)bottle("oil",oilX,-.225,bottleZ,1.22);
-  if(effect?.kind==="oil"){
-   const [x,z]=coord(effect.i), p=pan[effect.i], t=Math.max(0,Math.min(1,(now-effect.start)/410));
-   if(t<1.0&&!p.batter){
-    const a=p.seed*TAU+t*TAU*1.3, rr=.079+t*.56, dx=x+Math.cos(a)*rr,dz=z+Math.sin(a)*rr;
-    const dy=window.Takoyaki.wellFloor(rr)+.045;
-    const group=world(dx,dy,dz,1,1,1,a*.43,.48-.11*Math.cos(a)), opt={group};
-    draw("peg",0,.56,0,.052,.92,.052,[.83,.55,.32],.38,1,0,0,opt);
-    draw("peg",0,.16,0,.11,.19,.10,[.67,.47,.35],.50,0,0,0,opt);
-    for(let k=-2;k<=2;k++)draw("drop",k*.044,.045,Math.sin(k)*.03,.035,.083,.09,[.44,.29,.16],.50,0,0,k*.085,opt);
-   }
-  }
+   if(hand?.kind!=="oil"||!hand.visible)bottle("oil",oilX,-.736,bottleZ,1.42,Math.PI/2);
   if(hand?.kind!=="batter"&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",batterX,-.158,bottleZ,1.29);
-  for(const [k,x] of [["oil",oilX],["batter",batterX]])spotButton("[data-prop="+k+"]",x,-.20,bottleZ,w<560?31:40,w<560?31:38);
+  for(const [k,x] of [["oil",oilX],["batter",batterX]])spotButton("[data-prop="+k+"]",x,k==="oil"?-.68:-.20,bottleZ,w<560?31:42,w<560?28:38);
   if(effect&&effect.kind!=="oil"){
    const t=Math.max(0,Math.min(1,(now-effect.start)/720)),oil=effect.kind==="oil";
    const [x,z]=oil?coord(effect.i):[(effect.i-3.5)*.86,4.02],color=oil?[.95,.73,.26]:palette[effect.k]?.body;
@@ -689,7 +698,7 @@ const bottleZ=1.03, oilX=7.83, batterX=5.70;
   if(hand){
     const pose=hand.visible?toolPose(hand.kind,hand.x,hand.y,hand.inside):null;
     if(pose)bottle(hand.kind,0,0,0,1,0,pose.group);
-    stage.dataset.bottlePose=hand.inside?"pour":"upright";
+    stage.dataset.bottlePose=hand.kind==="oil"?(hand.inside?"brush":"hold"):(hand.inside?"pour":"upright");
     if(pose){
      stage.dataset.toolGrip=[hand.x,hand.y].map(v=>v.toFixed(2)).join(",");
      stage.dataset.toolOutlet=pose.mouth.map(v=>v.toFixed(2)).join(",");
@@ -742,28 +751,26 @@ const bottleZ=1.03, oilX=7.83, batterX=5.70;
    spotButton("[data-stock="+name+"]",x,-.515,z,w<560?27:45,w<560?25:36);
   }
   for(const facing of [-1,1]){
-   const x=-facing*6.42,z=3.54,scale=.75;
-   const opt={group:world(x,-.77,z,scale,scale,scale,facing===1?-.40:Math.PI+.40,Math.PI/2)};
+   const x=-facing*5.38,z=4.12,scale=.75*1.30;
+   const opt={group:world(x,-.79,z,scale,scale,scale,facing===1?.68:Math.PI-.68,Math.PI/2)};
    draw("peg",0,.44,0,.105,.80,.105,[.33,.155,.089],.40,1,0,0,opt);
    draw("ball",0,.845,0,.105,.10,.105,[.40,.21,.115],.38,1,0,0,opt);
    draw("peg",0,.015,0,.096,.10,.096,[.64,.72,.77],.94,4,0,0,opt);
    draw("steelPick",0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
-   spotButton("[data-facing='"+facing+"']",x,-.64,z,w<560?34:44,w<560?26:33);
+   spotButton("[data-facing='"+facing+"']",x-facing*.30,-.74,z+.24,w<560?39:63,w<560?27:44);
   }
-  // Resting steel scraper and deep-wood handle are both drawn on the counter.
   const scraperAt={group:world(6.83,-.899,2.18,1,1,1,.13)};
-  draw("softBox",-.23,.022,0,.69,.044,.48,[.70,.78,.81],.96,4,0,0,scraperAt);
-  draw("softBox",-.49,.027,0,.14,.025,.48,[.89,.95,.96],.94,4,0,0,scraperAt);
-  draw("board",.34,.056,0,.39,.10,.105,[.33,.16,.078],.53,1,0,0,scraperAt);
-  spotButton("[data-scene-clean]",6.83,-.80,2.18,w<560?28:42,w<560?24:33);
-  draw("cup",4.82,-.82,3.84,.46,.59,.49,[.63,.26,.18],.44);
-  draw("ball",4.82,-.75,3.84,.34,.033,.35,[.71,.52,.17],.64);
+  draw("softBox",-.29,.043,0,.67,.084,.49,[.86,.90,.87],.28,0,0,0,{...scraperAt,second:[1,.98,.91]});
+  draw("softBox",-.55,.015,0,.23,.036,.47,[.95,.96,.91],.21,0,0,0,scraperAt);
+  draw("softBox",.34,.046,0,.67,.089,.151,[.27,.64,.75],.58,0,0,0,{...scraperAt,second:[.59,.84,.90]});
+  draw("ring",.69,.062,0,.084,.034,.084,[.29,.68,.77],.59,0,0,0,scraperAt);
+  spotButton("[data-scene-clean]",7.15,-.80,2.18,w<560?31:45,w<560?27:35);
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;
  }
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,plateAt,needleAt,toolPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,plateAt,tableAt,needleAt,toolPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

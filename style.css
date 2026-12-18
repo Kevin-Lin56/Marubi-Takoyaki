@@ -554,3 +554,8 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 @media(max-width:430px){
  .icon-kitchen .scenic-readings #heatAdvice{font-size:clamp(.49rem,2.35vw,.62rem)}
 }
+
+/* Cursor anchors at the rubber handle; its blade center lies 26 px to the left. */
+#objectGhost[data-shape="scraper"] .scraper-ghost{width:54px;left:-37px;top:-14px;transform:none}
+#objectGhost[data-shape="scraper"] .scraper-ghost svg{width:54px;height:auto}
+#objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{transform:rotate(24deg);top:-49px;transform-origin:50% 96%}

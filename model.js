@@ -254,7 +254,7 @@ const sphereSamples=Array.from({length:contactCount},(_,i)=>{
  return [Math.cos(u)*s,Math.cos(v),Math.sin(u)*s];
 });
 // Keep doneness separate from slow, dry high-temperature scorching.
-const scorchPower=t=>Math.pow(clamp((t-147)/103,0,1),1.50);
+const scorchPower=t=>t<70?0:Math.pow(clamp((t-69)/181,0,1),3.35);
 const SCORCH_DOSE=10.8;
 function doughTick(p,dt){
  const mass=.66+p.batter*.88;
@@ -270,12 +270,12 @@ function doughTick(p,dt){
   p.filmBrown=Math.max(p.filmBrown||0,Math.min(limit,(p.filmBrown||0)+dt*.058*intensity));
  }
  const heatTint=Math.pow(Math.max(0,(contactT-atHeat(108))/(atHeat(172)-atHeat(108))),1.48);
- const hasChar=p.heat[contactIndex]>=CHAR_HEAT, dryPower=scorchPower(contactT);
+ const hasChar=p.heat[contactIndex]>=CHAR_HEAT, dryPower=scorchPower(plate);
  const warmRate=dt*.187*heatTint*(.17+.83*(1-wet));
  const burntFor=p.sustainedChar?.[contactIndex]||0;
  const goldCeiling=.60+.14*dryPower;
  const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.5));
- const rate=hasChar?Math.min(warmRate,dt*dryPower*.11):warmRate;
+ const rate=hasChar?dt*dryPower*.12:warmRate;
  const crustLimit=hasChar?darkCeiling:goldCeiling;
  if(!rate)return; // never darken away from iron, even if heat diffuses there
  const [nx,ny,nz]=rotateQ([0,-1,0],p.orientation||fromSpin(p.spin),true);
@@ -332,15 +332,15 @@ function heatTick(pan,level,dt,stable){
    const energy=Math.max(0,p.tempFace[i]-atHeat(55));
    const advance=dt*(energy/(atHeat(133)-atHeat(55)))**1.14*(contact?1:.35)*(stable&&p.heat[i]>10?.70:1);
    const smoke=p.preChar??=[0,0], dose=p.burnDose??=[0,0], char=p.sustainedChar??=[0,0];
-   const power=scorchPower(p.tempFace[i]), dry=(p.wetness??1)<=.56;
+   const power=scorchPower(p.tempPlate);
    if(p.heat[i]>=CHAR_HEAT){
     if(contact){p.heat[i]+=advance*power;char[i]+=dt*power;}
     continue;
    }
-   if(contact&&dry&&p.heat[i]>=10.3&&p.tempFace[i]>=154){
+   if(contact&&power>0&&p.heat[i]>=9.6){
     dose[i]+=dt*power*(stable?.72:1);
-   }else dose[i]=Math.max(0,dose[i]-dt*(contact?.43:.16));
-   const atRisk=contact&&dry&&p.tempFace[i]>=154&&dose[i]>=SCORCH_DOSE&&p.heat[i]+advance>=CHAR_HEAT;
+   }else dose[i]=Math.max(0,dose[i]-dt*(contact?.43:.80));
+   const atRisk=contact&&power>0&&dose[i]>=SCORCH_DOSE&&p.heat[i]+advance>=CHAR_HEAT;
    if(atRisk){
     smoke[i]+=dt;
     // Preserve the entire visible warning before char can accumulate.
@@ -657,7 +657,16 @@ function createPour(random=Math.random){
   }
   for(const {food} of dry)food.impactCooldown=Math.max(0,(food.impactCooldown||0)-d);
  }
- return {state,aim,aimAt,liquidAt,simulate,disturb,stop,eraseAt,rewet,wiped};
+ function brushAt(pan,x,z){
+  if(!panContains(x,z))return false;
+  const hit=panLanding(x,z),p=pan[hit.i];
+  if(hit.inside&&(!p||p.batter||p.served))return false;
+  if(hit.inside){p.oil=true;p.oilFilm=Math.min(1,Math.max(.15,p.oilFilm||0)+.06);}
+  const same=state.spots.findLast(s=>s.k==="oil"&&Math.hypot(s.x-x,s.z-z)<.14);
+  if(same){rewet(x,z,.16);return true;}
+  return film("oil",x,z,.041,hit.inside?wellFloor(hit.r)+.023:.208,hit.i,null,false,hit.inside);
+ }
+ return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped};
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
 function createBodies(random=Math.random){
@@ -789,7 +798,7 @@ function cleanPanAt(pan,flow,solids,x,z){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={WELL,wellFloor,wellFill,wellPools,spillProfile,spillProfiles,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={scorchPower,WELL,wellFloor,wellFill,wellPools,spillProfile,spillProfiles,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

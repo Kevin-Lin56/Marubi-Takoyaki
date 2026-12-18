@@ -10,7 +10,7 @@ document.addEventListener("pointerdown",e=>{
 },true);
 const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,doughFoodOffset,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
 const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
-const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","清潔刮板"]];
+const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
 function persist(k,v){try{localStorage.setItem("marubi."+k,v)}catch{}}
 function stored(k,def){try{return localStorage.getItem("marubi."+k)||def}catch{return def}}
@@ -41,7 +41,7 @@ function stockArt(key){const span=document.createElement("span");span.className=
 const propGlyph={oil:"🫗",batter:"🥛",sauce:"🍶",mayo:"🥚",nori:"🌿",bonito:"🐟",mustard:"🌕",cheese:"🧀",mentaiko:"🟠",sesame:"◌"};
 function oilArt(){
  const a=document.createElement("span");a.className="oil-art";a.setAttribute("aria-hidden","true");
- a.innerHTML="<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 60\" focusable=\"false\"><path d=\"M18 10h12v7l7 7c4 4 4 7 4 12v13q0 6-6 6H13q-6 0-6-6V36c0-5 0-8 4-12l7-7z\" fill=\"#c1e4f2\" stroke=\"#426a79\" stroke-width=\"2\"/><path d=\"M9 35q15 3 30 0v14q0 4-4 4H13q-4 0-4-4z\" fill=\"#f1c04b\"/><path d=\"M15 29q-3 3-3 8v10\" fill=\"none\" stroke=\"#fff9dc\" stroke-width=\"2\" stroke-linecap=\"round\"/><path d=\"M18 8q0-3 3-3h6q3 0 3 3v7H18z\" fill=\"#326b45\"/><rect x=\"11\" y=\"30\" width=\"26\" height=\"16\" rx=\"3\" fill=\"#4a9352\"/><path d=\"M24 32q-5 5-5 8a5 5 0 0 0 10 0q0-3-5-8\" fill=\"#fff2b6\"/></svg>";return a;
+ a.innerHTML='<svg viewBox="0 0 48 60" aria-hidden="true"><path d="M14 4h20q4 0 4 4v26H10V8q0-4 4-4" fill="#261e1c" stroke="#513d34" stroke-width="2"/><path d="M14 7v23M17 7v10" stroke="#846c5a" stroke-width="2" stroke-linecap="round"/><rect x="8" y="31" width="32" height="8" rx="3" fill="#362a24"/><circle cx="28" cy="24" r="2.2" fill="#d9dbd7"/><path d="M11 39h26l5 16q-18 4-36 0Z" fill="#f0dfb8" stroke="#b99d78"/><path d="m13 42-4 12m9-12-2 13m8-13v13m6-13 2 12m3-12 4 12" stroke="#c6ad87" fill="none"/></svg>';return a;
 }
 function needleIcon(){
  const span=document.createElement("span");span.className="needle-icon";span.setAttribute("aria-hidden","true");
@@ -49,7 +49,7 @@ function needleIcon(){
  return span;
 }
 const controls=tools.filter(([id])=>id!=="half").flatMap(([id,ico,name])=>id==="turn"?[-1,1].map(face=>[id,ico,name,face]):[[id,ico,name,0]]).map(([id,ico,name,face])=>{
- const b=button("");b.dataset.tool=id;b.setAttribute("aria-label",face?name+"，針尖朝"+(face<0?"左":"右"):name);if(face)b.dataset.facing=String(face);b.innerHTML='<span class="toolicon" aria-hidden="true">'+ico+'</span><span class="toolname">'+name+'</span>';if(id==="turn"||id==="half")b.querySelector(".toolicon").replaceChildren(needleIcon());if(id==="oil")b.querySelector(".toolicon").replaceChildren(oilArt());if(id==="clean")b.querySelector(".toolicon").innerHTML='<svg viewBox="0 0 48 32" width="34" aria-hidden="true" focusable="false"><path d="M21 10h22q4 0 4 4t-4 4H21z" fill="#825237" stroke="#402718" stroke-width="2"/><path d="M3 6h22v17H3l-2-3V9z" fill="#dbe6ec" stroke="#657b89" stroke-width="2"/><path d="M5 8h17M5 10v10" fill="none" stroke="#fff" stroke-width="1.5"/></svg>';b.onclick=()=>{clearPickup();setTool(id,face);if((id==="turn"||id==="clean")&&!paused&&!finished){const r=b.getBoundingClientRect();if(id==="turn")needleVisual(r.left+r.width/2,r.top+r.height/2);else showScraper(r.right+20,r.top+r.height/2,null);}};$("tools").append(b);return b;
+ const b=button("");b.dataset.tool=id;b.setAttribute("aria-label",face?name+"，針尖朝"+(face<0?"左":"右"):name);if(face)b.dataset.facing=String(face);b.innerHTML='<span class="toolicon" aria-hidden="true">'+ico+'</span><span class="toolname">'+name+'</span>';if(id==="turn"||id==="half")b.querySelector(".toolicon").replaceChildren(needleIcon());if(id==="oil")b.querySelector(".toolicon").replaceChildren(oilArt());if(id==="clean")b.querySelector(".toolicon").innerHTML= '<svg viewBox="0 0 74 38" width="48" aria-hidden="true" focusable="false"><path d="M25 13h40a7 7 0 0 1 0 14H25Z M63 17a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z" fill="#77bccb" stroke="#3d8295" fill-rule="evenodd" stroke-width="1.4"/><path d="M4 6h22a5 5 0 0 1 5 5v15a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8q0-2 2-2" fill="#f8f6ec" stroke="#b9bdba" stroke-width="1.3"/><path d="M6 9h19M6 11v13m27-9h27" fill="none" stroke="#fff" stroke-width="1.5"/></svg>';b.onclick=()=>{clearPickup();setTool(id,face);if((id==="turn"||id==="clean")&&!paused&&!finished){const r=b.getBoundingClientRect();if(id==="turn")needleVisual(r.left+r.width/2,r.top+r.height/2);else showScraper(r.right+20,r.top+r.height/2,null);}};$("tools").append(b);return b;
 });
 const ingredientTiles=$("ingredientTiles");const filling=$("filling");const colorsByIngredient={octo:"#d17a86",cabbage:"#bbcf67",onion:"#e4cbaa",scallion:"#62a269"};
 const ingredientButtons=Array.from(filling.options,option=>{const b=button(option.textContent);b.dataset.ingredient=option.value;b.style.setProperty("--ingredient",colorsByIngredient[option.value]);
@@ -69,7 +69,7 @@ function propButton(k,name,parent,overlay=false){
   condiment.value=k;setTool("dress");setStatus("已選 "+name+"，點木舟上的章魚燒加入。");};
  parent.append(b);propViews.push(b);
 }
-for(const [key,label] of [["oil","油"],["batter","麵糊"]]){
+for(const [key,label] of [["oil","抹油器"],["batter","麵糊"]]){
  propButton(key,label,$("propButtons"),true);
 }
 for(const k of keys)propButton(k,labelFor[k],$("seasoningButtons"));
@@ -135,7 +135,7 @@ $("heatOff").onclick=()=>setHeat(0);$("heatPreheat").onclick=()=>setHeat(PREHEAT
 for(const option of filling.options){const hotspot=button("");hotspot.append(stockArt(option.value));hotspot.setAttribute("aria-label",option.textContent);const title=document.createElement("span");title.className="side-name";title.textContent=option.textContent;hotspot.append(title);hotspot.dataset.stock=option.value;hotspot.onclick=()=>ingredientButtons.find(x=>x.dataset.ingredient===option.value).click();$("stockHotspots").append(hotspot);const near=hotspot.cloneNode(true);near.classList.add("scene-bin");near.querySelector(".side-name").remove();near.onclick=hotspot.onclick;$("nearbyStock").append(near);
 
 }
-for(const [key,label] of [["oil","油"],["batter","麵糊"],...keys.map(k=>[k,labelFor[k]])]){
+for(const [key,label] of [["oil","抹油器"],["batter","麵糊"],...keys.map(k=>[k,labelFor[k]])]){
  propButton(key,label,$("nearbyStock"));const b=propViews.at(-1);b.classList.add("scene-prop");b.removeAttribute("style");
 }
 for(const facing of [-1,1]){
@@ -146,11 +146,11 @@ for(const facing of [-1,1]){
 
 const tableScraper=button("");
 tableScraper.dataset.sceneClean="";tableScraper.dataset.tool="clean";
-tableScraper.setAttribute("aria-label","清潔刮板");
+tableScraper.setAttribute("aria-label","橡皮刮刀");
 tableScraper.onclick=()=>{clearPickup();setTool("clean");const r=tableScraper.getBoundingClientRect();showScraper(r.left+r.width/2,r.top+r.height/2,null);};
 $("nearbyStock").append(tableScraper);
 function syncStock(){document.querySelectorAll("[data-stock]").forEach(b=>b.setAttribute("aria-pressed",active==="fill"&&b.dataset.stock===filling.value));}
-function setTool(t,face=0){if(active==="clean"&&t!==active)endScrub();if(isNeedle(active)&&(active!==t||(face&&face!==needleFacing)))stopNeedle();if(face)needleFacing=face;active=t;updateProps();syncStock();[...controls,...document.querySelectorAll(".scene-fork,[data-scene-clean]")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===t&&(!b.dataset.facing||Number(b.dataset.facing)===needleFacing)));setStatus({none:"已放下道具。",oil:"刷油：按住或拖過任何鍋面，薄油會留在落點。",batter:"倒麵糊：按住讓容器傾倒；翻煎中可隨時補漿。",fill:"加料：選料後拖入鍋盤，翻煎中也能繼續加。",half:"半翻：麵糊定型後用籤翻到側面，即可補漿，再完整翻面。",turn:"翻面：定型後按住拖曳，方向與角度不限。輕點翻半圈。",plate:"上盤：點鍋孔，或把章魚燒拖向下方木舟。",clean:"清潔刮板：按住拖過要清理的鍋面，未擦到的食材會保留。",dress:"淋醬：選裝飾，再點下方木舟上的章魚燒。"}[t])}
+function setTool(t,face=0){if(active==="clean"&&t!==active)endScrub();if(isNeedle(active)&&(active!==t||(face&&face!==needleFacing)))stopNeedle();if(face)needleFacing=face;active=t;updateProps();syncStock();[...controls,...document.querySelectorAll(".scene-fork,[data-scene-clean]")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===t&&(!b.dataset.facing||Number(b.dataset.facing)===needleFacing)));setStatus({none:"已放下道具。",oil:"刷油：按住或拖過任何鍋面，薄油會留在落點。",batter:"倒麵糊：按住讓容器傾倒；翻煎中可隨時補漿。",fill:"加料：選料後拖入鍋盤，翻煎中也能繼續加。",half:"半翻：麵糊定型後用籤翻到側面，即可補漿，再完整翻面。",turn:"翻面：定型後按住拖曳，方向與角度不限。輕點翻半圈。",plate:"上盤：點鍋孔，或把章魚燒拖向下方木舟。",clean:"橡皮刮刀：按住拖過要清理的鍋面，未擦到的食材會保留。",dress:"淋醬：選裝飾，再點下方木舟上的章魚燒。"}[t])}
 function setHeat(i){
  const c=heat=Math.round(setpointHeat(i)), fraction=c/MAX_HEAT;
  const name=c===0?"熄火":c<=24?"未達室溫":c<160?"小火":c<=200?"中火":c<230?"預熱／大火":"強火";
@@ -213,18 +213,22 @@ let scrub=null;
   // The scraper art marks the contact point without an overlay or outline.
   $("scrapeArea").hidden=true;
  }
+ function scraperPoint(x,y){
+  const offset=26;
+  return panPoint(x-offset,y,document.elementFromPoint(x-offset,y));
+ }
  function scrubAt(point){
   if(!point){if(scrub)scrub.last=null;return;}
   const a=scrub?.last||point, n=Math.max(1,Math.ceil(Math.hypot(point.x-a.x,point.z-a.z)/.10));
   let cleaned=false;
   for(let j=1;j<=n;j++)cleaned=cleanPanAt(pan,flow,solids,a.x+(point.x-a.x)*j/n,a.z+(point.z-a.z)*j/n)||cleaned;
   if(scrub)scrub.last=point;
-  if(cleaned){setStatus("已清理刮板掃過的鍋面，保留目前火候。");paint();}
+  if(cleaned){setStatus("已清理刮刀掃過的鍋面，保留目前火候。");paint();}
  }
  const endScrub=()=>{scrub=null;$("scrapeArea").hidden=true;if(active==="clean")ghost.hidden=true;};
  stage.addEventListener("pointerdown",e=>{
   if(active!=="clean"||paused||finished||scrub||e.button!==0||!e.isPrimary||e.target.closest(".serving,.stage-heat,button[data-tool]"))return;
-  const pt=panPoint(e.clientX,e.clientY,e.target);if(!pt)return;
+  const pt=scraperPoint(e.clientX,e.clientY);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
   e.preventDefault();e.stopImmediatePropagation();flow.stop();
   scrub={pid:e.pointerId,last:null};stage.setPointerCapture(e.pointerId);showScraper(e.clientX,e.clientY,pt);scrubAt(pt);
  },true);
@@ -232,8 +236,8 @@ let scrub=null;
   if(active!=="clean"||paused||finished||!e.isPrimary)return;
   if(scrub?.pid===e.pointerId){
    if(e.pointerType==="mouse"&&!e.buttons){endScrub();return;}
-   const pt=panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));showScraper(e.clientX,e.clientY,pt);scrubAt(pt);
-  }else if(!scrub&&e.pointerType==="mouse")showScraper(e.clientX,e.clientY,panPoint(e.clientX,e.clientY,e.target));
+   const pt=scraperPoint(e.clientX,e.clientY);showScraper(e.clientX,e.clientY,pt);scrubAt(pt);
+  }else if(!scrub&&e.pointerType==="mouse")showScraper(e.clientX,e.clientY,scraperPoint(e.clientX,e.clientY));
   else if(!scrub)endScrub();
  },true);
  for(const type of ["pointerup","pointercancel","lostpointercapture"])stage.addEventListener(type,e=>{if(scrub?.pid===e.pointerId)endScrub();});
@@ -327,7 +331,7 @@ function showPickup(spec,x,y,work){
   const visible=stage.dataset.renderer==="webgl"&&x>=rect.left+8&&x<=rect.right-8&&y>=rect.top+12&&y<=rect.bottom-12;
   const kind=heldKind(spec);
   handBottle={kind,x,y,inside:!!work,visible};
-  ghost.hidden=visible;ghost.dataset.shape="held-bottle";ghost.dataset.action=work?"pour":"hold";
+  ghost.hidden=visible;ghost.dataset.toolKind=kind;ghost.dataset.shape="held-bottle";ghost.dataset.action=work?"pour":"hold";
   ghost.style.left=x+"px";ghost.style.top=y+"px";
   let art=ghost.querySelector(".held-bottle");
   if(!art){art=document.createElement("span");art.className="held-bottle";ghost.append(art);}
@@ -356,6 +360,9 @@ function pick(spec,x,y){clearPickup();held=spec;showPickup(spec,x,y,false);}
 function carryAt(spec,point){
  if(paused||finished)return;
  if(!point||!panTool(spec.kind)){if(carriedPour||flow.state.outlet&&flow.state.queue)flow.stop();carriedPour=false;carryPt=null;return;}
+ if(spec.kind==="oil"){
+  brushBetween(carryPt,point);carryPt=point;return;
+ }
  if(liquidTool(spec.kind)){
   const start=!carriedPour;flow.aimAt(point.x,point.z,start,spec.kind==="oil"?.055:.10,spec.kind,point.outlet);carriedPour=true;
  }else if(!carryPt||Math.hypot(point.x-carryPt.x,point.z-carryPt.z)>.64){
@@ -365,10 +372,15 @@ function carryAt(spec,point){
 // Only a stationary click/tap on empty space releases the equipped tool.
 const interactiveSurface="button,[role=button],[role=slider],a,input,select,textarea,summary,dialog, .order-ticket, .stage-heat, .scene-rail, .stall-actions";
 let emptyPress=null;
+function fallbackTableAt(x,y){
+ const r=stage.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top+r.height*.22&&y<=r.bottom;
+}
 function availableSurface(x,y,target){
  if(!target?.closest(".app")||target.closest(interactiveSurface))return false;
  if(!target.closest("#stage"))return true;
  if(target.closest(".well,.serving")||panPoint(x,y,target))return false;
+ if(stage.dataset.renderer==="webgl"?kitchen?.tableAt?.(x,y):fallbackTableAt(x,y))return false;
+ if(active==="clean"&&scraperPoint(x,y))return false;
  const rect=$("plate").getBoundingClientRect();
  if(stage.dataset.renderer==="webgl"){
   if(kitchen?.plateAt?.(x,y))return false;
@@ -473,6 +485,10 @@ function panPoint(x,y,source){
 const panTool=t=>["oil","batter","fill","dress"].includes(t);
 function dropTarget(x,y,spec){
  const kind=spec.kind;
+ if(kind==="oil"){
+  const source=document.elementFromPoint(x,y);
+  return {el:null,point:panPoint(x,y,source)};
+ }
  if(containerTool(kind)){
   const rect=stage.getBoundingClientRect();
   if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return {el:null,point:null};
@@ -493,10 +509,20 @@ function dropTarget(x,y,spec){
  const el=source?.closest(".well[data-i]:not(:disabled)")||null;
  return {el,point:panTool(kind)?panPoint(x,y,source):null};
 }
+function brushBetween(prev,point){
+ if(!point)return false;
+ const a=prev||point,d=Math.hypot(point.x-a.x,point.z-a.z);
+ if(prev&&d<.045)return false;
+ const steps=Math.min(55,Math.max(1,Math.ceil(d/.10)));
+ let applied=false;
+ for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps)||applied;
+ if(applied)setStatus("抹油器接觸的位置留下薄油。");
+ return applied;
+}
 function freeApplication(spec,point){
  const {kind,value}=spec,{x,z}=point,{i,inside}=panLanding(x,z);if(i<0)return false;
  if(kind==="batter"){flow.aimAt(x,z);setStatus("麵糊落在你指定的鍋面位置。");return true;}
- if(kind==="oil"){flow.aimAt(x,z,true,.085,"oil");setStatus("油滴落在指定位置並擴成薄膜。");return true;}
+ if(kind==="oil")return brushBetween(null,point);
  if(kind==="fill"){
   const key=value||filling.value, amount=stall.useFreeVeg(key)?1:0;
   if(!amount)return false;
@@ -650,10 +676,11 @@ for(const evt of ["blur","resize"])window.addEventListener(evt,stopNeedle);
 document.addEventListener("visibilitychange",stopNeedle);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&isNeedle(active)){stopNeedle();setTool("oil");}},true);
 function hit(x,y){return document.elementFromPoint(x,y)?.closest(".well[data-i]:not(:disabled)")}
-const liquidTool=t=>t==="batter"||t==="oil";
+const liquidTool=t=>t==="batter";
 function strokeAt(stroke,point,start=false){
  const t=stroke.t;
- if(liquidTool(t))flow.aimAt(point.x,point.z,start,t==="oil"?.065:.16,t);
+ if(t==="oil"){brushBetween(start?null:stroke.previous,point);stroke.previous=point;}
+ else if(liquidTool(t))flow.aimAt(point.x,point.z,start,.16,t);
  else if(start||!stroke.previous||Math.hypot(point.x-stroke.previous.x,point.z-stroke.previous.z)>.64){
   freeApplication({kind:t},point);stroke.previous=point;
  }
@@ -698,9 +725,9 @@ window.addEventListener("blur",()=>{down=null;freeStroke=null;});
 wells.addEventListener("click",e=>{const el=e.target.closest(".well:not(:disabled)");if(el&&e.detail===0)perform(Number(el.dataset.i),active,active==="batter" ? .43 : .51)});
 stage.addEventListener("pointerdown",e=>{
  if(down||drag||freeStroke||paused||finished||!panTool(active)||e.button!==0||e.target.closest(".well,.serving")||e.target.closest(sources))return;
- const pt=panPoint(e.clientX,e.clientY,e.target);if(!pt)return;
+ const pt=panPoint(e.clientX,e.clientY,e.target);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
  freeStroke={pid:e.pointerId,t:active,pt};stage.setPointerCapture(e.pointerId);e.preventDefault();
- strokeAt(freeStroke,pt,true);
+ if(pt)strokeAt(freeStroke,pt,true);
 });
 stage.addEventListener("pointermove",e=>{
  if(freeStroke?.pid!==e.pointerId)return;
