@@ -4,6 +4,9 @@ const TAU=2*Math.PI, ambient=24, MAX_HEAT=250, PREHEAT=220, CHAR_HEAT=15.5, SMOK
 const ingredients=Object.freeze(["octo","cabbage","onion","scallion"]);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), approach=(x,y,dt,tau)=>x+(y-x)*-Math.expm1(-dt/tau);
 const PAN_X=4.31,PAN_Z=2.21,PAN_CZ=-.05,PAN_FRONT=PAN_CZ-PAN_Z,PAN_BACK=PAN_CZ+PAN_Z;
+// An equal amount of working space on every side, measured on the iron plane.
+const TOOL_EDGE=1.12;
+const panWorkArea=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=PAN_X+TOOL_EDGE&&Math.abs(z-PAN_CZ)<=PAN_Z+TOOL_EDGE;
 const position=i=>[(i%4-1.5)*2.10,i<4?-1.10:1.00];
 const panContains=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=PAN_X&&z>=PAN_FRONT&&z<=PAN_BACK;
 function panLanding(x,z){
@@ -149,8 +152,16 @@ function spillRibbon(p,i){
   for(let j=0;j<=count;j++){
    const t=j/count, d=start+t*length, a=d0+Math.sin((p.seed||0)*7.9+t*3.4)*t*.24;
    const px=clamp(x+Math.cos(a)*d,-PAN_X+.04,PAN_X-.04),pz=clamp(z+Math.sin(a)*d,PAN_FRONT+.04,PAN_BACK-.04);
-   const fan=(.059+.32*Math.sqrt(b))*(.58+.45*Math.sin(t*Math.PI))*(1-.37*t*t);
-   out.push({x:px,z:pz,a:fan*(1.12-.20*t),b:fan,angle:a,y:WELL.lip+.020+rimSurface(px,pz).h,body:b});
+   const wave=1+.20*Math.sin(t*12+(p.seed||0)*9)+.12*Math.cos(t*21-d0*3);
+   const fan=(.064+.34*Math.sqrt(b))*(.63+.43*Math.sin(t*Math.PI))*(1-.19*t*t)*wave;
+   out.push({x:px,z:pz,a:fan*(1.17-.14*t),b:fan,angle:a,y:WELL.lip+.020+rimSurface(px,pz).h,body:b});
+   // As the trail fills, side rivulets follow different bends and make an uneven advancing edge.
+   if(b>.17&&j%3===0&&t>.13&&t<.98){
+    const side=Math.sin(t*10.9+(p.seed||0)*17+d0*3.7), off=side*fan*(.64+.45*b);
+    const qx=clamp(px-Math.sin(a)*off,-PAN_X+.025,PAN_X-.025);
+    const qz=clamp(pz+Math.cos(a)*off,PAN_FRONT+.025,PAN_BACK-.025);
+    out.push({x:qx,z:qz,a:fan*.79,b:fan*.76,angle:a+side*.62,y:WELL.lip+.020+rimSurface(qx,qz).h,body:b*.82});
+   }
   }
  }
  return out;
@@ -227,7 +238,7 @@ function rotateBy(p,axis,angle){
  const face=rotateQ([0,1,0],p.orientation)[1],next=face<-.14?1:face>.14?0:p.side;
  if(next!==p.side){p.side=next;p.turns++;}
 }
-const newPan=()=>Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],seed:Math.random()}));
+const newPan=()=>Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],dressCount:{},seed:Math.random()}));
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
 function doughPose(p){
  const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=fill/1.05,roundness=p.roundness||0;
@@ -472,9 +483,11 @@ function deposit(p,amount){
   p.freshCoat=Math.min(1,(p.freshCoat||0)+retained*2.1);
   return delivered;
  }
- const before=p.batter+p.overflow;const total=clamp(before+amount,0,2.2);
- blendFresh(p,p.batter,Math.min(total,1.05)-p.batter,1);p.batter=Math.min(total,1.05);p.overflow=Math.max(total-1.05,0);
- coolIron(p,total-before);return total-before;
+ const before=p.batter+p.overflow;
+ const delivered=Math.max(0,Math.min(amount,2.2-before));
+ const retained=Math.max(0,Math.min(delivered,1.05-p.batter));
+ blendFresh(p,p.batter,retained,1);p.batter+=retained;p.overflow+=delivered-retained;
+ coolIron(p,delivered);return delivered;
 }
 function coolIron(p,volume){if(volume>0)p.tempPlate=approach(p.tempPlate,ambient,volume,5.6);}
 function apply(p,tool,option,dose=.51){
@@ -482,11 +495,11 @@ function apply(p,tool,option,dose=.51){
  switch(tool){
  case "oil":if(p.batter)return "下了麵糊就不再刷油。";p.oil=true;return "已刷油。";
  case "batter":deposit(p,dose);return p.overflow>.08?"麵糊溢到鍋面了。":p.turns||p.half?"新麵糊留在露出的孔邊與章魚燒表面。":"已倒入麵糊。";
- case "fill":if(!ingredients.includes(option))return "請選擇有效的食材。";if(!p.batter)return "先倒麵糊，或把食材拖進空鍋孔。";p.fill[option]=Math.min((p.fill[option]||0)+1,6);return "已加料。";
+ case "fill":if(!ingredients.includes(option))return "請選擇有效的食材。";if(!p.batter)return "先倒麵糊，或把食材拖進空鍋孔。";p.fill[option]=(p.fill[option]||0)+1;return "已加料。";
  case "half":if(p.half||!canTurn(p))return "請等麵糊略微定型，再立起半翻。";bindCoveredFood(p);p.half=true;p.closing=0;p.orientation=multiplyQ(around([1,0,0],1.16),p.orientation||fromSpin(p.spin));p.visualOrientation=p.orientation;p.spin[0]+=(Math.PI/2-p.spin[0]%Math.PI+Math.PI)%Math.PI;return "半翻完成，可往露出的鍋孔補麵糊、加料。";
  case "turn":if(!p.batter)return "先倒麵糊再翻面。";if(!canTurn(p)){p.early++;return "這面還沒定型，等鍋面再熱一點。";}const half=p.half;turn360(p,half?Math.PI/2:Math.PI,0);return "翻過面了。也可以按住自由拖轉。";
  case "plate":if(!p.batter)return "空鍋孔不能上盤。";p.served=true;return "已上盤，可加裝飾。";
- case "dress":if(!p.served)return "請先把章魚燒上盤。";if(!p.dress.includes(option))p.dress.push(option);return "已加上裝飾。";
+ case "dress":if(!p.served)return "請先把章魚燒上盤。";if(!p.dress.includes(option))p.dress.push(option);(p.dressCount??={})[option]=(p.dressCount[option]||0)+1;return "已加上裝飾。";
  default:return "";
  }
 }
@@ -775,13 +788,20 @@ function createPour(random=Math.random){
   if(changed)state.oilRevision++;
   return pan?touched:changed;
  }
- function brushAt(pan,x,z,dx=0,dz=1){
+ function brushAt(pan,x,z,dx=0,dz=1,foot=null){
   if(!Math.hypot(dx,dz))dz=1;
-  return oilStroke(x,z,dx,dz,.24,.155,pan);
+  if(foot)return oilStroke(x,z,foot.dx,foot.dz,foot.width,foot.depth,pan);
+  return oilStroke(x,z,dx,dz,.21,.105,pan);
  }
  return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film};
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
+function growPile(target,added){
+ const sum=(target.pileArea||target.size**2)+added.size**2;
+ target.pileArea=sum;target.pile=(target.pile||1)+1;
+ // Keep every portion in the mass count; grow local piles sublinearly instead of adding unbounded draw calls.
+ target.size=Math.sqrt(Math.log1p(sum*1.20)/1.20);
+}
 function createBodies(random=Math.random){
  const bodies=[],surface=[];let contactEffects=0;
  const clampV=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
@@ -898,15 +918,15 @@ function createBodies(random=Math.random){
    if(surface.length>128){
     const newest=surface.pop();
     const closest=surface.filter(s=>s.key===b.key).reduce((best,s)=>!best||Math.hypot(s.x-b.x,s.z-b.z)<Math.hypot(best.x-b.x,b.z-best.z)?s:best,null);
-    if(closest){closest.size=Math.min(2.1,Math.hypot(closest.size,newest.size));closest.pile=(closest.pile||1)+1;}
+    if(closest){growPile(closest,newest);}
     else surface.push(newest);
    }
   }else if(p&&!p.served){
-   if(b.group&&!b.group.credited){const k=b.group.key;p.fill[k]=Math.min(6,(p.fill[k]||0)+b.group.portion);b.group.credited=true;}
+   if(b.group&&!b.group.credited){const k=b.group.key;p.fill[k]=(p.fill[k]||0)+b.group.portion;b.group.credited=true;}
    const dx=b.x-b.cx,dz=b.z-b.cz,l=Math.hypot(dx,dz),m=l>.57?.57/l:1;
    const sample={key:b.key,dx:b.bound?dx:dx*m,dz:b.bound?dz:dz*m,size:b.size,rot:b.rot,cooked:b.cooked,batterCoat:b.batterCoat,toast:b.toast,late:p.turns>0||p.half,side:p.side,anchor:b.bound||null};
    const pile=p.scatter.length>=44?p.scatter.filter(s=>s.key===b.key&&Boolean(s.anchor)===Boolean(sample.anchor)).reduce((best,s)=>!best||Math.hypot(s.dx-sample.dx,s.dz-sample.dz)<Math.hypot(best.dx-sample.dx,best.dz-sample.dz)?s:best,null):null;
-   if(pile){pile.size=Math.min(1.8,Math.hypot(pile.size,sample.size));pile.pile=(pile.pile||1)+1;}
+   if(pile){growPile(pile,sample);}
    else p.scatter.push(sample);
    bindCoveredFood(p);
   }
@@ -930,9 +950,16 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
   const whole=p.batter>0&&distance<=.19&&(p.turns||p.half||p.gel>.42);
   if(!whole&&p.batter>0&&distance<.89&&len>.0001){
    const wetFactor=(1-clamp(p.gel||0,0,1))**2;
-   const overlap=clamp((.89-distance)/.24,0,1);
-   const removed=Math.min(p.batter, .55*len*overlap*wetFactor);
-   if(removed>.0001){p.batter-=removed;changed=true;}
+   const overlap=clamp((.89-distance)/.45,0,1);
+   const removed=Math.min(p.batter,.245*len*overlap*wetFactor);
+   if(removed>.00001){
+    p.batter=Math.max(0,p.batter-removed);
+    if(p.batter<.0005){
+     p.batter=0;
+     remove(flow.state.spots,q=>q.k==="batter"&&q.raw&&q.j===i);
+    }
+    changed=true;
+   }
   }
   if(whole){
    const fresh=newPan()[0];
@@ -984,7 +1011,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

@@ -284,7 +284,7 @@ let scrub=null;
  const p=pan[i];if(!p)return;inspected=i;
   if(t==="clean"){const x=(i%4-1.5)*2.10,z=i<4?-1.10:1;flow.stop();scrubAt({x,z});return;}
  if(t==="batter"){if(p.served){setStatus("已上盤的章魚燒不再加入生麵糊。");return}flow.aim(i,true,fromDrop?.40:.22);setStatus("容器傾倒，麵糊會落進鍋孔。");paint();return;}
- const before=p.turns,was=p.served, wasOiled=p.oil, decorations=p.dress.length, portion=p.fill[keyForFill(t)]||0;
+ const before=p.turns,was=p.served, wasOiled=p.oil, decorations=JSON.stringify(p.dressCount), portion=p.fill[keyForFill(t)]||0;
  const key=t==="fill"?$("filling").value:$("garnish").value;
  if(t==="fill"&&stall.playing()&&!stall.useVeg(p,key))return;
  const msg=apply(p,t,key,dose);
@@ -293,7 +293,7 @@ let scrub=null;
  if(p.served!==was){sfx(540);}
  if(t==="fill"&&(p.fill[key]||0)>portion)solids.sprinkle(i,key);
  if(t==="oil"&&p.oil&&!wasOiled)effect={kind:"oil",i,k:"oil",start:performance.now()};
- if(t==="dress"&&p.dress.length!==decorations){effect={kind:"dress",i,k:key,start:performance.now()};sfx(680);}
+ if(t==="dress"&&JSON.stringify(p.dressCount)!==decorations){effect={kind:"dress",i,k:key,start:performance.now()};sfx(680);}
  setStatus(t==="turn"&&p.turns===before?"現在無法翻面。":msg);paint();
 }
 const sources=".shelf-prop[data-prop],button[data-stock],button[data-ingredient],#tools button[data-tool]:not([data-tool=clean])";
@@ -359,13 +359,13 @@ function setHandMarker(id=""){
  stage.dataset.pickedObject=id;
  for(const b of document.querySelectorAll("#nearbyStock button,#stockHotspots button,#propButtons button,#tools button,#seasoningButtons button")){
   const key=(b.dataset.facing?"fork:"+b.dataset.facing:b.dataset.sceneClean!=null?"clean":b.dataset.prop||b.dataset.stock||b.dataset.tool);
-  b.classList.toggle("hand-away",Boolean(id&&key===id));
+  b.classList.toggle("hand-away",Boolean(id&&key===id&&!b.dataset.stock));
  }
 }
 function nearIron(x,y){
  if(stage.dataset.renderer==="webgl")return Boolean(kitchen?.panNear(x,y));
- const r=$("wells").getBoundingClientRect(),margin=Math.min(30,Math.max(12,r.width*.045));
- return x>=r.left-margin&&x<=r.right+margin&&y>=r.top-margin&&y<=r.bottom+margin;
+ const r=$("wells").getBoundingClientRect(),K=window.Takoyaki;
+ return !!r.width&&!!r.height&&K.panWorkArea((x-r.left)/r.width*2*K.PAN_X-K.PAN_X,(y-r.top)/r.height*2*K.PAN_Z+K.PAN_FRONT);
 }
 function handModel(kind,x,y,inside,facing=0){
  const r=stage.getBoundingClientRect();
@@ -539,9 +539,13 @@ const panTool=t=>["oil","batter","fill","dress"].includes(t);
 function dropTarget(x,y,spec){
  const kind=spec.kind;
  if(kind==="oil"){
-  const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true):null;
-  const [bx,by]=pose?.screen||[x-4,y+24];
-  const source=document.elementFromPoint(bx,by);
+  const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true,pan):null;
+  if(pose){
+   const blocked=document.elementFromPoint(x,y)?.closest(".stage-heat,.order-ticket,.nearby-stock button");
+   const tip=pose.tip;
+   return {el:null,point:!blocked&&nearIron(x,y)&&panLanding(tip.x,tip.z).i>=0?{...tip,foot:pose.foot}:null};
+  }
+  const [bx,by]=[x-4,y+24], source=document.elementFromPoint(bx,by);
   return {el:null,point:panPoint(bx,by,source)};
  }
  if(containerTool(kind)){
@@ -570,7 +574,7 @@ function brushBetween(prev,point){
  if(prev&&d<.045)return false;
  const steps=Math.min(55,Math.max(1,Math.ceil(d/.10)));
  let applied=false;
- for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps,d>.001?point.x-a.x:0,d>.001?point.z-a.z:1)||applied;
+ for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps,d>.001?point.x-a.x:0,d>.001?point.z-a.z:1,point.foot)||applied;
  if(applied)setStatus("抹油刷接觸的位置留下薄油。");
  return applied;
 }

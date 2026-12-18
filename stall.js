@@ -39,9 +39,9 @@ function tick(s,dt){
  return expired;
 }
 function cut(s,k){
- if(!veg.includes(k)||s.prep[k]>=12)return 0;
+ if(!veg.includes(k))return 0;
  if(++s.cuts[k]<3)return 0;
- s.cuts[k]=0;s.prep[k]=Math.min(12,s.prep[k]+4);return 4;
+ s.cuts[k]=0;s.prep[k]+=4;return 4;
 }
 function assess(o,pan,s){
  const plates=pan.filter(p=>p.served&&!p.delivered), r=recipes[o.flavor];
@@ -87,7 +87,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,setStatus,sfx,button}
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
  $("menuCards").replaceChildren(...Object.values(api.recipes).map(r=>{const box=document.createElement("div");const strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=r.icon+" "+r.name;small.textContent=dish(r);box.append(strong,small);return box}));
  function note(text){$("stallNotice").textContent=text;}
- const vegButtons=api.veg.map(k=>{const b=button("");b.dataset.prep=k;b.onclick=()=>{const n=api.cut(state,k);if(n){note(labels[k]+"切好了，已備妥 "+n+" 份。");sfx(510)}else if(state.prep[k]<12){note("正在切"+labels[k]+"，再按 "+(3-state.cuts[k])+" 下。");sfx(275)}paint()};$("prepButtons").append(b);return b});
+ const vegButtons=api.veg.map(k=>{const b=button("");b.dataset.prep=k;b.onclick=()=>{const n=api.cut(state,k);if(n){note(labels[k]+"切好了，已備妥 "+n+" 份。");sfx(510)}else{note("正在切"+labels[k]+"，再按 "+(3-state.cuts[k])+" 下。");sfx(275)}paint()};$("prepButtons").append(b);return b});
  const upgradeButtons=Object.keys(api.upgrades).map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons").append(b);return b});
  function paint(){
   const playing=mode==="shift";$("stallLive").hidden=!playing;clock();
@@ -113,7 +113,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,setStatus,sfx,button}
   $("orderEmpty").hidden=state.orders.length>0;
   $("stage").dataset.sesame=String(state.upgrades.stock);$("sesameOption").hidden=!state.upgrades.stock;$("sesameOption").disabled=!state.upgrades.stock;
   vegButtons.forEach(b=>{const k=b.dataset.prep;b.setAttribute("aria-label","切"+labels[k]+" "+state.cuts[k]+"/3，備料 "+state.prep[k]);if(!b.firstChild){const icon=document.createElement("span"),name=document.createElement("span");icon.textContent=({cabbage:"🥬",onion:"🧅",scallion:"🌱"})[k];name.textContent="切"+labels[k];name.className="side-name";b.append(icon,name);}
- b.dataset.progress=String(state.prep[k]);b.disabled=!state.active||state.prep[k]>=12;});
+ b.dataset.progress=String(state.prep[k]);b.disabled=!state.active;});
   upgradeButtons.forEach(b=>{const k=b.dataset.upgrade,u=api.upgrades[k];b.textContent=u.name+(state.upgrades[k]?" ✓":" $"+u.cost);b.setAttribute("aria-label",b.textContent);b.disabled=state.active||state.upgrades[k]||state.money<u.cost;});
  }
  $("stallStart").onclick=()=>{if(getPan().some(p=>p.batter||p.oil)&&mode==="free"&&!window.confirm("開始營業會清空目前這一盤，確定嗎？"))return;if(!api.start(state))return;mode="shift";selected=0;onReset();save();note("客人到囉！點訂單，照份數與口味做。");paint()};
@@ -132,7 +132,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,setStatus,sfx,button}
  function useVeg(p,k){
   if(mode!=="shift"||!api.veg.includes(k)||!p.batter||p.served)return true;
   if(!state.prep[k]){setStatus("備料不足，請先到備料區切"+labels[k]+"。");return false}
-  if((p.fill[k]||0)<6)state.prep[k]--;paint();return true;
+  state.prep[k]--;paint();return true;
  }
  paint();
  function useFreeVeg(k){
