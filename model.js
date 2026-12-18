@@ -308,7 +308,7 @@ function mergeRefill(p,amount){
 function heatTick(pan,level,dt,stable){
  for(const p of pan){
   const goal=targetHeat(level);p.tempPlate=approach(p.tempPlate,goal,dt,level===0?12:5.7);if(Math.abs(p.tempPlate-goal)<.025)p.tempPlate=goal;
-  if(p.oil&&!p.batter)p.oilFilm=Math.min(1,(p.oilFilm||0)+dt*2.45);
+  if(p.oil&&!p.batter)p.oilFilm=p.brushedOil?Math.min(.29,Math.max(.15,p.oilFilm||0)):Math.min(1,(p.oilFilm||0)+dt*2.45);
   if(p.served||!p.batter)continue;
   bindCoveredFood(p);
   const cooked=p.heat[0]+p.heat[1];
@@ -614,6 +614,7 @@ function createPour(random=Math.random){
    if(v.raw&&(!p?.batter||p.served||p.gel>=.30||p.turns))state.spots.splice(i,1);
   }
   for(const s of state.spots){
+   if(s.brush)continue;
    if(s.well){
     const [cx,cz]=position(s.j), viscosity=materials[s.k]?.viscosity??.75;
     const r=Math.hypot(s.x-cx,s.z-cz), mobility=(1-.55*(s.gel||0))/(.70+viscosity);
@@ -657,14 +658,24 @@ function createPour(random=Math.random){
   }
   for(const {food} of dry)food.impactCooldown=Math.max(0,(food.impactCooldown||0)-d);
  }
- function brushAt(pan,x,z){
-  if(!panContains(x,z))return false;
-  const hit=panLanding(x,z),p=pan[hit.i];
-  if(hit.inside&&(!p||p.batter||p.served))return false;
-  if(hit.inside){p.oil=true;p.oilFilm=Math.min(1,Math.max(.15,p.oilFilm||0)+.06);}
-  const same=state.spots.findLast(s=>s.k==="oil"&&Math.hypot(s.x-x,s.z-z)<.14);
-  if(same){rewet(x,z,.16);return true;}
-  return film("oil",x,z,.041,hit.inside?wellFloor(hit.r)+.023:.208,hit.i,null,false,hit.inside);
+ function brushAt(pan,x,z,dx=0,dz=1){
+  const len=Math.hypot(dx,dz)||1, a=dx/len,b=dz/len;
+  let changed=false;
+  // An oval brush footprint leaves a level film. Revisiting a spot never increases mass.
+  for(const [u,v] of [[0,0],[-.15,0],[.15,0],[0,-.08],[0,.08]]){
+   const px=x+u*b+v*a,pz=z-u*a+v*b;
+   if(!panContains(px,pz))continue;
+   const hit=panLanding(px,pz),p=pan[hit.i];
+   if(hit.inside&&(!p||p.batter||p.served))continue;
+   if(hit.inside){p.oil=true;p.brushedOil=true;p.oilFilm=Math.max(.15,Math.min(.29,p.oilFilm||0));}
+   if(state.spots.some(t=>t.brush&&Math.hypot(t.x-px,t.z-pz)<.111&&!wiped(t.x,t.z))){changed=true;continue;}
+   if(state.spots.length>=MAX_DROPLETS)continue;
+   rewet(px,pz,.092);
+   state.spots.push({id:++dropSerial,brush:true,well:false,k:"oil",mass:.004,x:px,z:pz,
+    y:hit.inside?wellFloor(hit.r)+.024:.186,size:.072,v:1,j:hit.i,seed:0});
+   changed=true;
+  }
+  return changed;
  }
  return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped};
 }

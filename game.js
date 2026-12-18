@@ -60,8 +60,17 @@ const condiment=$("garnish"), keys=Array.from(condiment.options,o=>o.value);
 const labelFor=Object.fromEntries(Array.from(condiment.options,o=>[o.value,o.textContent]));
 const shellColors={oil:"#e8ba48",batter:"#e5d0a0",sauce:"#995238",mayo:"#ecd88a",nori:"#508654",bonito:"#e49c73",mustard:"#eca539",cheese:"#f3b850",mentaiko:"#e97772",sesame:"#d8c3a4"};
 const propViews=[];
+function propArt(k){
+ const a=document.createElement("span");a.className="prop-art";a.setAttribute("aria-hidden","true");
+ const color=shellColors[k]||"#dbb66f", cap={batter:"#ac473d",sauce:"#983d30",mayo:"#a72e31",mustard:"#537849",nori:"#3f7653",bonito:"#b97a4d",sesame:"#9a825d"}[k]||color;
+ let icon;
+ if(["cheese","mentaiko"].includes(k))icon='<path d="M5 34h38l-4 14q-2 5-7 5H16q-5 0-7-5z" fill="'+cap+'"/><ellipse cx="24" cy="34" rx="19" ry="8" fill="'+color+'" stroke="#f1d6b5"/><path d="m24 33 15-20" stroke="#c69b6e" stroke-width="3"/>';
+ else if(["nori","bonito","sesame"].includes(k))icon='<rect x="10" y="15" width="28" height="36" rx="7" fill="'+color+'"/><rect x="9" y="12" width="30" height="12" rx="5" fill="'+cap+'"/><path d="M15 31v11" stroke="#fff4d3" opacity=".55" stroke-width="2"/>';
+ else icon='<path d="M16 14h16l-4-7V3h-8v4Z" fill="'+cap+'"/><path fill="'+color+'" stroke="#735135" stroke-width="1.3" d="M15 18q3-8 9-8t9 8l7 8 1 28q0 4-6 4H13q-6 0-6-4l1-28z"/><path d="M12 35h26v14H12z" fill="#f6ecd1" opacity=".88"/><path d="M14 28v23" stroke="#fffae6" stroke-width="2" opacity=".62"/>';
+ a.innerHTML='<svg viewBox="0 0 48 60" aria-hidden="true">'+icon+'</svg>';return a;
+}
 function propButton(k,name,parent,overlay=false){
- const b=button(propGlyph[k]||"▣");b.setAttribute("aria-label",name);b.className="shelf-prop";b.dataset.prop=k;if(k==="oil")b.replaceChildren(oilArt());const cap=document.createElement("span");cap.className="side-name";cap.textContent=name;b.append(cap);b.style.setProperty("--prop-color",shellColors[k]);
+ const b=button(propGlyph[k]||"▣");b.setAttribute("aria-label",name);b.className="shelf-prop";b.dataset.prop=k;b.replaceChildren(k==="oil"?oilArt():propArt(k));const cap=document.createElement("span");cap.className="side-name";cap.textContent=name;b.append(cap);b.style.setProperty("--prop-color",shellColors[k]);
  b.dataset.shape=(["nori","bonito","sesame"].includes(k)?"jar":["cheese","mentaiko"].includes(k)?"cup":"bottle");
  if(overlay)b.classList.add("floating-prop");
  b.onclick=()=>{if(k==="oil"||k==="batter"){setTool(k);return}
@@ -69,7 +78,7 @@ function propButton(k,name,parent,overlay=false){
   condiment.value=k;setTool("dress");setStatus("已選 "+name+"，點木舟上的章魚燒加入。");};
  parent.append(b);propViews.push(b);
 }
-for(const [key,label] of [["oil","抹油器"],["batter","麵糊"]]){
+for(const [key,label] of [["oil","抹油刷"],["batter","麵糊"]]){
  propButton(key,label,$("propButtons"),true);
 }
 for(const k of keys)propButton(k,labelFor[k],$("seasoningButtons"));
@@ -135,7 +144,7 @@ $("heatOff").onclick=()=>setHeat(0);$("heatPreheat").onclick=()=>setHeat(PREHEAT
 for(const option of filling.options){const hotspot=button("");hotspot.append(stockArt(option.value));hotspot.setAttribute("aria-label",option.textContent);const title=document.createElement("span");title.className="side-name";title.textContent=option.textContent;hotspot.append(title);hotspot.dataset.stock=option.value;hotspot.onclick=()=>ingredientButtons.find(x=>x.dataset.ingredient===option.value).click();$("stockHotspots").append(hotspot);const near=hotspot.cloneNode(true);near.classList.add("scene-bin");near.querySelector(".side-name").remove();near.onclick=hotspot.onclick;$("nearbyStock").append(near);
 
 }
-for(const [key,label] of [["oil","抹油器"],["batter","麵糊"],...keys.map(k=>[k,labelFor[k]])]){
+for(const [key,label] of [["oil","抹油刷"],["batter","麵糊"],...keys.map(k=>[k,labelFor[k]])]){
  propButton(key,label,$("nearbyStock"));const b=propViews.at(-1);b.classList.add("scene-prop");b.removeAttribute("style");
 }
 for(const facing of [-1,1]){
@@ -338,8 +347,7 @@ function showPickup(spec,x,y,work){
   if(art.dataset.kind!==kind){
    art.dataset.kind=kind;
    if(kind==="oil")art.replaceChildren(oilArt());
-   else if(spec.kind==="dress")art.textContent=propGlyph[kind]||spec.icon;
-   else art.innerHTML='<svg viewBox="0 0 48 64" aria-hidden="true"><path fill="#e9d6a0" stroke="#8a693e" stroke-width="2" d="M15 18q3-8 9-8t9 8l7 8 1 28q0 6-6 6H13q-6 0-6-6l1-28z"/><path d="M16 14h16l-4-7V3h-8v4Z" fill="#ad4935"/><path d="M12 35h26v14H12z" fill="#f6ecd1"/><path d="M14 28v23" stroke="#fffae6" stroke-width="2"/></svg>';
+   else art.replaceChildren(propArt(kind));
   }
   return;
  }
@@ -486,8 +494,10 @@ const panTool=t=>["oil","batter","fill","dress"].includes(t);
 function dropTarget(x,y,spec){
  const kind=spec.kind;
  if(kind==="oil"){
-  const source=document.elementFromPoint(x,y);
-  return {el:null,point:panPoint(x,y,source)};
+  const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true):null;
+  const [bx,by]=pose?.screen||[x-14,y-22];
+  const source=document.elementFromPoint(bx,by);
+  return {el:null,point:panPoint(bx,by,source)};
  }
  if(containerTool(kind)){
   const rect=stage.getBoundingClientRect();
@@ -515,8 +525,8 @@ function brushBetween(prev,point){
  if(prev&&d<.045)return false;
  const steps=Math.min(55,Math.max(1,Math.ceil(d/.10)));
  let applied=false;
- for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps)||applied;
- if(applied)setStatus("抹油器接觸的位置留下薄油。");
+ for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps,d>.001?point.x-a.x:0,d>.001?point.z-a.z:1)||applied;
+ if(applied)setStatus("抹油刷接觸的位置留下薄油。");
  return applied;
 }
 function freeApplication(spec,point){
@@ -688,8 +698,9 @@ function strokeAt(stroke,point,start=false){
 function visit(el,ev,entered){if(!el||!down)return;const i=Number(el.dataset.i);if(down.i!==i){down.i=i;inspected=i;}
  const t=down.t;
  if(panTool(t)){
-  const pt=panPoint(ev.clientX,ev.clientY,el);
+  const pt=t==="oil"?dropTarget(ev.clientX,ev.clientY,{kind:t}).point:panPoint(ev.clientX,ev.clientY,el);
   if(pt){strokeAt(down,pt,!entered);return;}
+  if(t==="oil")return;
  }
  if(!["plate","turn","half"].includes(t)&&!down.seen.has(i)){down.seen.add(i);perform(i,t);}
 }
@@ -715,7 +726,7 @@ document.addEventListener("pointermove",e=>{if(!down||down.pid!==e.pointerId)ret
  const b=hit(e.clientX,e.clientY);
  if(b&&panPoint(e.clientX,e.clientY,b))visit(b,e,true);
  else if(panTool(down.t)){
-  const pt=panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));down.i=pt?-2:-1;
+  const pt=down.t==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));down.i=pt?-2:-1;
   if(pt)strokeAt(down,pt);
  }else down.i=-1;
 });
@@ -725,13 +736,13 @@ window.addEventListener("blur",()=>{down=null;freeStroke=null;});
 wells.addEventListener("click",e=>{const el=e.target.closest(".well:not(:disabled)");if(el&&e.detail===0)perform(Number(el.dataset.i),active,active==="batter" ? .43 : .51)});
 stage.addEventListener("pointerdown",e=>{
  if(down||drag||freeStroke||paused||finished||!panTool(active)||e.button!==0||e.target.closest(".well,.serving")||e.target.closest(sources))return;
- const pt=panPoint(e.clientX,e.clientY,e.target);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
+ const pt=active==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,e.target);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
  freeStroke={pid:e.pointerId,t:active,pt};stage.setPointerCapture(e.pointerId);e.preventDefault();
  if(pt)strokeAt(freeStroke,pt,true);
 });
 stage.addEventListener("pointermove",e=>{
  if(freeStroke?.pid!==e.pointerId)return;
- const pt=panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));
+ const pt=freeStroke.t==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));
  freeStroke.pt=pt;if(pt)strokeAt(freeStroke,pt);
 });
 stage.addEventListener("pointerup",e=>{
