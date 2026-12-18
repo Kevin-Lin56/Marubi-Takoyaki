@@ -89,6 +89,28 @@ function tentacle(){
   const radius=.23*(1-.89*t)**.57; const n=[0,1,2].map(k=>A[k]*Math.cos(u)+B[k]*Math.sin(u));return [P.map((x,k)=>x+n[k]*radius),n];}
  for(let i=0;i<N;i++)for(let j=0;j<K;j++){const [x,n]=at(i,j),[y,k]=at(i+1,j),[z,l]=at(i+1,j+1),[w,h]=at(i,j+1);m.triangle(x,y,z,[n,k,l]);m.triangle(x,z,w,[n,l,h]);}return m.a;
 }
+// Continuous smooth tube for a thick sauce ribbon, with rounded tapered ends.
+function sauceTube(path,steps=44,sides=10){
+ const m=mesh(),rings=[];
+ for(let i=0;i<=steps;i++){
+  const t=i/steps,p=path(t),T=norm(vec(path(Math.min(1,t+.003)),path(Math.max(0,t-.003))));
+  const A=norm(cross(T,Math.abs(T[1])>.92?[0,0,1]:[0,1,0])),B=cross(T,A);
+  const r=p[3];
+  rings.push(Array.from({length:sides},(_,j)=>{
+   const a=TAU*j/sides, n=A.map((v,k)=>v*Math.cos(a)+B[k]*Math.sin(a));
+   return [n.map((v,k)=>p[k]+r*v),n];
+  }));
+ }
+ for(let i=0;i<steps;i++)for(let j=0;j<sides;j++){
+  const k=(j+1)%sides,[a,na]=rings[i][j],[b,nb]=rings[i][k],[c,nc]=rings[i+1][k],[d,nd]=rings[i+1][j];
+  m.triangle(a,b,c,[na,nb,nc]);m.triangle(a,c,d,[na,nc,nd]);
+ }
+ return m.a;
+}
+const mayoRibbon=sauceTube(t=>{
+ const x=(2*t-1)*.77,z=Math.sin(t*TAU*2.35)*.43,y=Math.sqrt(Math.max(.10,1-x*x-z*z));
+ return [x,y,z,(.050+.007*Math.sin(t*TAU*3))*Math.min(1,t*38,(1-t)*38)];
+},72);
 const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03],[.57,-.11]],20);
 // Sample a soft liquid field in pan space and extract its changing visible boundary.
 const {PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK}=window.Takoyaki;
@@ -425,12 +447,13 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:sphere(),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:sphere(),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),mayoRibbon,brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
   return [id,[v,data.length/6]]}));
  ms.spillSurface=[gl.createBuffer(),0];
+ ms.mayoStream=[gl.createBuffer(),0];
  const mapW=window.Takoyaki.contactWidth,mapH=window.Takoyaki.contactHeight, mapTex=gl.createTexture();
  const mapBytes=new Uint8Array(mapW*mapH*8*4);let mapLast="";
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.uniform1i(loc.contacts,0);
@@ -642,9 +665,14 @@ function initialize(stage,wells,plate){
    draw("ball",0,-.008,0,width,.017*sz,width*.78,tint,.68,14,0,0,{group:seat,skin:gel});
   }
  }
- const finish=(keys,x,y,z,i,doses={})=>{
+ const finish=(keys,x,y,z,i,doses={},dome=null)=>{
   for(const key of keys){const c=dressColors[key];if(!c)continue; const extra=Math.log2(doses[key]||1), bulk=1+Math.min(1,extra*.19);
-   if(key==="sauce"||key==="mayo"||key==="mustard"){
+   if(key==="mayo"&&dome){
+    // Sink the centerline into the dome so the strand adheres instead of floating over it.
+    const [center,sx,sy,sz]=dome;
+    draw("mayoRibbon",x,center+.006,z,sx*.99,sy*.99,sz*.98,c,.54);
+    if(bulk>1.23)draw("mayoRibbon",x+.022,center+.008,z-.020,sx*.91,sy*.99,sz*.85,c,.51);
+   }else if(key==="sauce"||key==="mustard"){
     let count=13;for(let j=0;j<count;j++){const a=(j-6)/16, b=Math.sin(j*1.85+(key==="sauce"?0:1.8))*.17+(key==="sauce"?-.11:.10);draw("ball",x+a,y+Math.sqrt(Math.max(.3,1-a*a*3-b*b*3))*.10,z+b,.051*bulk,.030*bulk,.046*bulk,c,key==="sauce"?.51:.23)}
    }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){const a=Math.cos(j*2.40+i)*.33,b=Math.sin(j*2.40+i)*.28;draw(key==="mentaiko"||key==="sesame"?"ball":"chip",x+a,y+.075,z+b,key==="nori"||key==="mentaiko"||key==="sesame"?.041:.10,.047,key==="cheese"?.087:.052,c,.18,0,j,.24)}
   }
@@ -693,6 +721,7 @@ function initialize(stage,wells,plate){
  const compactPantry=()=>w<=350||h<290;
  const pantry=["sauce","mayo","nori","bonito","mustard","cheese","mentaiko","sesame"];
  const foods=["octo","cabbage","onion","scallion"];
+ const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
@@ -948,17 +977,7 @@ for(let i=0;i<8;i++){
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil")bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
   withHit("[data-prop=batter]",()=>{if(hand?.kind!=="batter"&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
-  let animatedBottle=null, heldModel=null;
-  if(effect&&effect.kind!=="oil"){
-   const t=Math.max(0,Math.min(1,(now-effect.start)/720)),oil=effect.kind==="oil";
-   const [x,z]=oil?coord(effect.i):[(effect.i-3.5)*.86,4.02],color=oil?[.95,.73,.26]:palette[effect.k]?.body;
-   if(color){
-    animatedBottle=[effect.k,x+.38,.92+Math.sin(t*Math.PI)*.20,z,.62,-1.88];
-    for(let j=0;j<7;j++){const a=(t*2.9+j*.13)%1, arc=Math.sin(j*2.14);
-     draw("drop",x+.24*(1-a)+arc*a*.20,.77-a*.76,z+arc*.12,.025,.055,.026,color,.57);
-    }
-   }
-  }
+  let animatedBottle=null, heldModel=null, mayoSpout=null;
    for(const f of liquidMeshes(pan,liquid?.state.spots||[],liquid?.state.wipeRevision?liquid.wiped:null)){
     const oil=f.kind==="oil", batter=f.kind==="batter";
     const buf=ms.spillSurface[0];
@@ -986,7 +1005,13 @@ for(let i=0;i<8;i++){
   if(hand){
     const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside)):null;
     if(pose){
-     if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part);
+     // Seasonings and ingredient portions use the opaque scene's original depth.
+     // Only tools that need to remain legible while working use the foreground pass.
+     if(worldDepthProp(hand.kind)){
+      bottle(hand.kind,0,0,0,1,0,pose.group);
+      if(hand.kind==="mayo"&&hand.inside)mayoSpout=[pose.tip.x,pose.tip.y,pose.tip.z];
+     }
+     else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part);
      else if(hand.kind==="fork")heldModel=part=>forkModel(pose.group,part);
      else if(hand.kind==="clean")heldModel=part=>scraperModel(pose.group,part);
      else if(foods.includes(hand.kind)){
@@ -1021,8 +1046,32 @@ for(let i=0;i<8;i++){
    const servedGroup=mult(world(x,-.24+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
    draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row:i,thermal:window.Takoyaki.surfaceToast(p),group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
    for(const it of p.scatter)if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,servedGroup,.76,doughTint(p),p.gel||0);
-   finish(p.dress,x,.067,z,i,p.dressCount);
+   finish(p.dress,x,.067,z,i,p.dressCount,[-.24+(sy-.38)*.48,sx,sy,sz]);
    const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
+  }
+  // Seasoning in flight and on served food depth-test against the same geometry as ingredients.
+  if(effect?.kind==="dress"&&worldDepthProp(effect.k)){
+   const t=Math.max(0,Math.min(1,(now-effect.start)/720));
+   const x=(effect.i-3.5)*.86,z=4.02,color=palette[effect.k].body;
+   const lift=.92+Math.sin(t*Math.PI)*.20, tilt=-1.88;
+   if(!hand?.visible)bottle(effect.k,x+.38,lift,z,.62,tilt);
+   if(effect.k==="mayo"){
+    const from=mayoSpout||[x+.38-Math.sin(tilt)*.62*.803,lift+Math.cos(tilt)*.62*.803,z];
+    const to=[x+Math.sin(t*TAU*1.6)*.22,.105,z+Math.cos(t*TAU*1.25)*.11];
+    const open=Math.max(.02,Math.min(1,t*8,(1-t)*8));
+    const data=sauceTube(u=>{
+     const x=from[0]+(to[0]-from[0])*u+.025*Math.sin(u*Math.PI+t*TAU*2)*Math.sin(u*Math.PI);
+     const z=from[2]+(to[2]-from[2])*u;
+     const y=from[1]+(to[1]-from[1])*(.73*u+.27*u*u);
+     return [x,y,z,open*(.025-.011*u+.003*Math.sin(u*TAU*2-t*TAU*4))*Math.min(1,(1-u)*30+.08)];
+    },32);
+    gl.bindBuffer(gl.ARRAY_BUFFER,ms.mayoStream[0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+    ms.mayoStream[1]=data.length/6;current="";
+    draw("mayoStream",0,0,0,1,1,1,dressColors.mayo,.61);
+   }else for(let j=0;j<7;j++){
+    const a=(t*2.9+j*.13)%1,arc=Math.sin(j*2.14);
+    draw("drop",x+.24*(1-a)+arc*a*.20,.77-a*.76,z+arc*.12,.025,.055,.026,color,.57);
+   }
   }
   const drawFood=(k,x,y,z,rot,size,cook)=>{
    if(ingr[k])ingredientPile(k,x,y,z,rot,size,null,cook);

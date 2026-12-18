@@ -238,7 +238,8 @@ function rotateBy(p,axis,angle){
  const face=rotateQ([0,1,0],p.orientation)[1],next=face<-.14?1:face>.14?0:p.side;
  if(next!==p.side){p.side=next;p.turns++;}
 }
-const newPan=()=>Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],dressCount:{},seed:Math.random()}));
+const sharedIron=new WeakMap();
+const newPan=()=>{const pan=Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],dressCount:{},seed:Math.random()}));for(const well of pan)sharedIron.set(well,pan);return pan;};
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
 function doughPose(p){
  const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=fill/1.05,roundness=p.roundness||0;
@@ -428,8 +429,8 @@ function doughTick(p,dt){
  const warmRate=dt*.187*(.56+.44*(p.gel||0))*heatTint*(.17+.83*(1-wet));
  const burntFor=p.sustainedChar?.[contactIndex]||0;
  const goldCeiling=.60+.14*dryPower;
- const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.5));
- const rate=hasChar?dt*dryPower*.12:warmRate;
+ const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.1));
+ const rate=hasChar?dt*dryPower*.128:warmRate;
  const crustLimit=hasChar?darkCeiling:goldCeiling;
  if(!rate)return; // never darken away from iron, even if heat diffuses there
  const [nx,ny,nz]=rotateQ([0,-1,0],p.orientation||fromSpin(p.spin),true);
@@ -460,8 +461,12 @@ function mergeRefill(p,amount){
  p.batter=Math.min(limit,next);p.overflow+=Math.max(0,next-limit);
 }
 function heatTick(pan,level,dt,stable){
+ if(!pan.length)return;
+ // The eight wells are cast into one iron plate. Only each batter contact face has its own heat history.
+ const goal=targetHeat(level),mean=pan.reduce((sum,p)=>sum+p.tempPlate,0)/pan.length;
+ const next=approach(mean,goal,dt,level===0?12:5.7),plate=Math.abs(next-goal)<.025?goal:next;
  for(const p of pan){
-  const goal=targetHeat(level);p.tempPlate=approach(p.tempPlate,goal,dt,level===0?12:5.7);if(Math.abs(p.tempPlate-goal)<.025)p.tempPlate=goal;
+  p.tempPlate=plate;
   if(p.oil&&!p.batter)p.oilFilm=p.brushedOil?Math.min(.29,Math.max(.15,p.oilFilm||0)):Math.min(1,(p.oilFilm||0)+dt*2.45);
   if(p.served||!p.batter)continue;
   bindCoveredFood(p);
@@ -593,7 +598,13 @@ function deposit(p,amount){
  blendFresh(p,p.batter,retained,1);p.batter+=retained;p.overflow+=delivered-retained;
  coolIron(p,delivered);return delivered;
 }
-function coolIron(p,volume){if(volume>0)p.tempPlate=approach(p.tempPlate,ambient,volume,5.6);}
+function coolIron(p,volume){
+ if(!(volume>0))return;
+ const plate=sharedIron.get(p)||[p];
+ const mean=plate.reduce((sum,w)=>sum+w.tempPlate,0)/plate.length;
+ const cooled=approach(mean,ambient,volume/plate.length,5.6);
+ for(const well of plate)well.tempPlate=cooled;
+}
 function apply(p,tool,option,dose=.51){
  if(!p||p.served&&tool!=="dress")return "這顆已上盤。";
  switch(tool){
