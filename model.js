@@ -370,6 +370,34 @@ function surfaceToast(p){
  const set=clamp((gel-.80)/.20,0,1), exposure=clamp((warmth-5.5)/8.8,0,1);
  return set*set*(3-2*set)*(exposure**1.35)*.76;
 }
+// Acoustic output depends on material currently touching the iron and its actual temperature.
+function panSizzle(pan,liquid={},surface=[]){
+ const power=(temp,start)=>Math.pow(clamp(((temp||0)-start)/(215-start),0,1),.83);
+ let total=0;
+ for(const p of pan){
+  if(!p.served){
+   if(p.batter>.005)total+=power(p.tempPlate,68)*(.30+.70*Math.min(1,p.batter))*(.30+.70*(p.wetness??1));
+   if(p.overflow>.002)total+=power(p.tempPlate,68)*Math.min(.55,.30+p.overflow*.17);
+   if(p.scatter.length)total+=power(p.tempPlate,63)*Math.min(.83,.40+p.scatter.length*.09);
+  }
+  if(p.oil&&!p.brushedOil)total+=power(p.tempPlate,76)*Math.min(.66,.32+(p.oilFilm||0)*.30);
+ }
+ // The brush leaves a thin surface tint. Use current coverage, not lifetime poured volume.
+ if(liquid.oilMask?.length){
+  const mask=liquid.oilMask,step=4;let sum=0;
+  for(let i=0;i<mask.length;i+=step)sum+=mask[i];
+  if(sum>0&&pan.length){const t=pan.reduce((q,p)=>q+(p.tempPlate||0),0)/pan.length;total+=power(t,76)*Math.min(.70,.39+sum/3200);}
+ }
+ for(const q of surface){
+  if(!panContains(q.x,q.z))continue;
+  const p=pan[panLanding(q.x,q.z).i];if(p)total+=power(p.tempPlate,63)*(.22+.12*Math.min(2,q.pile||1));
+ }
+ for(const q of liquid.spots||[]){
+  if(q.raw||q.well||q.brush||!["oil","batter"].includes(q.k)||!panContains(q.x,q.z))continue;
+  const p=pan[panLanding(q.x,q.z).i];if(p)total+=power(p.tempPlate,q.k==="oil"?76:68)*Math.min(.35,Math.max(0,q.mass||0)*2);
+ }
+ return 1-Math.exp(-total*.76);
+}
 function targetHeat(level){
  return Math.max(ambient,setpointHeat(level));
 }
@@ -1112,7 +1140,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

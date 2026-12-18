@@ -8,7 +8,7 @@ document.addEventListener("pointerdown",e=>{
  const s=window.getSelection();
  if(!s?.isCollapsed&&gameSurface(s.anchorNode?.parentElement))s.removeAllRanges();
 },true);
-const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,skewerContact,skewerDragContact,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
+const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,panSizzle,skewerContact,skewerDragContact,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
 const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
 const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
@@ -180,7 +180,7 @@ $("left").onclick=()=>{angle=Math.max(-42,angle-12);$("assembly").style.setPrope
 $("right").onclick=()=>{angle=Math.min(42,angle+12);$("assembly").style.setProperty("--yaw",angle+"deg")};
 $("zoom").onclick=()=>{zoom=!zoom;$("zoom").setAttribute("aria-pressed",zoom);$("assembly").style.setProperty("--zoom",zoom?"1.1":"1")};
 const audioState={sound:stored("sound","off")==="on",music:stored("music","off")==="on"};
-let audio,musicTimer,musicBus,sfxBus,nextBeat=0,beatIndex=0;
+let audio,musicTimer,musicBus,sfxBus,sizzleBus,nextBeat=0,beatIndex=0,nextHiss=0,hissMeasure=0,hissStrength=0,hissCount=0;
 const lastSound=new Map();
 const progressions=[[57,60,64,67],[53,57,60,64],[50,53,57,60],[52,55,59,62]];
 const melody=[2,-1,3,2,1,-1,0,-1,1,-1,2,3,2,-1,1,-1,2,-1,1,0,3,-1,2,-1,1,-1,2,1,0,-1,2,-1];
@@ -191,6 +191,7 @@ function openAudio(){
    audio=new (window.AudioContext||window.webkitAudioContext)();
    musicBus=audio.createGain();musicBus.gain.value=audioState.music?.58:0;musicBus.connect(audio.destination);
    sfxBus=audio.createGain();sfxBus.gain.value=audioState.sound?.77:0;sfxBus.connect(audio.destination);
+   sizzleBus=audio.createGain();sizzleBus.gain.value=0;sizzleBus.connect(sfxBus);
   }
   if(audio.state!=="running")audio.resume().then(scheduleMusic).catch(()=>{});
   return audio;
@@ -227,18 +228,19 @@ function syncAudio(){
  if(audio){
   const t=audio.currentTime;
   musicBus.gain.setTargetAtTime(audioState.music&&!paused&&!document.hidden?.58:0,t,.025);
+  if(!audioState.sound||paused||finished||document.hidden)sizzleBus?.gain.setTargetAtTime(0,t,.022);
   sfxBus.gain.setTargetAtTime(audioState.sound&&!document.hidden?.77:0,t,.012);
  }
  if((paused||document.hidden||!audioState.music)&&musicTimer){clearTimeout(musicTimer);musicTimer=null;}
  else scheduleMusic();
 }
-function noise(at,span,volume,low,high){
+function noise(at,span,volume,low,high,bus=sfxBus){
  const len=Math.ceil(audio.sampleRate*span),b=audio.createBuffer(1,len,audio.sampleRate),data=b.getChannelData(0);
  for(let i=0;i<len;i++)data[i]=Math.random()*2-1;
  const n=audio.createBufferSource(),hp=audio.createBiquadFilter(),lp=audio.createBiquadFilter(),g=audio.createGain();
  n.buffer=b;hp.type="highpass";hp.frequency.value=low;lp.type="lowpass";lp.frequency.value=high;
  g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(volume,at+.012);g.gain.exponentialRampToValueAtTime(.0001,at+span);
- n.connect(hp);hp.connect(lp);lp.connect(g);g.connect(sfxBus);
+ n.connect(hp);hp.connect(lp);lp.connect(g);g.connect(bus);
  n.onended=()=>[n,hp,lp,g].forEach(x=>x.disconnect());n.start(at);
 }
 const fxMaterials={
@@ -247,7 +249,7 @@ const fxMaterials={
  cheese:[321,.52,920,2750],nori:[530,.42,1600,4700],bonito:[448,.39,1370,3700],mustard:[228,.61,280,1390],
  mentaiko:[287,.67,790,3300],sesame:[760,.48,2100,6600]
 };
-const sfxAliases={290:"turn",330:"turn",540:"plate",740:"served",275:"chop",510:"prep-ready",210:"order-error",200:"order-late",440:"enable"};
+const sfxAliases={540:"plate",740:"served",275:"chop",510:"prep-ready",210:"order-error",200:"order-late",440:"enable"};
 let fxWindow=0,fxCount=0;
 function impactSound(material,surface,strength){
  sfx("impact:"+surface+":"+material,strength);
@@ -255,7 +257,7 @@ function impactSound(material,surface,strength){
 function sfx(event,strength=.7){
  if(!audioState.sound||!audio||audio.state!=="running"||document.hidden)return;
  const t=audio.currentTime, id=sfxAliases[event]||event,[kind, detail, material]=String(id).split(":");
- const cooldown={sizzle:.49,pour:.24,brush:.14,clean:.125,impact:.072,heat:.10,turn:.14,"fork-contact":.11}[kind]??.075;
+ const cooldown={pour:.24,brush:.14,clean:.125,impact:.072,heat:.10}[kind]??.075;
  if(t-(lastSound.get(id)??-1)<cooldown)return;
  if(t-fxWindow>.12){fxWindow=t;fxCount=0;}
  if(fxCount>=5)return;
@@ -269,12 +271,9 @@ function sfx(event,strength=.7){
   if(detail==="batter"||detail==="oil"||liquid){tap(hz*.79,hz*.38,0,.10,.081*gain);grit(.004,.10,.058*gain,lo*.70,hi*.68);}
   else if(detail==="iron"){tap(hz,hz*.72,0,.075,.045*gain,"triangle");tap(1550,1350,.006,.07,.043*gain);grit(0,.052,.045*gain,lo,hi);}
   else {tap(hz*.92,hz*.61,0,.055,.037*gain);grit(0,.06,.062*gain,lo,hi);}
- }else if(kind==="sizzle"){grit(0,.29,.036,1950,6800);grit(.073,.043,.048,2600,7600);grit(.16,.068,.030,1700,5900);}
- else if(kind==="pour"){grit(0,.21,.077,115,990);tap(183,87,.002,.13,.044);tap(226,142,.057,.079,.034);tap(156,73,.122,.093,.035);}
+ }else if(kind==="pour"){grit(0,.21,.077,115,990);tap(183,87,.002,.13,.044);tap(226,142,.057,.079,.034);tap(156,73,.122,.093,.035);}
  else if(kind==="brush"){grit(0,.10,.057,760,3180);grit(.035,.085,.032,420,1720);}
  else if(kind==="clean"){grit(0,.13,.080,270,1630);tap(241,111,.002,.08,.025,"triangle");grit(.051,.088,.043,650,2500);}
- else if(kind==="turn"){tap(1080,740,0,.061,.030,"triangle");grit(.025,.080,.065,900,3250);tap(184,91,.052,.116,.065); }
- else if(kind==="fork-contact"){tap(1830,1420,0,.068,.044);tap(732,537,.004,.053,.023,"triangle");}
  else if(kind==="pick"||kind==="put"){
   const metal=detail==="turn"||detail==="half",soft=detail==="oil"||detail==="clean";
   tap(metal?1340:soft?316:505,metal?1090:soft?228:318,0,.070,kind==="put"?.059:.044,metal?"sine":"triangle");
@@ -289,6 +288,26 @@ function sfx(event,strength=.7){
  else if(kind==="order-error"||kind==="order-late"){tap(360,241,0,.10,.062,"triangle");tap(262,190,.084,.155,.057,"triangle");}
  else if(kind==="reset"||kind==="pause"){tap(411,286,0,.125,.038);}
  else if(kind==="enable"){tap(660,635,0,.105,.047);tap(880,852,.053,.12,.047);}
+}
+function updateSizzle(now){
+ if(now>=hissMeasure){
+  hissMeasure=now+120;
+  hissStrength=panSizzle(pan,flow.state,solids.surface);
+  stage.dataset.sizzleStrength=hissStrength.toFixed(3);
+ }
+ if(!audioState.sound||!audio||audio.state!=="running"||!sizzleBus||!hissStrength||paused||finished||document.hidden){
+  if(sizzleBus&&audio?.state==="running")sizzleBus.gain.setTargetAtTime(0,audio.currentTime,.045);
+  nextHiss=0;return;
+ }
+ const si=hissStrength,t=audio.currentTime;
+ if(t<nextHiss)return;
+ const breath=.41-.135*si+(Math.random()-.5)*.054;
+ nextHiss=t+.90-.42*si+Math.random()*.13;
+ sizzleBus.gain.setTargetAtTime(.26+.64*si,t,.04);
+ noise(t,breath,.051+.082*si,1180+920*si,4450+2650*si,sizzleBus);
+ noise(t+breath*.27,breath*.53,.019+.049*si,2800,7400,sizzleBus);
+ if(si>.22)noise(t+breath*.53,.064,.032+.029*si,3200,8000,sizzleBus);
+ stage.dataset.sizzleBursts=String(++hissCount);
 }
 for(const [key,name] of [["sound","音效"],["music","音樂"]]){
  const b=$(key),update=()=>{
@@ -410,8 +429,7 @@ let scrub=null;
  const key=t==="fill"?$("filling").value:$("garnish").value;
  if(t==="fill"&&stall.playing()&&!stall.useVeg(p,key))return;
  const msg=apply(p,t,key,dose);
- if(t==="half"&&p.half)sfx(330);
- if(t==="turn"&&p.turns!==before){p.flippedAt=performance.now();const el=views[i].ball;el.classList.remove("flip");void el.offsetWidth;el.classList.add("flip");sfx(290);}
+ if(t==="turn"&&p.turns!==before){p.flippedAt=performance.now();const el=views[i].ball;el.classList.remove("flip");void el.offsetWidth;el.classList.add("flip");}
  if(p.served!==was){sfx(540);}
  if(t==="fill"&&(p.fill[key]||0)>portion){solids.sprinkle(i,key);sfx("ingredient:"+key);}
  if(t==="oil"&&p.oil&&!wasOiled)effect={kind:"oil",i,k:"oil",start:performance.now()};
@@ -829,7 +847,7 @@ function needleStroke(e,ending=false){
  grip.x=e.clientX;grip.y=e.clientY;
  if(!grip.dragging&&grip.travel<4&&(grip.start||!onTip)){
   if(ending&&skewerTap(pan,grip.start,contact,grip.travel,active==="half")){
-   sfx(290);setStatus("已翻轉。");paint();
+   setStatus("已翻轉。");paint();
   }
   return;
  }
@@ -844,7 +862,6 @@ function needleStroke(e,ending=false){
    const p=pan[q.i];
    if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
    else if(turnDragged(p,dx/count,dy/count,views[q.i].b.getBoundingClientRect().width,camera)){
-    sfx("turn",Math.min(1,dist/16+.25));
     if(!grip.turned){setStatus("已挑起麵糊，隨拖曳方向翻轉。");grip.turned=true;}
    }
   }
@@ -859,8 +876,7 @@ document.addEventListener("pointerdown",e=>{
  if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));}
  const {pt,contact}=needleVisual(e.clientX,e.clientY);
  const start=dock?null:skewerContact(pan,contact,contact,true);
- if(start)sfx("fork-contact");
- else if(contact&&!dock)setStatus("麵糊還沒定型，稍等再翻。");
+ if(!start&&contact&&!dock)setStatus("麵糊還沒定型，稍等再翻。");
  needleGrip={id:e.pointerId,prev:pt,half:false,travel:0,dragging:false,start,x:e.clientX,y:e.clientY};
  if(e.pointerType!=="mouse"){const capture=dock||stage;capture.setPointerCapture(e.pointerId);}
  e.preventDefault();e.stopImmediatePropagation();
@@ -933,12 +949,12 @@ for(const evt of ["pointercancel","lostpointercapture"])stage.addEventListener(e
 function setPause(v){if(v){endScrub();clearPickup();stopNeedle();}paused=v;syncAudio();freeStroke=null;stall?.setPaused(v);if(v)sfx("pause");down=null;endDrag(true);$("pause").textContent=v?"繼續料理":"暫停";$("pause").setAttribute("aria-pressed",v);setStatus(v?"已暫停，火候保留。":"繼續料理，別忘了看兩面火候。");paint()}
 $("pause").onclick=()=>setPause(!paused);
 document.addEventListener("visibilitychange",()=>{clearPickup();down=null;freeStroke=null;endDrag(true);last=performance.now()});
-function restart(keepStatus=false){clearPickup();pan=newPan();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label",stall?.playing()?"送出選定訂單":"完成出餐");paint();}
+function restart(keepStatus=false){hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();pan=newPan();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label",stall?.playing()?"送出選定訂單":"完成出餐");paint();}
 stall=window.createStallUI({stored,persist,onReset:restart,getPan:()=>pan,setStatus,sfx,button});
 $("reset").onclick=()=>{if(finished||!pan.some(p=>p.batter||p.oil)){restart();return} $("resetDialog").showModal();down=null;};
 $("cancelReset").onclick=()=>$("resetDialog").close();
 $("confirmReset").onclick=()=>{$("resetDialog").close();restart()};
-$("finish").onclick=()=>{if(!getCount()||finished)return;if(stall.submit())return;finished=true;paint();const s=score(pan);$("score").textContent=s.points;$("scoreMeter").value=s.points;
+$("finish").onclick=()=>{if(!getCount()||finished)return;if(stall.submit())return;finished=true;syncAudio();paint();const s=score(pan);$("score").textContent=s.points;$("scoreMeter").value=s.points;
  $("rank").textContent=s.points>=85?"金黃滿堂":s.points>=65?"屋台好手":"下一盤會更好";
  $("feedback").textContent="這次上桌 "+getCount()+" 顆。各項分數可拿來調整下一盤。";
  $("breakdown").replaceChildren(...["雙面火候 / 42","成形與份量 / 22","內餡搭配 / 16","刷油與裝飾 / 12","上盤數 / 8"].map((n,i)=>{const a=document.createElement("li");a.textContent=n+"：取得 "+s.rows[i];return a}));
@@ -949,7 +965,7 @@ function loop(now){
  const elapsed=Math.max(0,(now-last)/1000), dt=Math.min(.1,elapsed);last=now;
  if(!paused&&!finished&&!document.hidden&&!$("resetDialog").open){
   stall.tick(elapsed);step(pan,heat,dt,stall.stableHeat());const pouring=carriedPour||Boolean(liquidTool(freeStroke?.t)&&freeStroke.pt)||liquidTool(down?.t)&&down.i!==-1;
-  if(pan.some(p=>p.batter&&!p.served&&p.tempPlate>115&&p.wetness>.21))sfx("sizzle");
+  updateSizzle(now);
   flow.simulate(pan,dt,pouring,solids.surface);solids.step(dt,pan,flow.disturb);
   
   for(const p of pan){
