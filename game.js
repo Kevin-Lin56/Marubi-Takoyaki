@@ -669,8 +669,8 @@ let needleGrip=null;
 const isNeedle=t=>t==="turn"||t==="half";
 const needleScale=()=>innerWidth<=600?.55:1;
 function needlePoint(x,y){
- if(stage.dataset.renderer==="webgl"&&nearIron(x,y)){
-  const tip=kitchen?.freeHandPose?.("fork",x,y,needleFacing,true)?.screen;
+ if(stage.dataset.renderer==="webgl"){
+  const tip=kitchen?.freeHandPose?.("fork",x,y,needleFacing)?.screen;
   if(tip)return tip;
  }
  return window.Takoyaki.needleTip(x,y,needleScale(),needleFacing);

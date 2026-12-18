@@ -595,13 +595,8 @@ function initialize(stage,wells,plate){
   const scale=kind==="fork"?forkScale:1;
   const grip=kind==="fork"?[0,.54,0]:kind==="clean"?[.36,.043,0]:[0,0,0];
   let M=world(0,0,0,scale,scale,scale,kind==="fork"?forkYaw(facing):kind==="clean"?scraperYaw:0,kind==="fork"?Math.PI/2:0);
-  if(using&&kind==="fork"){
-   const q=window.Takoyaki.needleTip(x,y,(typeof innerWidth==="number"?innerWidth:w)<=600?.55:1,facing), end=planeAt(...q,.20);
-   if(end){
-    const d=[g.x-end.x,.36,g.z-end.z],axis=norm(d), side=norm(cross(axis,[0,0,1])),front=cross(side,axis);
-    M=[...side.map(v=>v*scale),0,...axis.map(v=>v*scale),0,...front.map(v=>v*scale),0,0,0,0,1];
-   }
-  }else if(using&&kind==="clean"){
+  // A held skewer translates only; the tip is projected from its unchanged mesh.
+  if(using&&kind==="clean"){
    M=world(0,0,0,1,1,1,.03,.10);
   }else if(using&&foods.includes(kind)){
    M=world(0,0,0,1,1,1,0,-.66);
