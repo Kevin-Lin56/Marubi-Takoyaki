@@ -41,6 +41,19 @@ function sphere(n=40,m=22){
  const b=mesh(), pt=(i,j)=>{let u=TAU*i/n,t=Math.PI*j/m;return [Math.cos(u)*Math.sin(t),Math.cos(t),Math.sin(u)*Math.sin(t)]};
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){let a=pt(i,j),c=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);b.triangle(a,c,d,[a,c,d]);b.triangle(c,e,d,[c,e,d]);}return b.a;
 }
+// Unbroken circular batter surface, slightly curved at the wall, without a sampled cut-out.
+function moldSurface(){
+ const m=mesh(),segments=112;
+ const radii=[0,.57,.85,.96,1], heights=[0,0,.015,.14,.48];
+ const at=(j,k)=>{const a=TAU*k/segments;return [radii[j]*Math.cos(a),heights[j],radii[j]*Math.sin(a)]};
+ const normal=(j,k)=>{const a=TAU*k/segments,d=[0,0,.013,.06,.19][j];return norm([-d*Math.cos(a),1,-d*Math.sin(a)]);};
+ for(let j=0;j<radii.length-1;j++)for(let k=0;k<segments;k++){
+  const a=at(j,k),b=at(j,k+1),c=at(j+1,k+1),d=at(j+1,k);
+  if(j>0)m.triangle(a,b,c,[normal(j,k),normal(j,k+1),normal(j+1,k+1)]);
+  m.triangle(a,c,d,[normal(j,k),normal(j+1,k+1),normal(j+1,k)]);
+ }
+ return m.a;
+}
 function lathe(profile,k=60,normals=true){
  const m=mesh(),pt=(r,y,i)=>[r*Math.cos(TAU*i/k),y,r*Math.sin(TAU*i/k)];
  for(let q=0;q<profile.length-1;q++){
@@ -52,6 +65,18 @@ function lathe(profile,k=60,normals=true){
    m.triangle(a,c,b,normals?[n(i),n(i+1),n(i+1)]:null);m.triangle(a,d,c,normals?[n(i),n(i),n(i+1)]:null);
   }
  }return m.a;
+}
+// Thin independent fibers taper and fan out from the ferrule. Two meshes keep draw cost constant.
+function brushFibers(group){
+ const m=mesh(),sides=5,rows=3,cols=17;
+ for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  if((i+j)%2!==group)continue;
+  const u=(i-(cols-1)/2)/((cols-1)/2),v=j-1;
+  const h=.58+.028*Math.sin(i*4.49+j*2.7)+.009*Math.cos(i*1.43),a=.0056+(i%3)*.0012;
+  const pt=(k,t)=>{const q=TAU*k/sides,r=a*(1-.34*t);return [u*(.103+.038*t*t)+r*Math.cos(q),.385+(h-.385)*t,v*(.038+.012*t)+r*Math.sin(q)]};
+  for(let k=0;k<sides;k++){m.quad(pt(k,0),pt(k,1),pt(k+1,1),pt(k+1,0));m.triangle(pt(k,1),[u*.141,h,v*.050],pt(k+1,1));}
+ }
+ return m.a;
 }
 function chips(){
  const m=mesh(),t=[[0,.5,0],[1,.25,.2],[.6,.44,1],[-.35,.05,.63],[-.64,.29,-.28],[.39,.5,-.65]];
@@ -66,16 +91,16 @@ function tentacle(){
 }
 const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03],[.57,-.11]],20);
 // Sample a soft liquid field in pan space and extract its changing visible boundary.
-const liquidNX=136, liquidNZ=69, liquidMinX=-4.19, liquidMinZ=-2.10;
+const liquidNX=186, liquidNZ=95, liquidMinX=-4.19, liquidMinZ=-2.10;
 const gridDX=8.38/(liquidNX-1),gridDZ=4.20/(liquidNZ-1),wetThreshold=.13;
 function liquidMeshes(pan,spots,wiped){
- const K=window.Takoyaki, pools=K.wellPools(pan,spots);
+ const K=window.Takoyaki, pools=K.wellPools(pan,spots), solidTops=pan.map(K.wellBatterSurface);
  const poolByKey=new Map(pools.map(p=>[p.j+':'+p.k,p]));
  const mergedAt=new Uint8Array(liquidNX*liquidNZ);
  const layers=new Map(), strongest=new Float32Array(liquidNX*liquidNZ), runnerUp=new Float32Array(liquidNX*liquidNZ), owners=new Uint8Array(liquidNX*liquidNZ);
- function stamp(kind,x,z,a,b,y,amplitude,angle=0,brown=0,patch=null){
+ function stamp(kind,x,z,a,b,y,amplitude,angle=0,brown=0,patch=null,cure=0){
   if(a<=0||b<=0||amplitude<=0)return;
-  if(!layers.has(kind))layers.set(kind,{id:layers.size+1,m:new Float32Array(liquidNX*liquidNZ),y:new Float32Array(liquidNX*liquidNZ),brown:0,total:0});
+  if(!layers.has(kind))layers.set(kind,{id:layers.size+1,m:new Float32Array(liquidNX*liquidNZ),y:new Float32Array(liquidNX*liquidNZ),cure:new Float32Array(liquidNX*liquidNZ),brown:0,total:0});
   const f=layers.get(kind), rad=Math.max(a,b), c=Math.cos(angle),s=Math.sin(angle);
   f.brown+=brown*amplitude;f.total+=amplitude;
   const i0=Math.max(0,Math.floor((x-rad-liquidMinX)/gridDX)), i1=Math.min(liquidNX-1,Math.ceil((x+rad-liquidMinX)/gridDX));
@@ -84,6 +109,11 @@ function liquidMeshes(pan,spots,wiped){
    const dx=(liquidMinX+i*gridDX)-x,dz=(liquidMinZ+j*gridDZ)-z;
    const px=x+dx,pz=z+dz;
    if(wiped?.(px,pz))continue;
+   // Do not Z-fight the continuous pool with a second layer at its waterline.
+   if(kind==="batter"||kind==="oil"){
+    const ix=Math.max(0,Math.min(3,Math.floor(px/2.10+2)))+(pz<-.05?0:4), cover=solidTops[ix];
+    if(cover){const [ax,az]=coord(ix);if((px-ax)**2+(pz-az)**2<cover.radius**2)continue;}
+   }
    if(patch?.cx!=null){
     const radial=Math.hypot(px-patch.cx,pz-patch.cz);
     if(radial>=.932||K.wellFloor(radial)>y-.001)continue;
@@ -95,35 +125,30 @@ function liquidMeshes(pan,spots,wiped){
    if(weight>strongest[id]){runnerUp[id]=strongest[id];strongest[id]=weight;owners[id]=f.id;mergedAt[id]=patch?.pool||patch?.brush?1:0;}
    else if((patch?.pool||patch?.brush)&&owners[id]===f.id&&weight>wetThreshold)mergedAt[id]=1;
    else if(weight>runnerUp[id])runnerUp[id]=weight;
-   if(weight>f.m[id]){f.m[id]=weight;f.y[id]=weight*y;}
+   if(weight>f.m[id]){f.m[id]=weight;f.y[id]=weight*y;f.cure[id]=cure;}
   }
  }
  for(const p of pools){
-  if(p.radius<.038)continue;
+  if(p.radius<.038||(p.k==="batter"&&solidTops[p.j]))continue;
   const [cx,cz]=coord(p.j), fade=p.k==="batter"?Math.min(1,Math.max(0,(.30-(pan[p.j].gel||0))/.105)):1;
   const support=p.radius/Math.sqrt(1-Math.sqrt(wetThreshold/.93));
   stamp(p.k,cx,cz,support,support,p.y,.93*fade,0,pan[p.j]?.filmBrown||0,
-    {cx,cz,pool:true,cover:poolByKey.get(p.j+':batter')});
+    {cx,cz,pool:true,cover:poolByKey.get(p.j+':batter')},p.k==="batter"?(pan[p.j].gel||0):0);
  }
  for(const v of spots){
   if(v.k!=="oil"&&v.k!=="batter"&&window.Takoyaki.materials[v.k]?.phase!=="liquid")continue;
-  if(v.brush){
-   const hit=K.panLanding(v.x,v.z),[cx,cz]=coord(hit.i);
-   stamp("oil",v.x,v.z,.125,.125,v.y,.54,0,0,hit.inside?{cx,cz,brush:true}:{brush:true});
-   continue;
-  }
   const thin=v.k==="oil", wet=v.v||0, cure=v.gel||0, visc=window.Takoyaki.materials[v.k]?.viscosity??.75;
   const speed=Math.hypot(v.vx||0,v.vz||0), angle=Math.atan2(v.vz||0,v.vx||0);
   const radius=Math.max(.085,v.size*(.61+wet*(thin?1.60:1.11-visc*.43)));
   const a=radius*(1+Math.min(.48,speed*.32)), b=radius*(.79+wet*.13);
-  const y=v.y>=.177?.183+(thin?.003:v.k==="batter"?.016:.026):v.y;
+  const y=v.y>=.177?Math.max(.183+K.rimSurface(v.x,v.z).h,v.y)+(thin?.003:v.k==="batter"? .014+.006*cure:.026):v.y;
   const remain=1-(v.settle||0);
   if(v.well){
-   if(remain<.14)continue;
+   if(remain<.14||(v.k==="batter"&&solidTops[v.j]))continue;
    const [cx,cz]=coord(v.j), p=poolByKey.get(v.j+':'+v.k);
    const localY=Math.min(.175,Math.max(v.y,p?.y??-.5)+.012);
-   stamp(v.k,v.x,v.z,a,b,localY,(.46+Math.sqrt(v.mass)*1.55)*remain,angle,pan[v.j]?.filmBrown||0,{cx,cz,cover:poolByKey.get(v.j+':batter')});
-  }else stamp(v.k,v.x,v.z,a,b,y,Math.min(1.13,.36+Math.sqrt(v.mass)*2.1)*(1-.06*cure),angle,pan[v.j]?.filmBrown||0);
+   stamp(v.k,v.x,v.z,a,b,localY,(.46+Math.sqrt(v.mass)*1.55)*remain,angle,pan[v.j]?.filmBrown||0,{cx,cz,cover:poolByKey.get(v.j+':batter')},cure);
+  }else stamp(v.k,v.x,v.z,a,b,y,Math.min(1.13,.36+Math.sqrt(v.mass)*2.1)*(1-.06*cure),angle,pan[v.j]?.filmBrown||0,null,cure);
  }
  for(let i=0;i<8;i++){
   const p=pan[i], profiles=window.Takoyaki.spillProfiles(p,i);if(!profiles.length)continue;
@@ -134,32 +159,38 @@ function liquidMeshes(pan,spots,wiped){
    for(let j=0;j<count;j++){
     const step=(j+.5)/Math.max(2,count), angle=f.angle+.62*Math.sin(seed*19+j*2.399963)*(1-step*.39);
     const reach=.65+step*(.21+run*.83), radius=.080+.08*body+.037*(1-step);
-    stamp("batter",x+Math.cos(angle)*reach,z+Math.sin(angle)*reach,radius*(1.15+run*.31),radius*.83,.194+body*.014,.54+body*.59,angle,p.filmBrown||0);
+    stamp("batter",x+Math.cos(angle)*reach,z+Math.sin(angle)*reach,radius*(1.15+run*.31),radius*.83,.194+body*.014,.54+body*.59,angle,p.filmBrown||0,null,p.gel||0);
    }
   }
   if(p.bridges)for(let j=0;j<8;j++){
    const vol=p.bridges[j]||0;if(vol<.012||pan[j].served)continue;
    const [u,v]=coord(j), angle=Math.atan2(v-z,u-x), size=.080+.11*Math.min(1,Math.sqrt(vol));
-   for(const t of [.43,.55,.68])stamp("batter",x+(u-x)*t,z+(v-z)*t,size*1.25,size,.197,.57,angle,p.filmBrown||0);
+   for(const t of [.43,.55,.68])stamp("batter",x+(u-x)*t,z+(v-z)*t,size*1.25,size,.197,.57,angle,p.filmBrown||0,null,p.gel||0);
   }
  }
  const meshes=[];
- for(const [kind,{id,m,y,brown,total}] of layers){
+ for(const [kind,{id,m,y,cure,brown,total}] of layers){
   // A thin valley between competing packets shows their individual outlines.
   for(let i=0;i<m.length;i++){
    if(owners[i]!==id){m[i]=0;y[i]=0;continue;}
    if(!mergedAt[i]&&runnerUp[i]>wetThreshold){
     const q=Math.min(1,Math.max(0,(runnerUp[i]/strongest[i]-.82)/.18));
-    const valley=1-.84*q*q*(3-2*q);
+    const valley=1-.70*q*q*(3-2*q);
     m[i]*=valley;y[i]*=valley;
    }
   }
   const points=m.map((v,i)=>v>1e-5?y[i]/v:.181),data=[];
-  function point(i){return [liquidMinX+(i%liquidNX)*gridDX,points[i],liquidMinZ+Math.floor(i/liquidNX)*gridDZ,m[i]]}
+  function point(i){
+   const x=i%liquidNX,z=Math.floor(i/liquidNX);
+   const mAt=(j)=>m[j]??m[i], meniscus=kind==="batter"?.049:.019;
+   const nx=(mAt(x+1<liquidNX?i+1:i)-mAt(x>0?i-1:i))*(-meniscus/gridDX);
+   const nz=(mAt(z+1<liquidNZ?i+liquidNX:i)-mAt(z>0?i-liquidNX:i))*(-meniscus/gridDZ);
+   return [liquidMinX+x*gridDX,points[i],liquidMinZ+z*gridDZ,m[i],...norm([nx,1,nz]),cure[i]];
+  }
   function connect(a,b){
    const t=(wetThreshold-a[3])/(b[3]-a[3]), high=a[3]>b[3]?a:b;
    const yy=(a[3]<=1e-5||b[3]<=1e-5)?high[1]:a[1]+(b[1]-a[1])*t;
-   return [a[0]+(b[0]-a[0])*t,yy-.0015,a[2]+(b[2]-a[2])*t,wetThreshold];
+   return [a[0]+(b[0]-a[0])*t,yy-.003,a[2]+(b[2]-a[2])*t,wetThreshold,...norm([4,5,6].map(i=>a[i]+(b[i]-a[i])*t)),high[7]];
   }
   function cut(a,b,c){
    if(Math.max(m[a],m[b],m[c])<wetThreshold)return;
@@ -170,7 +201,7 @@ function liquidMeshes(pan,spots,wiped){
     if(wet!==(b[3]>=wetThreshold))poly.push(connect(a,b));
    }
    if(poly.length<3)return;
-   for(let k=1;k+1<poly.length;k++)for(const p of [poly[0],poly[k],poly[k+1]])data.push(p[0],p[1],p[2],0,1,0);
+   for(let k=1;k+1<poly.length;k++)for(const p of [poly[0],poly[k],poly[k+1]])data.push(p[0],p[1],p[2],p[4],p[5],p[6],p[7]);
   }
   for(let j=0;j<liquidNZ-1;j++)for(let i=0;i<liquidNX-1;i++){const a=j*liquidNX+i,b=a+liquidNX;cut(a,b,a+1);cut(a+1,b,b+1);}
   if(data.length)meshes.push({kind,data,brown:brown/Math.max(1,total)});
@@ -213,10 +244,12 @@ function ironPlate(){
    }
   }
  }
- const corners=[[-4.19,-2.15],[4.19,-2.15],[4.19,2.15],[-4.19,2.15]];
- for(let i=0;i<4;i++){
-  const a=corners[i],b=corners[(i+1)%4];
-  g.quad([a[0],edge,a[1]],[b[0],edge,b[1]],[b[0],bottom,b[1]],[a[0],bottom,a[1]]);
+ const rims=[...window.Takoyaki.IRON_RIM.map(q=>({x:q.x,z:q.z,y:edge+q.h})),{x:4.19,z:2.15,y:edge},{x:4.19,z:2.15,y:bottom}];
+ const boundary=({x,z,y})=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]];
+ // Cover just the outer strip and leave the cavity lip and collision plane in place.
+ for(let n=0;n<rims.length-1;n++){
+  const a=boundary(rims[n]),b=boundary(rims[n+1]);
+  for(let j=0;j<4;j++)g.quad(a[j],a[(j+1)%4],b[(j+1)%4],b[j]);
  }
  return g.a;
 }
@@ -228,8 +261,8 @@ const ring=lathe([[.77,-.12],[1,-.12],[1,.12],[.80,.12],[.77,-.12]],16);
 const steelPick=lathe([[0,-.5],[1,-.37],[1,.43],[.85,.5],[0,.5]],20);
 const peg=lathe([[0,-.5],[1,-.5],[1,.5],[0,.5]],24);
 const board=lathe([[0,-.5],[.95,-.5,1],[1,-.28,1],[1,.35,1],[.93,.5,1],[0,.5]],32,false);
-const V='attribute vec3 p; attribute vec3 n; uniform mat4 vp,m; uniform vec2 roughForm; varying vec3 N,W,L; void main(){  vec3 q=p;  if(roughForm.x>0.){   float a=roughForm.y;   float wave=sin((p.x*5.2+p.z*3.3)*1.64+a)*cos(p.y*9.1-a)+.55*sin(p.x*16.3-p.y*8.9+p.z*11.8+a*1.7);   float hollows=pow(max(0.,sin(p.x*10.1+p.z*7.7+a)*cos(p.y*9.2-p.z*8.2+a*.6)),6.);q*=1.+roughForm.x*(wave*.103+sin(p.z*4.6+a)*.076-hollows*.102);   q.x+=roughForm.x*.105*(p.y+.2)*sin(a);   q.y+=roughForm.x*.069*(p.z-.17)*cos(a*1.3);  }  vec4 w=m*vec4(q,1.0); W=w.xyz; L=p; N=normalize(mat3(normalize(m[0].xyz),normalize(m[1].xyz),normalize(m[2].xyz)) * (n/vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))));gl_Position=vp*w;}';
-const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
+const V='attribute vec3 p; attribute vec3 n; attribute float liquidSet; varying float setHere; uniform mat4 vp,m; uniform vec2 roughForm; varying vec3 N,W,L; void main(){  vec3 q=p; setHere=liquidSet; if(roughForm.x>0.){   float a=roughForm.y;   float wave=sin((p.x*5.2+p.z*3.3)*1.64+a)*cos(p.y*9.1-a)+.55*sin(p.x*16.3-p.y*8.9+p.z*11.8+a*1.7);   float hollows=pow(max(0.,sin(p.x*10.1+p.z*7.7+a)*cos(p.y*9.2-p.z*8.2+a*.6)),6.);q*=1.+roughForm.x*(wave*.103+sin(p.z*4.6+a)*.076-hollows*.102);   q.x+=roughForm.x*.105*(p.y+.2)*sin(a);   q.y+=roughForm.x*.069*(p.z-.17)*cos(a*1.3);  }  vec4 w=m*vec4(q,1.0); W=w.xyz; L=p; N=normalize(mat3(normalize(m[0].xyz),normalize(m[1].xyz),normalize(m[2].xyz)) * (n/vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))));gl_Position=vp*w;}';
+const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts,oilTint; varying float setHere; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
  float stoneNoise(vec2 p){
   vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(rand(vec3(i,4.)),rand(vec3(i+vec2(1.,0.),4.)),f.x),mix(rand(vec3(i+vec2(0.,1.),4.)),rand(vec3(i+1.,4.)),f.x),f.y);
@@ -269,7 +302,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float well=(1.-smoothstep(radi*.28,radi,d))*step(.34,r);
   float lip=(smoothstep(radi*.65,radi,d)-smoothstep(radi,radi*1.31,d))*step(.34,r);
   float coarse=stoneNoise(L.xz*10.+L.y*vec2(8.,5.))-.5;
-  c*=1.+smoothstep(.09,.94,skin)*((tex-.5)*.16+coarse*.11+lip*.13-well*.30);
+  c*=1.+smoothstep(.20,.96,skin)*((tex-.5)*.21+coarse*.13+lip*.15-well*.34);
   c+=vec3(.035,.019,.004)*lip*smoothstep(.22,.86,skin);
  }if(kind==4.0){vec2 fin=vec2(W.x*116.0+W.z*2.7,W.x*251.0);
  #ifdef MARUBI_DERIV
@@ -278,17 +311,27 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
  vec2 filt=vec2(.75,.28);
  #endif
  float grain=dot(sin(fin)*filt,vec2(.013,.007)); c+=grain+vec3(.10,.20,.25)*pow(1.0-max(dot(N1,view),0.0),2.7);c+=vec3(.07,.13,.20)*max(dot(N1,rim),0.0)*.31;}if(kind==5.0){float f=pow(1.0-max(dot(N1,view),0.0),3.0);c=mix(vec3(.31,.25,.14)*shade,c,.62+f*.38);c+=vec3(.62,.43,.16)*sp*.55+vec3(.32,.24,.08)*f*.22;}if(kind==3.0){vec2 q=(W.xz)/vec2(5.7,2.7);float sh=exp(-dot(q,q)*1.45);c*=1.0-.44*sh;}
- if(kind==11.0||kind==12.0){
+ if(kind==11.0||kind==12.0||kind==13.0||kind==14.0){
   float edge=pow(1.0-max(dot(N1,view),0.0),3.);
-  float wet=1.-smoothstep(.12,.86,skin);
+  float gel=kind==13.0?clamp(setHere,0.,1.):skin;
+  float wet=1.-smoothstep(.05,.73,gel);
   c=material*(.64+.35*shade);
-  c+=vec3(1.,.86,.68)*sp*(.12+.38*wet)+vec3(.23,.25,.22)*edge*(.08+.27*wet);
+  c+=vec3(1.,.91,.76)*sp*(.026+.55*wet)+vec3(.24,.23,.19)*edge*(.024+.33*wet);
+  if(kind==13.0||kind==14.0){
+   float skinUp=smoothstep(.16,.91,gel);
+   float cloud=stoneNoise(W.xz*8.2);
+   float pores=pow(max(0.,stoneNoise(W.xz*68.)-.47)*1.82,3.);
+   c*=mix(.975+.05*cloud, .92+.17*cloud-.18*pores,skinUp);
+   c=mix(c,c*vec3(1.09,.92,.68),skinUp*.72);
+  }
   if(kind==12.0)c=mix(c,material*(.58+.42*shade),.43);
  }if(kind==10.0){
   float grain=(stoneNoise(W.xz*38.+W.y*11.)-.5)*.105;
   float hollow=(1.-smoothstep(-.50,.17,W.y))*max(N1.y,0.);
   c*=1.-.31*hollow;
   c+=vec3(grain)+vec3(.07,.072,.075)*pow(1.-max(dot(N1,view),0.),3.);
+  float brushed=texture2D(oilTint,(W.xz+vec2(4.19,2.15))/vec2(8.38,4.30)).r*smoothstep(.05,.70,N1.y);
+  c=mix(c,c*vec3(1.17,.99,.74)+vec3(.043,.026,.008),brushed*.71);
  }
  if(kind==7.0){
   vec2 p=W.xz;
@@ -312,7 +355,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c+=second*sp*.22;
  }
  float sheen=kind==6.0?mix(1.12,.42,smoothstep(.08,.90,skin)):kind==10.0?.39:1.;
- if(kind!=11.0&&kind!=12.0)c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
+ if(kind!=11.0&&kind!=12.0&&kind!=13.0&&kind!=14.0)c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
 const ingr={octo:[.80,.34,.40],cabbage:[.66,.82,.27],onion:[.94,.87,.72],scallion:[.21,.68,.26]}, dressColors={sauce:[.39,.10,.04],mayo:[1,.92,.67],nori:[.17,.41,.14],bonito:[.88,.57,.39],mustard:[.98,.70,.12],cheese:[1,.67,.24],mentaiko:[.96,.26,.23],sesame:[.94,.83,.58]};
 const hot=(h)=>{const t=Math.min(22,h)/22;return [1-t*.63,.83-t*.71,.45-t*.38]};
@@ -325,10 +368,10 @@ function initialize(stage,wells,plate){
  const pr=gl.createProgram();gl.attachShader(pr,shader(gl,gl.VERTEX_SHADER,V));const deriv=gl.getExtension("OES_standard_derivatives");gl.attachShader(pr,shader(gl,gl.FRAGMENT_SHADER,(deriv?"#extension GL_OES_standard_derivatives : enable\n#define MARUBI_DERIV\n":"")+F));gl.linkProgram(pr);
  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
- const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n");
+ const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:sphere(),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,suction:cupRing,ripple:rippleMesh}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:sphere(),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
@@ -340,6 +383,20 @@ function initialize(stage,wells,plate){
  for(const name of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.CLAMP_TO_EDGE);
  for(const name of ["TEXTURE_MIN_FILTER","TEXTURE_MAG_FILTER"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.LINEAR);
  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,mapW,mapH*8,0,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
+ const {OIL_W,OIL_H}=window.Takoyaki, tintTex=gl.createTexture(), clearTint=new Uint8Array(OIL_W*OIL_H);
+ gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tintTex);gl.uniform1i(loc.oilTint,1);
+ for(const name of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.CLAMP_TO_EDGE);
+ for(const name of ["TEXTURE_MIN_FILTER","TEXTURE_MAG_FILTER"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.LINEAR);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,OIL_W,OIL_H,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,clearTint);
+ gl.activeTexture(gl.TEXTURE0);
+ let tintState=null,tintRev=-1;
+ function uploadTint(state){
+  if(state===tintState&&(state?.oilRevision??0)===tintRev)return;
+  tintState=state;tintRev=state?.oilRevision??0;
+  gl.activeTexture(gl.TEXTURE1);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,OIL_W,OIL_H,gl.LUMINANCE,gl.UNSIGNED_BYTE,state?.oilMask||clearTint);
+  gl.activeTexture(gl.TEXTURE0);
+ }
  function uploadMap(pan){
   const token=pan.map(p=>p.seed+":"+(p.contactRevision||0)).join("|");if(token===mapLast)return;mapLast=token;
   for(let i=0;i<8;i++){const map=pan[i].contactMap;for(let j=0;j<mapW*mapH;j++){const at=(i*mapW*mapH+j)*4;mapBytes[at]=Math.round((map?.[j]||0)*255);mapBytes[at+3]=255;}}
@@ -350,7 +407,10 @@ function initialize(stage,wells,plate){
  let panFood=0;
  let last="",draws=0,spills=0,frames=0,proj=0,cam=0,w=0,h=0,current="";
  function draw(id,x,y,z,sx,sy,sz,col,g=.08,kind=0,ry=0,rz=0,extra=null){
-  const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(pp,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(nn,3,gl.FLOAT,false,24,12)}
+  const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);const surface=id==="spillSurface",stride=surface?28:24;
+   gl.vertexAttribPointer(pp,3,gl.FLOAT,false,stride,0);gl.vertexAttribPointer(nn,3,gl.FLOAT,false,stride,12);
+   if(surface){gl.enableVertexAttribArray(cs);gl.vertexAttribPointer(cs,1,gl.FLOAT,false,stride,24);}
+   else{gl.disableVertexAttribArray(cs);gl.vertexAttrib1f(cs,0);}}
   let M=world(x,y,z,sx,sy,sz,ry,rz);
   if(extra?.group)M=mult(extra.group,M);
   if(extra?.spin){const T=world(x,y,z,1,1,1);M=mult(mult(T,spinMat(...extra.spin)),world(0,0,0,sx,sy,sz,ry,rz));}
@@ -391,15 +451,20 @@ function initialize(stage,wells,plate){
  // The projected handle, 3D model and physical emission share this exact transform.
  function toolPose(kind,clientX,clientY,pouring=false){
   const meta=palette[kind];if(!meta||!proj)return null;
+  if(!pouring){
+   const g=planeAt(clientX,clientY,.82);if(!g)return null;
+   const {size,tilt}=propRest(kind);
+   return {group:world(g.x,.82,g.z,size,size,size,0,tilt),screen:[clientX,clientY],mouth:[clientX,clientY]};
+  }
   if(kind==="oil"){
-   const dx=w<560?11:16,dy=w<560?18:23;
-   const grip=planeAt(clientX,clientY,pouring?.62:.94),head=planeAt(clientX-dx,clientY-dy,pouring?.19:1.34);
+   const dx=w<560?3:5,dy=w<560?19:24;
+   const grip=planeAt(clientX,clientY,pouring?.62:.94),head=planeAt(clientX-dx,clientY+dy,pouring?.19:.48);
    if(!grip||!head)return null;
-   const gy=pouring?.62:.94,hy=pouring?.19:1.34, dv=[head.x-grip.x,hy-gy,head.z-grip.z], up=norm(dv);
-   const side=norm(cross(up,[0,0,1])),front=cross(side,up),size=Math.hypot(...dv)/.70;
+   const gy=pouring?.62:.94,hy=pouring?.19:.48, dv=[head.x-grip.x,hy-gy,head.z-grip.z], up=norm(dv);
+   const side=norm(cross(up,[0,0,1])),front=cross(side,up),size=Math.hypot(...dv)/.66;
    const org=[grip.x,gy,grip.z].map((v,i)=>v+up[i]*size*.06);
    const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...org,1];
-   return {group,tip:{x:head.x,y:hy,z:head.z},screen:[clientX-dx,clientY-dy],mouth:[clientX-dx,clientY-dy]};
+   return {group,tip:{x:head.x,y:hy,z:head.z},screen:[clientX-dx,clientY+dy],mouth:[clientX-dx,clientY+dy]};
   }
   const size=w<420?.78:w<680?.90:1.06;
   const gy=meta.mesh==="cup"?.83:1.00,g=planeAt(clientX,clientY,gy), left=planeAt(clientX-48,clientY,gy);
@@ -485,11 +550,9 @@ function initialize(stage,wells,plate){
    draw("peg",0,.06,0,.155,.67,.155,[.075,.05,.041],.65,0,0,0,{...opt,second:[.17,.105,.081]});
    draw("peg",0,.26,0,.177,.12,.176,[.17,.115,.081],.69,0,0,0,opt);
    draw("drop",.115,.10,.115,.035,.04,.024,[.68,.71,.69],.86,4,0,0,opt);
-   draw("peg",0,.46,0,.143,.32,.145,[.76,.64,.46],.27,0,0,0,{...opt,second:[.91,.81,.62]});
-   for(let j=0;j<9;j++){
-    const a=j*TAU/9;
-    draw("peg",Math.cos(a)*.108,.477,Math.sin(a)*.108,.025,.329,.023,[.93-(j%3)*.045,.825-(j%3)*.035,.634],.23,0,0,Math.cos(a)*.24,opt);
-   }
+   draw("peg",0,.369,0,.13,.105,.09,[.55,.43,.29],.30,0,0,0,{...opt,second:[.78,.64,.44]});
+   draw("brushLight",0,0,0,1,1,1,[.64,.47,.29],.19,0,0,0,{...opt,second:[.95,.83,.61]});
+   draw("brushDark",0,0,0,1,1,1,[.50,.36,.21],.14,0,0,0,{...opt,second:[.79,.64,.43]});
    return;
   }
   if(p.mesh==="cup"){
@@ -506,14 +569,63 @@ function initialize(stage,wells,plate){
   draw("board",0,-.054,.341,.135,.016,.011,p.cap,.19,0,0,0,opt);
  }
  const compactPantry=()=>w<=350||h<290;
+ const pantry=["sauce","mayo","nori","bonito","mustard","cheese","mentaiko","sesame"];
+ const foods=["octo","cabbage","onion","scallion"];
+ const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
+ const scraperDock=[7.12,-.899,2.76],scraperYaw=.13;
+ const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
+ function freeHandPose(kind,x,y,facing=1,using=false){
+  if(!proj)return null;
+  const g=planeAt(x,y,.56);if(!g)return null;
+  const scale=kind==="fork"?forkScale:1;
+  const grip=kind==="fork"?[0,.54,0]:kind==="clean"?[.36,.043,0]:[0,0,0];
+  let M=world(0,0,0,scale,scale,scale,kind==="fork"?forkYaw(facing):kind==="clean"?scraperYaw:0,kind==="fork"?Math.PI/2:0);
+  if(using&&kind==="fork"){
+   const q=window.Takoyaki.needleTip(x,y,(typeof innerWidth==="number"?innerWidth:w)<=600?.55:1,facing), end=planeAt(...q,.20);
+   if(end){
+    const d=[g.x-end.x,.36,g.z-end.z],axis=norm(d), side=norm(cross(axis,[0,0,1])),front=cross(side,axis),reach=Math.hypot(...d)/1.60;
+    M=[...side.map(v=>v*scale),0,...axis.map(v=>v*reach),0,...front.map(v=>v*scale),0,0,0,0,1];
+   }
+  }else if(using&&kind==="clean"){
+   M=world(0,0,0,1,1,1,.03,.10);
+  }else if(using&&foods.includes(kind)){
+   M=world(0,0,0,1,1,1,0,-.66);
+  }
+  for(let i=0;i<3;i++)M[12+i]=[g.x,.56,g.z][i]-(M[i]*grip[0]+M[i+4]*grip[1]+M[i+8]*grip[2]);
+  const carryTip=kind==="clean"?[-.51,.03,0]:[0,0,0];
+  const tip=[0,1,2].map(i=>M[12+i]+M[i]*carryTip[0]+M[i+4]*carryTip[1]+M[i+8]*carryTip[2]);
+  const at=project(tip[0],.18,tip[2]), r=stage.getBoundingClientRect();
+  return {group:M,screen:[r.left+at[0],r.top+at[1]]};
+ }
+ function forkModel(group){
+  const opt={group};
+  draw("peg",0,.44,0,.105,.80,.105,[.33,.155,.089],.40,1,0,0,opt);
+  draw("ball",0,.845,0,.105,.10,.105,[.40,.21,.115],.38,1,0,0,opt);
+  draw("peg",0,.015,0,.096,.10,.096,[.64,.72,.77],.94,4,0,0,opt);
+  draw("steelPick",0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
+ }
+ function scraperModel(group){
+  const opt={group};
+  draw("softBox",-.29,.043,0,.67,.084,.49,[.86,.90,.87],.28,0,0,0,{...opt,second:[1,.98,.91]});
+  draw("softBox",-.55,.015,0,.23,.036,.47,[.95,.96,.91],.21,0,0,0,opt);
+  draw("softBox",.34,.046,0,.67,.089,.151,[.27,.64,.75],.58,0,0,0,{...opt,second:[.59,.84,.90]});
+  draw("ring",.69,.062,0,.084,.034,.084,[.29,.68,.77],.59,0,0,0,opt);
+ }
+ function foodTub(name,group){
+  draw("tub",0,0,0,.75,.51,.76,[.53,.65,.69],.78,0,0,0,{group,second:[.78,.86,.89]});
+  draw("board",0,-.174,0,.51,.031,.51,[.48,.57,.60],.45,0,0,0,{group});
+  for(let j=0;j<(name==="octo"?7:16);j++){
+   const a=j*2.39996,R=.10+Math.sqrt(j/(name==="octo"?6:15))*(name==="octo"?.32:.42);
+   ingredient(name,Math.cos(a)*R,-.04+(j%3)*.035,Math.sin(a)*R,j,name==="octo"?.98:1.22,group);
+  }
+ }
  const pantrySpot=i=>[(i<4?-1:1)*(5.25+(i%2)*2.39),-4.36+(Math.floor((i%4)/2))*1.69];
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
-  const key=JSON.stringify([r.width,r.height,scalePref,heat,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.size,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
-  if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
-  const rawWells=new Set((liquid?.state.spots||[]).filter(v=>v.raw).map(v=>v.j));
-  for(let i=0;i<pan.length;i++)if(pan[i].wellInflow>.001&&pan[i].gel<.30&&!pan[i].turns)rawWells.add(i);
+  const key=JSON.stringify([r.width,r.height,scalePref,heat,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
+
   const oilWells=new Set((liquid?.state.spots||[]).filter(v=>v.k==="oil"&&(v.well||v.brush)).map(v=>v.j));
   const small=w<700, area=w*h, budget=small?1_180_000:2_500_000;
   const hardwareLimit=Math.min(maxRenderbuffer,2600);
@@ -568,11 +680,11 @@ function initialize(stage,wells,plate){
   const shadeAt=(x,z,w,d,strength,angle=0)=>draw("shade",x,-.916,z,w,1,d,[.027,.039,.049],strength,9,angle);
   shadeAt(.07,.14,5.30,2.93,.55);shadeAt(.34,.49,4.75,2.42,.26);
   shadeAt(.20,4.18,4.35,.95,.51);
-  for(let i=0;i<4;i++)shadeAt(-(5.75+(i%2)*1.82)+.10,(i<2?-.16:2.13)+.12,1.09,.94,.58);
-  for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true")continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
-  shadeAt(5.83,1.20,.83,.66,.61);shadeAt(7.97,1.20,.83,.68,.62);
-  shadeAt(6.94,2.28,.83,.27,.48,.13);
-  for(const x of [-5.38,5.38])shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
+  for(let i=0;i<4;i++)if(hand?.kind!==foods[i])shadeAt(-(5.75+(i%2)*1.82)+.10,(i<2?-.16:2.13)+.12,1.09,.94,.58);
+  for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
+  if(hand?.kind!=="batter")shadeAt(5.83,1.20,.83,.66,.61);if(hand?.kind!=="oil")shadeAt(7.97,1.20,.83,.68,.62);
+  if(hand?.kind!=="clean")shadeAt(scraperDock[0]+.11,scraperDock[2]+.10,.83,.27,.48,.13);
+  for(const x of [-5.38,5.38])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
   draw("board",0,-.81,0,4.43,.28,2.42,[.17,.075,.095],.64);
@@ -641,7 +753,7 @@ for(let i=0;i<8;i++){
     panFood=0;
     const [x,z]=coord(i),p=pan[i],wbtn=wells.children[i];
     panFood=1;
-    if(p.oil&&!p.batter&&!oilWells.has(i)){
+    if(p.oil&&!p.brushedOil&&!p.batter&&!oilWells.has(i)){
     for(let k=0;k<Math.ceil((p.oilFilm||0)*13);k++){
      const angle=k*.83+p.seed*TAU,rr=.055+k*.049;
      const floor=window.Takoyaki.wellFloor(rr);
@@ -658,14 +770,20 @@ for(let i=0;i<8;i++){
     const [size,height,depth]=pose.scale;
     const doughGroup=mult(world(x,y,z+pose.z,1,1,1),turnMatrix(orientation));
     const fillNow=p.refilled||0, wet=p.freshCoat||0;
-    if(open>.12){
+    const unturned=window.Takoyaki.wellBatterSurface(p);
+    if(unturned){
+     panFood=0;
+     const smoothColor=tintFilm(Math.min(1,Math.max(0,(p.heat[p.side]||0)-5.2)/15));
+     draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,smoothColor,.86,14,0,0,{skin:unturned.skin});
+     panFood=1;
+    }else if(open>.12){
       // Half-up shell, visible cut lip and the still soft batter in the opposite side.
       draw("halfShell",0,0,0,size,height,depth,hot(p.heat[0]),.31,6,0,0,{group:doughGroup,skin:gel,rough:.12+.94*gel,seed:p.seed});
       draw("ring",0,-.025,0,size*.98,.18,depth*.97,[.98,.85,.56],.28,2,0,0,{group:doughGroup,rough:.39,seed:p.seed});
       const level=-.20+.25*fillNow;
       draw("ball",x,level,z+.24*open,.42+.27*fillNow,.054+.116*fillNow,.42+.18*fillNow,[.99,.91,.67],.62,2,0,0,{rough:.34,seed:p.seed+.4});
-    }else if(gel>=.17||!rawWells.has(i)){
-      const reveal=rawWells.has(i)?Math.min(1,.70+Math.max(0,gel-.17)*2.5):1;
+    }else{
+      const reveal=1;
       const grain=.045+(.92*gel+.28*form)*(1-roundness*.73);
       draw("ball",0,0,0,size*reveal,height*reveal,depth*reveal,hot(p.heat[0]),.73-.55*gel,6,0,0,{row:i,group:doughGroup,skin:gel,rough:grain,seed:p.seed});
       if(p.seam>.05){
@@ -696,16 +814,15 @@ for(let i=0;i<8;i++){
    b.style.left=Math.max(bw/2+1,Math.min(w-bw/2-1,u))+"px";b.style.top=Math.max(bh/2+1,Math.min(h-bh/2-1,v))+"px";
    b.style.setProperty("--hot-w",bw+"px");b.style.setProperty("--hot-h",bh+"px");
   }
-  const pantry=["sauce","mayo","nori","bonito","mustard","cheese","mentaiko","sesame"];
   for(const [i,k] of pantry.entries()){
    if(k==="sesame"&&stage.dataset.sesame!=="true")continue;
    const [x,z]=pantrySpot(i), mesh=palette[k].mesh, size=mesh==="cup"?.82:.73;
    const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
    const grip=-.923+base*size;
-   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k||!hand.visible)bottle(k,x,grip,z,size);});
+   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k)bottle(k,x,grip,z,size);});
   }
   const bottleZ=1.03,oilX=7.68,batterX=5.70;
-  withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil"||!hand.visible)bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
+  withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil")bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
   withHit("[data-prop=batter]",()=>{if(hand?.kind!=="batter"&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",batterX,-.158,bottleZ,1.29);});
   if(effect&&effect.kind!=="oil"){
    const t=Math.max(0,Math.min(1,(now-effect.start)/720)),oil=effect.kind==="oil";
@@ -721,10 +838,10 @@ for(let i=0;i<8;i++){
     const oil=f.kind==="oil", batter=f.kind==="batter";
     const buf=ms.spillSurface[0];
     gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(f.data),gl.DYNAMIC_DRAW);
-    ms.spillSurface[1]=f.data.length/6;current="";
+    ms.spillSurface[1]=f.data.length/7;current="";
     const color=oil?[.29,.244,.15]:batter?tintFilm(f.brown):palette[f.kind]?.body||[.90,.77,.52];
     panFood=2;
-    draw("spillSurface",0,0,0,1,1,1,color,oil?.88:batter?.74:.76,oil?12:11,0,0,{skin:batter?Math.min(.9,f.brown*1.21):0});
+    draw("spillSurface",0,0,0,1,1,1,color,oil?.88:batter?.74:.76,oil?12:batter?13:11,0,0);
    }
    if(liquid){
     panFood=1;
@@ -742,12 +859,17 @@ for(let i=0;i<8;i++){
     }
   }
   if(hand){
-    const pose=hand.visible?toolPose(hand.kind,hand.x,hand.y,hand.inside):null;
-    if(pose)bottle(hand.kind,0,0,0,1,0,pose.group);
+    const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?toolPose(hand.kind,hand.x,hand.y,hand.inside):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside)):null;
+    if(pose){
+     if(container)bottle(hand.kind,0,0,0,1,0,pose.group);
+     else if(hand.kind==="fork")forkModel(pose.group);
+     else if(hand.kind==="clean")scraperModel(pose.group);
+     else if(foods.includes(hand.kind))foodTub(hand.kind,pose.group);
+    }
     stage.dataset.bottlePose=hand.kind==="oil"?(hand.inside?"brush":"hold"):(hand.inside?"pour":"upright");
     if(pose){
      stage.dataset.toolGrip=[hand.x,hand.y].map(v=>v.toFixed(2)).join(",");
-     stage.dataset.toolOutlet=pose.mouth.map(v=>v.toFixed(2)).join(",");
+     stage.dataset.toolOutlet=(pose.mouth||pose.screen).map(v=>v.toFixed(2)).join(",");
      stage.dataset.toolLanding=pose.screen.map(v=>v.toFixed(2)).join(",");
     }
    }else{
@@ -786,39 +908,23 @@ for(let i=0;i<8;i++){
    for(const b of bodies)drawFood(b.key,b.x,b.y,b.z,b.rot+b.age*3,b.size);
    panFood=0;
   for(let i=0;i<4;i++){
-   const name=["octo","cabbage","onion","scallion"][i],x=-(5.75+(i%2)*1.82),z=i<2?-.16:2.13;
-   const rim=[.78,.86,.89],plastic=[.53,.65,.69];
-   withHit("[data-stock="+name+"]",()=>draw("tub",x,-.663,z,.75,.51,.76,plastic,.78,0,0,0,{second:rim}));
-   draw("board",x,-.837,z,.51,.031,.51,[.48,.57,.60],.45);
-   for(let j=0;j<(name==="octo"?7:16);j++){
-    const a=j*2.39996,R=.10+Math.sqrt(j/(name==="octo"?6:15))*(name==="octo"?.32:.42);
-    ingredient(name,x+Math.cos(a)*R,-.703+(j%3)*.035,z+Math.sin(a)*R,j,name==="octo"?.98:1.22);
-   }
-
+   const name=foods[i],x=-(5.75+(i%2)*1.82),z=i<2?-.16:2.13;
+   withHit("[data-stock="+name+"]",()=>{if(hand?.kind!==name)foodTub(name,world(x,-.663,z,1,1,1));});
   }
   for(const facing of [-1,1]){
-   const x=-facing*5.38,z=3.96,scale=.75*1.30;
    withHit("[data-facing='"+facing+"']",()=>{
-   const opt={group:world(x,-.79,z,scale,scale,scale,facing===1?.68:Math.PI-.68,Math.PI/2)};
-   draw("peg",0,.44,0,.105,.80,.105,[.33,.155,.089],.40,1,0,0,opt);
-   draw("ball",0,.845,0,.105,.10,.105,[.40,.21,.115],.38,1,0,0,opt);
-   draw("peg",0,.015,0,.096,.10,.096,[.64,.72,.77],.94,4,0,0,opt);
-   draw("steelPick",0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
+    if(hand?.kind!=="fork"||hand.facing!==facing)forkModel(world(-facing*5.38,-.79,3.96,forkScale,forkScale,forkScale,forkYaw(facing),Math.PI/2));
    });
   }
   withHit("[data-scene-clean]",()=>{
-  const scraperAt={group:world(6.83,-.899,2.18,1,1,1,.13)};
-  draw("softBox",-.29,.043,0,.67,.084,.49,[.86,.90,.87],.28,0,0,0,{...scraperAt,second:[1,.98,.91]});
-  draw("softBox",-.55,.015,0,.23,.036,.47,[.95,.96,.91],.21,0,0,0,scraperAt);
-  draw("softBox",.34,.046,0,.67,.089,.151,[.27,.64,.75],.58,0,0,0,{...scraperAt,second:[.59,.84,.90]});
-  draw("ring",.69,.062,0,.084,.034,.084,[.29,.68,.77],.59,0,0,0,scraperAt);
+   if(hand?.kind!=="clean")scraperModel(world(...scraperDock,1,1,1,scraperYaw));
   });
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;
  }
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,plateAt,tableAt,needleAt,toolPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,plateAt,tableAt,needleAt,toolPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

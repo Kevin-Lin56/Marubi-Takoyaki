@@ -565,3 +565,22 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 #objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-30px;top:-42px;transform:rotate(-27deg);transform-origin:60% 79%}
 .icon-kitchen .webgl3d .nearby-stock button[data-hit-outline="mesh"]{border-radius:0;min-width:0;min-height:0}
 .icon-kitchen .webgl3d .nearby-stock button[data-hit-outline="mesh"]:focus-visible{background:#e4c79b52;outline:none}
+
+/* Brush tint is painted onto the pan without blocking food or pointer interaction. */
+.icon-kitchen .stage:not(.webgl3d) .wells{position:relative}
+.icon-kitchen .iron-tint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:inherit;mix-blend-mode:screen}
+.icon-kitchen .webgl3d .iron-tint{display:none}
+.shelf-prop[data-prop="oil"] .oil-art{transform:rotate(180deg)}
+#objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-19px;top:-19px;transform:rotate(7deg);transform-origin:50% 35%}
+
+.icon-kitchen .stage:not(.webgl3d) .well .ball{z-index:2}
+
+/* An occupied hand removes the corresponding prop art without moving its dock. */
+.icon-kitchen #nearbyStock button.hand-away{visibility:hidden;pointer-events:none}
+.icon-kitchen :is(#propButtons,#stockHotspots,#tools,#seasoningButtons) .hand-away :is(.toolicon,.oil-art,.prop-art,.stock-art){visibility:hidden}
+.icon-kitchen #objectGhost[data-shape="held-bottle"][data-tool-kind="oil"][data-action="hold"] .held-bottle{transform:rotate(180deg);left:-19px;top:-38px;transform-origin:50% 50%}
+.icon-kitchen #objectGhost[data-shape="held-bottle"][data-tool-kind="oil"][data-action="pour"] .held-bottle{transform:rotate(7deg)}
+.icon-kitchen #objectGhost[data-shape="scraper"][data-action="work"] .scraper-ghost{transform:rotate(-8deg)}
+.icon-kitchen .stage:not(.webgl3d) .pan{box-shadow:inset 0 3px 0 #abb5b980,inset 0 6px 0 #182027,0 6px 0 #17161a,0 10px 14px #110d126b}
+/* In compatibility mode a saturated unturned mold meets the inside edge. */
+.icon-kitchen .stage:not(.webgl3d) .well[data-mold-full="true"] .ball{inset:1%;width:98%;transform:none;border-radius:50%}
