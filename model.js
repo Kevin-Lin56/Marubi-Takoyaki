@@ -59,7 +59,7 @@ function wellFill(fraction){
  return {radius:WELL.radius*Math.sqrt(h*(2-h)),y:WELL.lip-WELL.depth*(1-h)};
 }
 function wellBatterSurface(p){
- if(!p||p.served||p.half||p.turns||!(p.batter>.0005))return null;
+ if(!p||p.served||p.half||p.turns||p.lifted||!(p.batter>.0005))return null;
  const fill=clamp(p.batter/1.05,0,1), q=wellFill(fill);
  // Read retained volume, not settled visual drops: a full mold is never drawn half-empty.
  const topped=fill>=1-1e-7;
@@ -368,7 +368,7 @@ function bindCoveredFood(p){
 function surfaceToast(p){
  const gel=clamp(p?.gel||0,0,1), warmth=Math.max(0,...(p?.heat||[]));
  const set=clamp((gel-.80)/.20,0,1), exposure=clamp((warmth-5.5)/8.8,0,1);
- return set*set*(3-2*set)*exposure;
+ return set*set*(3-2*set)*(exposure**1.35)*.76;
 }
 function targetHeat(level){
  return Math.max(ambient,setpointHeat(level));
@@ -397,7 +397,7 @@ function doughTick(p,dt){
  }
  const heatTint=Math.pow(Math.max(0,(contactT-atHeat(108))/(atHeat(172)-atHeat(108))),1.48);
  const hasChar=p.heat[contactIndex]>=CHAR_HEAT, dryPower=scorchPower(plate);
- const warmRate=dt*.187*heatTint*(.17+.83*(1-wet));
+ const warmRate=dt*.187*(.56+.44*(p.gel||0))*heatTint*(.17+.83*(1-wet));
  const burntFor=p.sustainedChar?.[contactIndex]||0;
  const goldCeiling=.60+.14*dryPower;
  const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.5));
@@ -447,7 +447,7 @@ function heatTick(pan,level,dt,stable){
   p.closing=approach(p.closing||0,p.half?0:1,dt,.39);
   const balanced=clamp((Math.min(...p.heat)-1.45)/7.5,0,1), work=p.shapeWork||0, gel=p.gel||0;
   const roundTarget=p.half?.14+.19*gel:p.turns?clamp((.24+.44*work+.30*balanced)*(.39+.61*gel),0,.97):.075*gel;
-  const targetForm=p.half?.39+.09*gel:p.turns?clamp(.37+.51*roundTarget+.07*gel,0,.96):Math.min(.20,set*.34);
+  const targetForm=p.half?.39+.09*gel:p.turns?clamp(.37+.51*roundTarget+.07*gel,0,.96):p.lifted?.25+.14*gel:Math.min(.20,set*.34);
   p.roundness=approach(p.roundness||0,roundTarget,dt,1.18-.40*gel);
   p.form=approach(p.form||0,targetForm,dt,p.half?.69:(p.turns?1.35:2.4));
   const mass=.65+p.batter*.7;
@@ -501,9 +501,10 @@ function step(pan,level,dt,stable=false){
  }
 }
 function smoking(p){return Boolean(p.batter&&!p.served&&(p.preChar?.[p.side]||0)>0&&p.heat[p.side]<CHAR_HEAT);}
-function canTurn(p){return p.batter>.18&&(p.turns>0||p.heat[p.side]>=1.7)}
+function canTurn(p){return Boolean(p&&!p.served&&p.batter>.18&&(p.turns>0||p.heat[p.side]>=1.7||(p.gel>=.23&&p.heat[p.side]>=.8)))}
 function turn360(p,dx,dz){
  if(!p||p.served||!canTurn(p)||!Number.isFinite(dx)||!Number.isFinite(dz)||Math.max(Math.abs(dx),Math.abs(dz))>64*TAU)return false;
+ if(Math.abs(dx)+Math.abs(dz)<1e-8)return false;
  prepTurn(p);
  const k=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.38));
  for(let j=0;j<k;j++){
@@ -523,6 +524,7 @@ function skewerTap(pan,start,end,travel,half=false){
 }
 function prepTurn(p){
  bindCoveredFood(p);
+ if(!p.lifted&&!p.turns&&!p.half){p.lifted=true;}
  if(p.half){p.half=false;p.closing=0;p.seam=1;mergeRefill(p,p.refilled||0);}
  else if(p.refilled>.04)p.seam=Math.max(.65,p.seam);
 }

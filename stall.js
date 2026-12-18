@@ -116,7 +116,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,setStatus,sfx,button}
  b.dataset.progress=String(state.prep[k]);b.disabled=!state.active;});
   upgradeButtons.forEach(b=>{const k=b.dataset.upgrade,u=api.upgrades[k];b.textContent=u.name+(state.upgrades[k]?" ✓":" $"+u.cost);b.setAttribute("aria-label",b.textContent);b.disabled=state.active||state.upgrades[k]||state.money<u.cost;});
  }
- $("stallStart").onclick=()=>{if(getPan().some(p=>p.batter||p.oil)&&mode==="free"&&!window.confirm("開始營業會清空目前這一盤，確定嗎？"))return;if(!api.start(state))return;mode="shift";selected=0;onReset();save();note("客人到囉！點訂單，照份數與口味做。");paint()};
+ $("stallStart").onclick=()=>{if(getPan().some(p=>p.batter||p.oil)&&mode==="free"&&!window.confirm("開始營業會清空目前這一盤，確定嗎？"))return;if(!api.start(state))return;mode="shift";selected=0;onReset();save();sfx("order");note("客人到囉！點訂單，照份數與口味做。");paint()};
  $("freePlay").onclick=()=>{if(state.active)return;mode="free";onReset();note("自由料理不計時。想接單時再開始營業。");paint()};
  function submit(){
   if(mode!=="shift")return false;
@@ -128,7 +128,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,setStatus,sfx,button}
   else{note(r.reason+(r.used?" 客訴扣 $"+r.fine+"，連擊歸零。":""));sfx(210)}
   if(r.used)onReset(true);paint();return true;
  }
- function tick(dt){if(!state.active)return;elapsed+=dt;const ev=api.tick(state,dt);if(ev.length&&state.active){note(ev.map(o=>o.customer).join("、")+"等太久離開了，連擊歸零。");sfx(200)}if(elapsed>.12||ev.length||!state.active){elapsed=0;paint()}}
+ function tick(dt){if(!state.active)return;const orders=state.seq;elapsed+=dt;const ev=api.tick(state,dt);if(state.seq>orders)sfx("order");if(ev.length&&state.active){note(ev.map(o=>o.customer).join("、")+"等太久離開了，連擊歸零。");sfx(200)}if(elapsed>.12||ev.length||!state.active){elapsed=0;paint()}}
  function useVeg(p,k){
   if(mode!=="shift"||!api.veg.includes(k)||!p.batter||p.served)return true;
   if(!state.prep[k]){setStatus("備料不足，請先到備料區切"+labels[k]+"。");return false}
