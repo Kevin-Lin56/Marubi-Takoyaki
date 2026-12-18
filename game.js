@@ -8,7 +8,7 @@ document.addEventListener("pointerdown",e=>{
  const s=window.getSelection();
  if(!s?.isCollapsed&&gameSurface(s.anchorNode?.parentElement))s.removeAllRanges();
 },true);
-const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,doughFoodOffset,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
+const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
 const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
 const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
@@ -223,7 +223,7 @@ const tintCanvas=document.createElement("canvas");
  b.dataset.cooking=Boolean(p.batter&&!p.served&&!paused&&heat&&!document.hidden);
  b.setAttribute("aria-label","鍋孔 "+(i+1));
  b.dataset.form=(p.form||0).toFixed(3);b.dataset.refilled=(p.refilled||0).toFixed(3);b.dataset.ingredients=Object.values(p.fill).reduce((t,k)=>t+k,0);
- const attached=p.scatter.filter(item=>item.anchor);b.dataset.bound=attached.length;const xyz=attached.length?doughFoodOffset(p,attached[0]):null;b.dataset.foodPose=xyz?xyz.map(v=>v.toFixed(4)).join(","):"";
+ const attached=p.scatter.filter(item=>item.anchor);b.dataset.bound=attached.length;const xyz=attached.length?foodVisibleOffset(p,attached[0]):null;b.dataset.foodPose=xyz?xyz.map(v=>v.toFixed(4)).join(","):"";
  v.ball.hidden=!p.batter||p.served;
  const mold=window.Takoyaki.wellBatterSurface(p);
  b.dataset.moldFull=String(Boolean(mold?.full));
@@ -706,14 +706,14 @@ function needleStroke(e,ending=false){
   const count=Math.ceil(dist/3);
   for(let j=1;j<=count;j++){
    const q=needleHit(prev[0]+dx*(j-.5)/count,prev[1]+dy*(j-.5)/count);if(!q)continue;
-   const p=pan[q.i],delay=performance.now()-grip.bump;
+   const p=pan[q.i];
    if(canTurn(p)){
     if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
     else{
      const width=views[q.i].b.getBoundingClientRect().width;
      turnDragged(p,dx/count,dy/count,width,kitchen?.rollFrame?.()||cameraRollFrame([0,.60,.78]));
     }
-   }else if(delay>120){flow.disturb(q.x,q.z,q.y,"batter",.20,true);grip.bump=performance.now();}
+   }
   }
  }else if(ending&&active==="half"&&!grip.half&&contact&&canTurn(pan[contact.i]))perform(contact.i,"half");
  grip.prev=pt;
@@ -725,7 +725,7 @@ document.addEventListener("pointerdown",e=>{
  if(!dock&&e.target.closest(".nearby-stock button")&&!needleHit(...needlePoint(e.clientX,e.clientY)))return;
  if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));}
  const {pt}=needleVisual(e.clientX,e.clientY);
- needleGrip={id:e.pointerId,prev:pt,bump:-Infinity,half:false};
+ needleGrip={id:e.pointerId,prev:pt,half:false};
  if(e.pointerType!=="mouse"){const capture=dock||stage;capture.setPointerCapture(e.pointerId);}
  e.preventDefault();e.stopImmediatePropagation();
 },true);

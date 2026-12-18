@@ -878,12 +878,13 @@ for(let i=0;i<8;i++){
       }
     }
     for(const item of p.scatter){
-     if(item.anchor){
-      const [a,b,c]=item.anchor.map(v=>v*pose.skinRadius);
-      ingredientPile(item.key,a*size,b*height+.008,c*depth,item.rot,item.size,doughGroup,item);
+     if(item.anchor&&!unturned){
+      const lift=Math.min(.077,.027+.042*(item.size||.5));
+      const local=item.anchor.map((v,j)=>v*(pose.scale[j]*pose.skinRadius+lift));
+      ingredientPile(item.key,...local,item.rot,item.size,doughGroup,item);
      }else{
-      const d=Math.hypot(item.dx,item.dz),iron=window.Takoyaki.wellFloor(d);
-      ingredientPile(item.key,x+item.dx,iron+.036,z+item.dz,item.rot,item.size,null,item);
+      const [dx,top,dz]=window.Takoyaki.foodVisibleOffset(p,item,pose);
+      ingredientPile(item.key,x+dx,top,z+dz,item.rot,item.size,null,item);
      }
     }
    }
