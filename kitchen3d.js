@@ -590,13 +590,25 @@ function initialize(stage,wells,plate){
  function ingredientPile(key,x,y,z,rot,size,parent,cook){
   const count=cook?.pile||1;
   const lift=count>1?Math.min(.24,.065*Math.log2(count)):0;
-  ingredient(key,x,y+lift*.55,z,rot,size,parent,cook);
+  ingredient(key,x,y+(cook?.anchor?0:lift*.55),z,rot,size,parent,cook);
   if(count>2){
    const n=count>=7?2:1, radius=Math.min(.155,.09*size+.026);
    for(let k=0;k<n;k++){
     const a=rot+k*2.4;
     ingredient(key,x+Math.cos(a)*radius,y+lift*(.84+.29*k),z+Math.sin(a)*radius,a,size*.60,parent,cook);
    }
+  }
+ }
+ function seatedIngredient(item,scale,radius,parent,portionScale=1,tint=tintFilm(),gel=0){
+  const {origin,normal}=window.Takoyaki.foodBatterSeat(item,scale,radius);
+  const axis=Math.abs(normal[2])>.9?[1,0,0]:[0,0,1];
+  const side=norm(cross(normal,axis)), front=cross(side,normal);
+  const basis=[...side,0,...normal,0,...front,0,...origin,1], seat=mult(parent,basis);
+  const sz=item.size*portionScale;
+  ingredientPile(item.key,0,0,0,item.rot,sz,seat,item);
+  if(item.batterCoat>.45){
+   const width=(item.key==="octo"?.20:.13)*sz;
+   draw("ball",0,-.008,0,width,.017*sz,width*.78,tint,.68,14,0,0,{group:seat,skin:gel});
   }
  }
  const finish=(keys,x,y,z,i,doses={})=>{
@@ -879,9 +891,7 @@ for(let i=0;i<8;i++){
     }
     for(const item of p.scatter){
      if(item.anchor&&!unturned){
-      const lift=Math.min(.077,.027+.042*(item.size||.5));
-      const local=item.anchor.map((v,j)=>v*(pose.scale[j]*pose.skinRadius+lift));
-      ingredientPile(item.key,...local,item.rot,item.size,doughGroup,item);
+      seatedIngredient(item,pose.scale,pose.skinRadius,doughGroup,1,skinColor,gel);
      }else{
       const [dx,top,dz]=window.Takoyaki.foodVisibleOffset(p,item,pose);
       ingredientPile(item.key,x+dx,top,z+dz,item.rot,item.size,null,item);
@@ -979,7 +989,7 @@ for(let i=0;i<8;i++){
    const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round;
    const servedGroup=mult(world(x,-.24+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
    draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row:i,thermal:window.Takoyaki.surfaceToast(p),group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
-   for(const it of p.scatter)if(it.anchor)ingredient(it.key,it.anchor[0]*sx,it.anchor[1]*sy+.008,it.anchor[2]*sz,it.rot,it.size*.76,servedGroup,it);
+   for(const it of p.scatter)if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,servedGroup,.76,doughTint(p),p.gel||0);
    finish(p.dress,x,.067,z,i,p.dressCount);
    const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
   }

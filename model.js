@@ -325,15 +325,29 @@ function foodBatterContact(p,dx,dz,pose=doughPose(p)){
  const lip=clamp((r/pool.radius-.85)/.15,0,1);
  return {y:pool.y+.016*lip*lip,anchor};
 }
+// Offset from the contact surface to the model origin. These values leave the
+// lower portion under batter but keep the characteristic upper shape visible.
+function foodSeatOffset(item){
+ const size=clamp(item.size||.5,.22,2.5);
+ const bias={octo:-.020,cabbage:-.009,onion:-.006,scallion:.003}[item.key]??-.006;
+ return (bias-.012*clamp(item.batterCoat||0,0,1))*size;
+}
+function foodBatterSeat(item,scale,radius=1){
+ if(!item.anchor)return null;
+ const g=item.anchor.map((v,j)=>v/Math.max(.02,scale[j]));
+ const length=Math.hypot(...g)||1, normal=g.map(v=>v/length), inset=foodSeatOffset(item);
+ const origin=item.anchor.map((v,j)=>v*scale[j]*radius+normal[j]*inset);
+ return {origin,normal};
+}
 function foodVisibleOffset(p,item,pose=doughPose(p)){
  const pool=wellBatterSurface(p);
  const lift=Math.min(.077,.027+.042*(item.size||.5));
  if(pool&&item.anchor){
   const hit=foodBatterContact(p,item.dx,item.dz,pose);
-  if(hit)return [item.dx,hit.y+lift,item.dz];
+  if(hit)return [item.dx,hit.y+foodSeatOffset(item),item.dz];
  }
  if(!pool&&item.anchor){
-  const [x,y,z]=rotateQ(item.anchor.map((v,j)=>v*(pose.scale[j]*pose.skinRadius+lift)),pose.orientation);
+  const [x,y,z]=rotateQ(foodBatterSeat(item,pose.scale,pose.skinRadius).origin,pose.orientation);
   return [x,y+pose.y,z+pose.z];
  }
  return [item.dx,wellFloor(Math.hypot(item.dx,item.dz))+lift,item.dz];
@@ -345,8 +359,10 @@ function bindCoveredFood(p){
   if(!pool&&item.anchor)continue;
   const iron=wellFloor(Math.hypot(item.dx,item.dz));
   const hit=foodBatterContact(p,item.dx,item.dz,pose);
-  if(hit&&hit.y>=iron-.015)item.anchor=hit.anchor;
-  else if(pool)item.anchor=null;
+  if(hit&&hit.y>=iron-.015){
+   item.anchor=hit.anchor;
+   item.batterCoat=Math.max(item.batterCoat||0,.68);
+  }else if(pool)item.anchor=null;
  }
 }
 function surfaceToast(p){
@@ -496,6 +512,14 @@ function turn360(p,dx,dz){
    p.spin[0]+=dx/k;p.spin[1]+=dz/k;
  }
  return true;
+}
+// A tap only turns the piece touched on both press and release, not food or bare iron.
+function skewerTap(pan,start,end,travel,half=false){
+ if(!start||!end||start.i!==end.i||!Number.isFinite(travel)||travel>=4)return false;
+ const p=pan[end.i];
+ if(!p||p.served||!canTurn(p)||half&&p.half)return false;
+ if(half){apply(p,"half");return true;}
+ return turn360(p,Math.PI,0);
 }
 function prepTurn(p){
  bindCoveredFood(p);
@@ -923,7 +947,7 @@ function createBodies(random=Math.random){
     const actualR=Math.hypot(b.x-b.cx,b.z-b.cz);
     const bowl=wellFloor(actualR);
     const touch=open&&ingredients.includes(b.key)?foodBatterContact(p,b.x-b.cx,b.z-b.cz):null;
-    let floor=open?Math.max(bowl,touch?touch.y+Math.min(.077,.027+.042*b.size):-Infinity):WELL.lip+.04+rimSurface(b.x,b.z).h;
+    let floor=open?Math.max(bowl,touch?touch.y+foodSeatOffset(b):-Infinity):WELL.lip+.04+rimSurface(b.x,b.z).h;
     const rad=actualR,wall=(b.free?.88:.68)-b.r*.37;
     if(open&&!b.free&&!touch&&rad>wall&&b.y<.27){
      const dx=(b.x-b.cx)/rad,dz=(b.z-b.cz)/rad,v=b.vx*dx+b.vz*dz;
@@ -934,7 +958,7 @@ function createBodies(random=Math.random){
      b.y=floor;
      if(b.vy<-.38){if(!b.hits||!b.firstSurface){impact?.(b.x,b.z,floor,open&&p.batter?"batter":open&&p.oil?"oil":null,Math.abs(b.vy)/5);b.firstSurface=true;} const wet=Boolean(touch), slick=open&&p.oil&&!wet; b.vy=-b.vy*spec.restitution*(wet?.25:slick?.73:1);b.hits++;contactEffects++;b.vx+=wet?.02:.08}
      else b.vy=0;
-     if(touch&&b.age>.075){b.bound=touch.anchor;b.age=.79;}
+     if(touch&&b.age>.075){b.bound=touch.anchor;b.batterCoat=Math.max(b.batterCoat||0,.74);b.age=.79;}
      if(b.free&&!touch){
       // Keep each dry drop at its first confirmed iron contact. Spatter is cosmetic.
       b.landed=true;b.vx=0;b.vz=0;b.vy=0;b.age=.79;continue;
@@ -1076,7 +1100,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

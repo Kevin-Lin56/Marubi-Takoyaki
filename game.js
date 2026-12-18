@@ -8,7 +8,7 @@ document.addEventListener("pointerdown",e=>{
  const s=window.getSelection();
  if(!s?.isCollapsed&&gameSurface(s.anchorNode?.parentElement))s.removeAllRanges();
 },true);
-const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
+const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
 const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
 const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
@@ -701,21 +701,29 @@ function needleStroke(e,ending=false){
  const grip=needleGrip;if(!grip||grip.id!==e.pointerId)return;
  if(!ending&&e.pointerType==="mouse"&&(e.buttons&1)===0){stopNeedle();return;}
  const {pt,contact}=needleVisual(e.clientX,e.clientY,true), prev=grip.prev;
+ grip.travel+=Math.hypot(e.clientX-grip.x,e.clientY-grip.y);
+ grip.x=e.clientX;grip.y=e.clientY;
+ if(!grip.dragging&&grip.travel<4){
+  if(ending&&skewerTap(pan,grip.start,contact,grip.travel,active==="half")){
+   sfx(290);setStatus("已翻轉。");paint();
+  }
+  return;
+ }
+ grip.dragging=true;
  const dx=pt[0]-prev[0],dy=pt[1]-prev[1],dist=Math.hypot(dx,dy);
  if(dist>0&&dist<500){
-  const count=Math.ceil(dist/3);
+  const count=Math.ceil(dist/2);
+  const camera=kitchen?.rollFrame?.()||cameraRollFrame([0,.60,.78]);
   for(let j=1;j<=count;j++){
    const q=needleHit(prev[0]+dx*(j-.5)/count,prev[1]+dy*(j-.5)/count);if(!q)continue;
-   const p=pan[q.i];
-   if(canTurn(p)){
-    if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
-    else{
-     const width=views[q.i].b.getBoundingClientRect().width;
-     turnDragged(p,dx/count,dy/count,width,kitchen?.rollFrame?.()||cameraRollFrame([0,.60,.78]));
-    }
+   const p=pan[q.i];if(!canTurn(p))continue;
+   if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
+   else{
+    const width=views[q.i].b.getBoundingClientRect().width;
+    turnDragged(p,dx/count,dy/count,width,camera);
    }
   }
- }else if(ending&&active==="half"&&!grip.half&&contact&&canTurn(pan[contact.i]))perform(contact.i,"half");
+ }
  grip.prev=pt;
 }
 document.addEventListener("pointerdown",e=>{
@@ -724,8 +732,8 @@ document.addEventListener("pointerdown",e=>{
  // On a compact screen the handle may be over a prop even though only its tip touches dough.
  if(!dock&&e.target.closest(".nearby-stock button")&&!needleHit(...needlePoint(e.clientX,e.clientY)))return;
  if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));}
- const {pt}=needleVisual(e.clientX,e.clientY);
- needleGrip={id:e.pointerId,prev:pt,half:false};
+ const {pt,contact}=needleVisual(e.clientX,e.clientY);
+ needleGrip={id:e.pointerId,prev:pt,half:false,travel:0,dragging:false,start:contact,x:e.clientX,y:e.clientY};
  if(e.pointerType!=="mouse"){const capture=dock||stage;capture.setPointerCapture(e.pointerId);}
  e.preventDefault();e.stopImmediatePropagation();
 },true);
