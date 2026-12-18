@@ -8,7 +8,7 @@ document.addEventListener("pointerdown",e=>{
  const s=window.getSelection();
  if(!s?.isCollapsed&&gameSurface(s.anchorNode?.parentElement))s.removeAllRanges();
 },true);
-const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,skewerContact,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
+const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,skewerContact,skewerDragContact,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
 const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
 const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["plate","↘","上盤"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
@@ -159,7 +159,7 @@ tableScraper.setAttribute("aria-label","橡皮刮刀");
 tableScraper.onclick=()=>{clearPickup();setTool("clean");const r=tableScraper.getBoundingClientRect();showScraper(lastPointer?.x??(r.left+r.width/2),lastPointer?.y??(r.top+r.height/2),null);};
 $("nearbyStock").append(tableScraper);
 function syncStock(){document.querySelectorAll("[data-stock]").forEach(b=>b.setAttribute("aria-pressed",active==="fill"&&b.dataset.stock===filling.value));}
-function setTool(t,face=0){if(active!==t){down=null;freeStroke=null;}if(active==="clean"&&t!==active)endScrub();if(isNeedle(active)&&(active!==t||(face&&face!==needleFacing)))stopNeedle();if(active!==t&&handBottle&&(active==="clean"||isNeedle(active))){handBottle=null;setHandMarker();}if(face)needleFacing=face;if(t!==active&&t!=="none")sfx("pick:"+t);active=t;updateProps();syncStock();[...controls,...document.querySelectorAll(".scene-fork,[data-scene-clean]")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===t&&(!b.dataset.facing||Number(b.dataset.facing)===needleFacing)));setStatus({none:"未選取道具。請先拿起工具或食材。",oil:"刷油：按住或拖過任何鍋面，薄油會留在落點。",batter:"倒麵糊：按住可持續倒，麵糊不會用完；翻煎中也能補漿。",fill:"加料：選料後拖入鍋盤，翻煎中也能繼續加。",half:"半翻：麵糊定型後用籤翻到側面，即可補漿，再完整翻面。",turn:"翻面：尖端碰到已定型的麵糊時再點擊。按住拖曳時，尖端離開就停止翻動。",plate:"上盤：點鍋孔，或把章魚燒拖向下方木舟。",clean:"橡皮刮刀：按住拖過要清理的鍋面，未擦到的食材會保留。",dress:"淋醬：選裝飾，再點下方木舟上的章魚燒。"}[t])}
+function setTool(t,face=0){if(active!==t){down=null;freeStroke=null;}if(active==="clean"&&t!==active)endScrub();if(isNeedle(active)&&(active!==t||(face&&face!==needleFacing)))stopNeedle();if(active!==t&&handBottle&&(active==="clean"||isNeedle(active))){handBottle=null;setHandMarker();}if(face)needleFacing=face;if(t!==active&&t!=="none")sfx("pick:"+t);active=t;updateProps();syncStock();[...controls,...document.querySelectorAll(".scene-fork,[data-scene-clean]")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===t&&(!b.dataset.facing||Number(b.dataset.facing)===needleFacing)));setStatus({none:"未選取道具。請先拿起工具或食材。",oil:"刷油：按住或拖過任何鍋面，薄油會留在落點。",batter:"倒麵糊：按住可持續倒，麵糊不會用完；翻煎中也能補漿。",fill:"加料：選料後拖入鍋盤，翻煎中也能繼續加。",half:"半翻：麵糊定型後用籤翻到側面，即可補漿，再完整翻面。",turn:"翻面：尖端碰到已定型的麵糊時可點一下，也可先按住，再拖到麵糊翻動。",plate:"上盤：點鍋孔，或把章魚燒拖向下方木舟。",clean:"橡皮刮刀：按住拖過要清理的鍋面，未擦到的食材會保留。",dress:"淋醬：選裝飾，再點下方木舟上的章魚燒。"}[t])}
 function setHeat(i){
  const prev=heat,c=heat=Math.round(setpointHeat(i)), fraction=c/MAX_HEAT;if(c!==prev)sfx("heat");
  const name=c===0?"熄火":c<=24?"未達室溫":c<160?"小火":c<=200?"中火":c<230?"預熱／大火":"強火";
@@ -572,6 +572,7 @@ function deselect(){
 }
 document.addEventListener("pointerdown",e=>{
  if(e.button!==0||!e.isPrimary||emptyPress||drag||down||freeStroke||scrub||needleGrip||paused||finished||active==="none")return;
+ if(isNeedle(active)&&e.target.closest("#stage"))return;
  if(!availableSurface(e.clientX,e.clientY,e.target))return;
  emptyPress={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
  e.preventDefault();e.stopImmediatePropagation();
@@ -823,10 +824,10 @@ function needleStroke(e,ending=false){
  const grip=needleGrip;if(!grip||grip.id!==e.pointerId)return;
  if(!ending&&e.pointerType==="mouse"&&(e.buttons&1)===0){stopNeedle();return;}
  const {pt,contact}=needleVisual(e.clientX,e.clientY,true), prev=grip.prev;
- const onTip=skewerContact(pan,grip.start,contact,true);
+ const onTip=skewerDragContact(pan,contact,contact,true);
  grip.travel+=Math.hypot(e.clientX-grip.x,e.clientY-grip.y);
  grip.x=e.clientX;grip.y=e.clientY;
- if(!grip.dragging&&grip.travel<4){
+ if(!grip.dragging&&grip.travel<4&&(grip.start||!onTip)){
   if(ending&&skewerTap(pan,grip.start,contact,grip.travel,active==="half")){
    sfx(290);setStatus("已翻轉。");paint();
   }
@@ -839,7 +840,7 @@ function needleStroke(e,ending=false){
   const camera=kitchen?.rollFrame?.()||cameraRollFrame([0,.60,.78]);
   for(let j=1;j<=count;j++){
    const hit=needleHit(prev[0]+dx*(j-.5)/count,prev[1]+dy*(j-.5)/count);
-   const q=skewerContact(pan,grip.start,hit,true);if(!q)continue;
+   const q=skewerDragContact(pan,onTip,hit||(!grip.start&&j===count?onTip:null),true);if(!q)continue;
    const p=pan[q.i];
    if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
    else if(turnDragged(p,dx/count,dy/count,views[q.i].b.getBoundingClientRect().width,camera)){
@@ -855,14 +856,12 @@ document.addEventListener("pointerdown",e=>{
  if(e.target.closest(".stage-heat")||e.button!==0||!e.isPrimary||paused||finished||needleGrip||(!dock&&(!isNeedle(active)||!e.target.closest("#stage")||e.target.closest(".order-ticket,.serving"))))return;
  // On a compact screen the handle may be over a prop even though only its tip touches dough.
  if(!dock&&e.target.closest(".nearby-stock button")&&!needleHit(...needlePoint(e.clientX,e.clientY)))return;
- if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));needleVisual(e.clientX,e.clientY);return;}
+ if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));}
  const {pt,contact}=needleVisual(e.clientX,e.clientY);
- if(!skewerContact(pan,contact,contact,true)){
-  if(contact)setStatus("麵糊還沒定型，稍等再翻。");
-  return;
- }
- sfx("fork-contact");
- needleGrip={id:e.pointerId,prev:pt,half:false,travel:0,dragging:false,start:contact,x:e.clientX,y:e.clientY};
+ const start=dock?null:skewerContact(pan,contact,contact,true);
+ if(start)sfx("fork-contact");
+ else if(contact&&!dock)setStatus("麵糊還沒定型，稍等再翻。");
+ needleGrip={id:e.pointerId,prev:pt,half:false,travel:0,dragging:false,start,x:e.clientX,y:e.clientY};
  if(e.pointerType!=="mouse"){const capture=dock||stage;capture.setPointerCapture(e.pointerId);}
  e.preventDefault();e.stopImmediatePropagation();
 },true);
@@ -872,7 +871,7 @@ document.addEventListener("pointermove",e=>{
  else if(e.pointerType==="mouse"&&e.target.closest("#stage")&&!e.target.closest(".order-ticket,.serving,.stage-heat")&&(!e.target.closest(".nearby-stock button")||needleHit(...needlePoint(e.clientX,e.clientY))))needleVisual(e.clientX,e.clientY);
  else if(e.pointerType==="mouse"&&handBottle?.kind==="fork")needleVisual(e.clientX,e.clientY,false);
 },true);
-document.addEventListener("pointerup",e=>{if(needleGrip?.id!==e.pointerId)return;needleStroke(e,true);needleGrip=null;needleVisual(e.clientX,e.clientY,false);e.preventDefault();e.stopImmediatePropagation();},true);
+document.addEventListener("pointerup",e=>{if(needleGrip?.id!==e.pointerId)return;const grip=needleGrip;needleStroke(e,true);needleGrip=null;if(!grip.start&&grip.travel<4&&availableSurface(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY)))deselect();else needleVisual(e.clientX,e.clientY,false);e.preventDefault();e.stopImmediatePropagation();},true);
 for(const evt of ["pointercancel","lostpointercapture"])document.addEventListener(evt,e=>{if(needleGrip?.id===e.pointerId)stopNeedle();},true);
 for(const evt of ["blur","resize"])window.addEventListener(evt,stopNeedle);
 document.addEventListener("visibilitychange",stopNeedle);
