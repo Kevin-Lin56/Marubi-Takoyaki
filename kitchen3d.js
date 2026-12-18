@@ -279,7 +279,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   if(y< -1.||length(W.xz-vec2(x,z))>max(0.,r-.005))discard;
  }
  vec3 N1=normalize(N);vec3 key=normalize(vec3(-0.55,0.9,0.54));vec3 rim=normalize(vec3(0.53,0.2,-0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
- if(thermal>.5){
+ if(thermal>.001){
   vec3 dir=normalize(L);
   float u=atan(dir.z,dir.x)/6.2831853+.5;
   float v=acos(clamp(dir.y,-1.,1.))/3.14159265;
@@ -287,7 +287,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   crust=clamp(crust+(tex-.49)*crust*.09,0.,1.);
   vec3 cream=vec3(1.,.91,.63), gold=vec3(.95,.60,.24), toast=vec3(.54,.29,.105), dark=vec3(.075,.052,.039);
   material=mix(cream,gold,smoothstep(.045,.39,crust));material=mix(material,toast,smoothstep(.69,.96,crust));material=mix(material,dark,smoothstep(.92,1.0,crust));
-  if(kind==14.0)material=mix(base,material,smoothstep(.08,.82,crust));
+  if(kind==14.0)material=mix(base,material,smoothstep(.08,.86,crust)*thermal);
  }
  vec3 c=material*(shade+(tex-.5)*0.075);if(kind==1.0){c*=0.86+.14*sin(W.x*4.0+sin(W.z*2.4)+sin(W.x*41.0)*.28);c+=vec3(.025,.010,0.0)*(tex-.5);} if(kind==2.0){float p=rand(floor(L*25.0));c*=.88+.23*p; c-=max(p-.83,0.0)*vec3(.65,.49,.28); c+=material*max(L.y,0.0)*.09;}if(kind==6.0){
   vec3 cell=floor(L*30.0);
@@ -323,7 +323,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
    float grit=dot(weights,vec3(stoneNoise(W.zy*68.),stoneNoise(W.xz*68.),stoneNoise(W.xy*68.)));
    float pores=pow(max(0.,grit-.47)*1.82,3.);
    c*=mix(.975+.05*cloud, .92+.17*cloud-.18*pores,skinUp);
-   c=mix(c,c*vec3(1.09,.92,.68),skinUp*.72);
+   // Gel changes gloss and pore contrast, never the hue of the batter base.
   }
   if(kind==12.0)c=mix(c,material*(.58+.42*shade),.43);
  }if(kind==10.0){
@@ -413,7 +413,7 @@ function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,
 const ingr={octo:[.80,.34,.40],cabbage:[.66,.82,.27],onion:[.94,.87,.72],scallion:[.21,.68,.26]}, dressColors={sauce:[.39,.10,.04],mayo:[1,.92,.67],nori:[.17,.41,.14],bonito:[.88,.57,.39],mustard:[.98,.70,.12],cheese:[1,.67,.24],mentaiko:[.96,.26,.23],sesame:[.94,.83,.58]};
 const hot=(h)=>{const t=Math.min(22,h)/22;return [1-t*.63,.83-t*.71,.45-t*.38]};
 const tintFilm=(brown=0)=>[.98-brown*.18,.86-brown*.38,.58-brown*.40];
-const batterCoat=h=>tintFilm(Math.min(1,Math.max(0,h-5.2)/15));
+const doughTint=p=>tintFilm(window.Takoyaki.surfaceToast(p)*.58);
 const coord=(i)=>[(i%4-1.5)*2.10, i<4?-1.10:1.00];
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function initialize(stage,wells,plate){
@@ -472,7 +472,7 @@ function initialize(stage,wells,plate){
     hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
    }
    gl.uniform1f(loc.panFood,panFood);
-   gl.uniformMatrix4fv(loc.m,false,M);gl.uniform3fv(loc.base,col);gl.uniform3fv(loc.second,extra?.second||col);gl.uniform1f(loc.duo,extra?.second?1:0);gl.uniform1f(loc.gloss,g);gl.uniform1f(loc.kind,kind);gl.uniform1f(loc.skin,extra?.skin||0);gl.uniform2f(loc.roughForm,extra?.rough||0,(extra?.seed||0)*26);gl.uniform1f(loc.thermal,Number.isInteger(extra?.row)?1:0);if(Number.isInteger(extra?.row))gl.uniform1f(loc.contactRow,extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
+   gl.uniformMatrix4fv(loc.m,false,M);gl.uniform3fv(loc.base,col);gl.uniform3fv(loc.second,extra?.second||col);gl.uniform1f(loc.duo,extra?.second?1:0);gl.uniform1f(loc.gloss,g);gl.uniform1f(loc.kind,kind);gl.uniform1f(loc.skin,extra?.skin||0);gl.uniform2f(loc.roughForm,extra?.rough||0,(extra?.seed||0)*26);gl.uniform1f(loc.thermal,Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))gl.uniform1f(loc.contactRow,extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
  }
  function withHit(selector,renderMesh){
   const button=stage.querySelector("#nearbyStock "+selector);
@@ -587,6 +587,18 @@ function initialize(stage,wells,plate){
    mesh("chip",x+.03*sz,y+.047*sz,z,.15*sz,.074*sz,.10*sz,[.82,.88,.55],.21,0,i*1.05,.32);
   }
  };
+ function ingredientPile(key,x,y,z,rot,size,parent,cook){
+  const count=cook?.pile||1;
+  const lift=count>1?Math.min(.24,.065*Math.log2(count)):0;
+  ingredient(key,x,y+lift*.55,z,rot,size,parent,cook);
+  if(count>2){
+   const n=count>=7?2:1, radius=Math.min(.155,.09*size+.026);
+   for(let k=0;k<n;k++){
+    const a=rot+k*2.4;
+    ingredient(key,x+Math.cos(a)*radius,y+lift*(.84+.29*k),z+Math.sin(a)*radius,a,size*.60,parent,cook);
+   }
+  }
+ }
  const finish=(keys,x,y,z,i,doses={})=>{
   for(const key of keys){const c=dressColors[key];if(!c)continue; const extra=Math.log2(doses[key]||1), bulk=1+Math.min(1,extra*.19);
    if(key==="sauce"||key==="mayo"||key==="mustard"){
@@ -692,7 +704,7 @@ function initialize(stage,wells,plate){
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
-  const key=JSON.stringify([r.width,r.height,scalePref,heat,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([r.width,r.height,scalePref,heat,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
 
   const oilWells=new Set((liquid?.state.spots||[]).filter(v=>v.k==="oil"&&(v.well||v.brush)).map(v=>v.j));
@@ -833,7 +845,7 @@ for(let i=0;i<8;i++){
    }
    if(!p.batter&&!p.served)for(const item of p.scatter){
      const d=Math.hypot(item.dx,item.dz),y=window.Takoyaki.wellFloor(d)+.036;
-     ingredient(item.key,x+item.dx,y,z+item.dz,item.rot,item.size,null,item);
+     ingredientPile(item.key,x+item.dx,y,z+item.dz,item.rot,item.size,null,item);
    }
    if(p.batter&&!p.served){
     const pose=window.Takoyaki.doughPose(p),{fill,form,gel,roundness,open,orientation,y}=pose;
@@ -841,21 +853,21 @@ for(let i=0;i<8;i++){
     const doughGroup=mult(world(x,y,z+pose.z,1,1,1),turnMatrix(orientation));
     const fillNow=p.refilled||0, wet=p.freshCoat||0;
     const unturned=window.Takoyaki.wellBatterSurface(p);
-    const skinColor=batterCoat(p.heat[0]||0);
+    const skinColor=doughTint(p), thermal=window.Takoyaki.surfaceToast(p);
     if(unturned){
      panFood=0;
      draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,skinColor,.86,14,0,0,{skin:unturned.skin});
      panFood=1;
     }else if(open>.12){
       // Half-up shell, visible cut lip and the still soft batter in the opposite side.
-      draw("halfShell",0,0,0,size,height,depth,skinColor,.64,14,0,0,{row:i,group:doughGroup,skin:gel,rough:.06+.23*gel,seed:p.seed});
+      draw("halfShell",0,0,0,size,height,depth,skinColor,.64,14,0,0,{row:i,thermal,group:doughGroup,skin:gel,rough:.06+.23*gel,seed:p.seed});
       draw("ring",0,-.025,0,size*.98,.18,depth*.97,skinColor,.64,14,0,0,{group:doughGroup,skin:gel,rough:.14,seed:p.seed});
       const level=-.20+.25*fillNow;
       draw("ball",x,level,z+.24*open,.42+.27*fillNow,.054+.116*fillNow,.42+.18*fillNow,tintFilm(),.82,14,0,0,{skin:gel*.3,rough:.08,seed:p.seed+.4});
     }else{
       const reveal=1;
       const grain=.03+(.28*gel+.14*form)*(1-roundness*.73);
-      draw("ball",0,0,0,size*reveal,height*reveal,depth*reveal,skinColor,.68,14,0,0,{row:i,group:doughGroup,skin:gel,rough:grain,seed:p.seed});
+      draw("ball",0,0,0,size*reveal,height*reveal,depth*reveal,skinColor,.68,14,0,0,{row:i,thermal,group:doughGroup,skin:gel,rough:grain,seed:p.seed});
       if(p.seam>.05){
        const bead=doughGroup;
        draw("ring",0,-height*.12,0,size*.995,.11*p.seam,size*.98,skinColor,.68,14,0,0,{group:bead,skin:gel,rough:.13,seed:p.seed});
@@ -868,10 +880,10 @@ for(let i=0;i<8;i++){
     for(const item of p.scatter){
      if(item.anchor){
       const [a,b,c]=item.anchor.map(v=>v*pose.skinRadius);
-      ingredient(item.key,a*size,b*height+.008,c*depth,item.rot,item.size,doughGroup,item);
+      ingredientPile(item.key,a*size,b*height+.008,c*depth,item.rot,item.size,doughGroup,item);
      }else{
       const d=Math.hypot(item.dx,item.dz),iron=window.Takoyaki.wellFloor(d);
-      ingredient(item.key,x+item.dx,iron+.036,z+item.dz,item.rot,item.size,null,item);
+      ingredientPile(item.key,x+item.dx,iron+.036,z+item.dz,item.rot,item.size,null,item);
      }
     }
    }
@@ -965,13 +977,13 @@ for(let i=0;i<8;i++){
    const round=p.roundness||0;
    const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round;
    const servedGroup=mult(world(x,-.24+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
-   draw("ball",0,0,0,sx,sy,sz,batterCoat(p.heat[0]||0),.62,14,0,0,{row:i,group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
+   draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row:i,thermal:window.Takoyaki.surfaceToast(p),group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
    for(const it of p.scatter)if(it.anchor)ingredient(it.key,it.anchor[0]*sx,it.anchor[1]*sy+.008,it.anchor[2]*sz,it.rot,it.size*.76,servedGroup,it);
    finish(p.dress,x,.067,z,i,p.dressCount);
    const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
   }
   const drawFood=(k,x,y,z,rot,size,cook)=>{
-   if(ingr[k])ingredient(k,x,y,z,rot,size,null,cook);
+   if(ingr[k])ingredientPile(k,x,y,z,rot,size,null,cook);
    else draw(k==="sesame"||k==="mentaiko"?"drop":"chip",x,y,z,.22*size,.15*size,.22*size,dressColors[k]||[.88,.68,.39],.27,0,rot);
   };
    panFood=1;

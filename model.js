@@ -313,6 +313,11 @@ function bindCoveredFood(p){
   if(hit&&hit.y>=iron-.025)item.anchor=hit.anchor;
  }
 }
+function surfaceToast(p){
+ const gel=clamp(p?.gel||0,0,1), warmth=Math.max(0,...(p?.heat||[]));
+ const set=clamp((gel-.80)/.20,0,1), exposure=clamp((warmth-5.5)/8.8,0,1);
+ return set*set*(3-2*set)*exposure;
+}
 function targetHeat(level){
  return Math.max(ambient,setpointHeat(level));
 }
@@ -797,10 +802,12 @@ function createPour(random=Math.random){
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
 function growPile(target,added){
- const sum=(target.pileArea||target.size**2)+added.size**2;
- target.pileArea=sum;target.pile=(target.pile||1)+1;
+ const sum=(target.pileArea||target.size**2)+(added.pileArea||added.size**2);
+ target.pileArea=sum;target.pile=(target.pile||1)+(added.pile||1);
  // Keep every portion in the mass count; grow local piles sublinearly instead of adding unbounded draw calls.
  target.size=Math.sqrt(Math.log1p(sum*1.20)/1.20);
+ target.cooked=Math.max(target.cooked||0,added.cooked||0); target.toast=Math.max(target.toast||0,added.toast||0);
+ target.batterCoat=Math.max(target.batterCoat||0,added.batterCoat||0);
 }
 function createBodies(random=Math.random){
  const bodies=[],surface=[];let contactEffects=0;
@@ -911,21 +918,38 @@ function createBodies(random=Math.random){
    }
   }
   for(let i=bodies.length-1;i>=0;i--)if(bodies[i].age>.78){
-  const b=bodies[i],hit=panLanding(b.x,b.z),p=pan[b.i];
-  const onDeck=b.free&&(!hit.inside||p.served);
+  const b=bodies[i];
+  // A just-settled collision can push a fragment outside the edge on its final substep.
+  // Resolve the real destination now instead of assigning it to an old cavity or hiding it under iron.
+  if(b.free){b.x=clampV(b.x,-PAN_X+.012,PAN_X-.012);b.z=clampV(b.z,PAN_FRONT+.012,PAN_BACK-.012);}
+  const hit=panLanding(b.x,b.z);
+  if(b.free&&hit.i>=0&&hit.i!==b.i){
+   b.i=hit.i;[b.cx,b.cz]=position(b.i);b.bound=null;
+  }
+  const p=pan[b.i],onDeck=b.free&&(!hit.inside||p.served);
   if(onDeck||(b.free&&!ingredients.includes(b.key))){
-   surface.push({x:b.x,z:b.z,y:b.y+.01,key:b.key,size:b.size,rot:b.rot,vx:b.vx*.38,vz:b.vz*.38,cooked:b.cooked,batterCoat:b.batterCoat,toast:b.toast});
+   surface.push({x:b.x,z:b.z,y:Math.max(b.y+.01,WELL.lip+.048+rimSurface(b.x,b.z).h),key:b.key,size:b.size,pile:b.pile,pileArea:b.pileArea,rot:b.rot,vx:b.vx*.38,vz:b.vz*.38,cooked:b.cooked,batterCoat:b.batterCoat,toast:b.toast});
    if(surface.length>128){
-    const newest=surface.pop();
-    const closest=surface.filter(s=>s.key===b.key).reduce((best,s)=>!best||Math.hypot(s.x-b.x,s.z-b.z)<Math.hypot(best.x-b.x,b.z-best.z)?s:best,null);
-    if(closest){growPile(closest,newest);}
-    else surface.push(newest);
+    const newest=surface.at(-1),radius=.19;
+    let closest=null,min=radius;
+    for(let k=0;k<surface.length-1;k++){
+     const s=surface[k];if(s.key!==newest.key||Math.abs(s.y-newest.y)>.19)continue;
+     const d=Math.hypot(s.x-newest.x,s.z-newest.z);
+     if(d<min){min=d;closest=s;}
+    }
+    // Only combine adjacent fragments, never pull pieces from across the plate.
+    if(closest){surface.pop();growPile(closest,newest);}
    }
   }else if(p&&!p.served){
    if(b.group&&!b.group.credited){const k=b.group.key;p.fill[k]=(p.fill[k]||0)+b.group.portion;b.group.credited=true;}
-   const dx=b.x-b.cx,dz=b.z-b.cz,l=Math.hypot(dx,dz),m=l>.57?.57/l:1;
-   const sample={key:b.key,dx:b.bound?dx:dx*m,dz:b.bound?dz:dz*m,size:b.size,rot:b.rot,cooked:b.cooked,batterCoat:b.batterCoat,toast:b.toast,late:p.turns>0||p.half,side:p.side,anchor:b.bound||null};
-   const pile=p.scatter.length>=44?p.scatter.filter(s=>s.key===b.key&&Boolean(s.anchor)===Boolean(sample.anchor)).reduce((best,s)=>!best||Math.hypot(s.dx-sample.dx,s.dz-sample.dz)<Math.hypot(best.dx-sample.dx,best.dz-sample.dz)?s:best,null):null;
+   const dx=b.x-b.cx,dz=b.z-b.cz,l=Math.hypot(dx,dz),limit=b.free?.925:.57,m=l>limit?limit/l:1;
+   const sample={key:b.key,dx:b.bound?dx:dx*m,dz:b.bound?dz:dz*m,size:b.size,pile:b.pile,pileArea:b.pileArea,rot:b.rot,cooked:b.cooked,batterCoat:b.batterCoat,toast:b.toast,late:p.turns>0||p.half,side:p.side,anchor:b.bound||null};
+   let pile=null,min=.24;
+   if(p.scatter.length>=44)for(const q of p.scatter){
+    if(q.key!==sample.key||Boolean(q.anchor)!==Boolean(sample.anchor))continue;
+    const d=q.anchor?Math.hypot(...q.anchor.map((n,k)=>n-sample.anchor[k])):Math.hypot(q.dx-sample.dx,q.dz-sample.dz);
+    if(d<min){min=d;pile=q;}
+   }
    if(pile){growPile(pile,sample);}
    else p.scatter.push(sample);
    bindCoveredFood(p);
@@ -1011,7 +1035,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

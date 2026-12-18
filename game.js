@@ -187,7 +187,7 @@ function contactCSS(ball,p){
  const bands=p.contactMap, W=40, H=22;
  const x=rotateQ([0,1,0],p.visualOrientation||p.orientation||fromSpin(p.spin))[1];
  const i=Math.max(0,Math.min(H-1,Math.round(Math.acos(Math.max(-1,Math.min(1,x)))/Math.PI*(H-1))));
- const brow=bands?.[i*W+Math.floor(W/2)]||0;
+ const brow=(bands?.[i*W+Math.floor(W/2)]||0)*window.Takoyaki.surfaceToast(p);
  ball.style.setProperty("--zone-core","hsl("+(46-25*brow)+" 82% "+(90-63*brow)+"%)");
  ball.style.setProperty("--zone-shoulder","hsl("+(42-26*brow)+" 78% "+(83-62*brow)+"%)");
  ball.style.setProperty("--zone-rim","hsl("+(37-21*brow)+" 73% "+(70-54*brow)+"%)");
@@ -228,7 +228,7 @@ const tintCanvas=document.createElement("canvas");
  const mold=window.Takoyaki.wellBatterSurface(p);
  b.dataset.moldFull=String(Boolean(mold?.full));
  if(mold)b.style.setProperty("--mold-fill",Math.min(1,mold.radius/window.Takoyaki.WELL.radius).toFixed(4));
- if(p.batter){const visible=p.turns?p.heat[1-p.side]:p.heat[p.side]*.47;colors(v.ball,visible,!p.turns,p.sustainedChar?.[p.turns?1-p.side:p.side]||0);contactCSS(v.ball,p);v.ball.classList.toggle("filled",Boolean(p.fill.octo&&!p.turns));v.ball.style.setProperty("--amount",Math.min(1.12,.58+p.batter*.45));v.ball.style.setProperty("--up",p.turns?"-7%":"1%");v.ball.style.setProperty("--roundness",(39+11*(p.roundness||0))+"%");b.dataset.roundness=(p.roundness||0).toFixed(3);}
+ if(p.batter){const visible=10*window.Takoyaki.surfaceToast(p);colors(v.ball,visible,!p.turns,p.sustainedChar?.[p.turns?1-p.side:p.side]||0);contactCSS(v.ball,p);v.ball.classList.toggle("filled",Boolean(p.fill.octo&&!p.turns));v.ball.style.setProperty("--amount",Math.min(1.12,.58+p.batter*.45));v.ball.style.setProperty("--up",p.turns?"-7%":"1%");v.ball.style.setProperty("--roundness",(39+11*(p.roundness||0))+"%");b.dataset.roundness=(p.roundness||0).toFixed(3);}
  if(p.served){colors(v.servedBall,Math.max(...p.heat)*.78+Math.min(...p.heat)*.22,false,Math.max(0,...(p.sustainedChar||[])));contactCSS(v.servedBall,p);v.plate.disabled=finished;
     if(!v.plate.isConnected)plate.append(v.plate);
     if(v.plate.dataset.dress!==p.dress.join(",")){v.plate.dataset.dress=p.dress.join(",");v.plate.querySelectorAll(".dress").forEach(x=>x.remove());for(const d of p.dress){const mark=document.createElement("span");mark.className="dress "+d;v.plate.append(mark);}}
