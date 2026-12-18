@@ -91,8 +91,9 @@ function tentacle(){
 }
 const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03],[.57,-.11]],20);
 // Sample a soft liquid field in pan space and extract its changing visible boundary.
-const liquidNX=186, liquidNZ=95, liquidMinX=-4.19, liquidMinZ=-2.10;
-const gridDX=8.38/(liquidNX-1),gridDZ=4.20/(liquidNZ-1),wetThreshold=.13;
+const {PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK}=window.Takoyaki;
+const liquidNX=192, liquidNZ=98, liquidMinX=-PAN_X, liquidMinZ=PAN_FRONT;
+const gridDX=2*PAN_X/(liquidNX-1),gridDZ=2*PAN_Z/(liquidNZ-1),wetThreshold=.13;
 function liquidMeshes(pan,spots,wiped){
  const K=window.Takoyaki, pools=K.wellPools(pan,spots), solidTops=pan.map(K.wellBatterSurface);
  const poolByKey=new Map(pools.map(p=>[p.j+':'+p.k,p]));
@@ -122,8 +123,8 @@ function liquidMeshes(pan,spots,wiped){
    const rr=((dx*c+dz*s)/a)**2+((-dx*s+dz*c)/b)**2;
    if(rr>=1)continue;
    const weight=amplitude*(1-rr)**2,id=j*liquidNX+i;
-   if(weight>strongest[id]){runnerUp[id]=strongest[id];strongest[id]=weight;owners[id]=f.id;mergedAt[id]=patch?.pool||patch?.brush?1:0;}
-   else if((patch?.pool||patch?.brush)&&owners[id]===f.id&&weight>wetThreshold)mergedAt[id]=1;
+   if(weight>strongest[id]){runnerUp[id]=strongest[id];strongest[id]=weight;owners[id]=f.id;mergedAt[id]=patch?.pool||patch?.ribbon?1:0;}
+   else if((patch?.pool||patch?.ribbon)&&owners[id]===f.id&&weight>wetThreshold)mergedAt[id]=1;
    else if(weight>runnerUp[id])runnerUp[id]=weight;
    if(weight>f.m[id]){f.m[id]=weight;f.y[id]=weight*y;f.cure[id]=cure;}
   }
@@ -151,21 +152,14 @@ function liquidMeshes(pan,spots,wiped){
   }else stamp(v.k,v.x,v.z,a,b,y,Math.min(1.13,.36+Math.sqrt(v.mass)*2.1)*(1-.06*cure),angle,pan[v.j]?.filmBrown||0,null,cure);
  }
  for(let i=0;i<8;i++){
-  const p=pan[i], profiles=window.Takoyaki.spillProfiles(p,i);if(!profiles.length)continue;
-  const [x,z]=coord(i), seed=p.seed;
-  // Small independent overflow beads stay on the trajectory of their own pour.
-  for(const f of profiles){
-   const body=f.body,run=f.run, count=Math.max(2,Math.ceil(body*13));
-   for(let j=0;j<count;j++){
-    const step=(j+.5)/Math.max(2,count), angle=f.angle+.62*Math.sin(seed*19+j*2.399963)*(1-step*.39);
-    const reach=.65+step*(.21+run*.83), radius=.080+.08*body+.037*(1-step);
-    stamp("batter",x+Math.cos(angle)*reach,z+Math.sin(angle)*reach,radius*(1.15+run*.31),radius*.83,.194+body*.014,.54+body*.59,angle,p.filmBrown||0,null,p.gel||0);
-   }
+  const p=pan[i], [x,z]=coord(i);
+  for(const f of K.spillRibbon(p,i)){
+   stamp("batter",f.x,f.z,f.a,f.b,f.y,.59+.35*f.body,f.angle,p.filmBrown||0,{ribbon:true},p.gel||0);
   }
   if(p.bridges)for(let j=0;j<8;j++){
    const vol=p.bridges[j]||0;if(vol<.012||pan[j].served)continue;
-   const [u,v]=coord(j), angle=Math.atan2(v-z,u-x), size=.080+.11*Math.min(1,Math.sqrt(vol));
-   for(const t of [.43,.55,.68])stamp("batter",x+(u-x)*t,z+(v-z)*t,size*1.25,size,.197,.57,angle,p.filmBrown||0,null,p.gel||0);
+   const [u,v]=coord(j), angle=Math.atan2(v-z,u-x), size=.092+.18*Math.min(1,Math.sqrt(vol));
+   for(const t of [.418,.455,.492,.529,.566,.603])stamp("batter",x+(u-x)*t,z+(v-z)*t,size*1.25,size,.201,.65,angle,p.filmBrown||0,{ribbon:true},p.gel||0);
   }
  }
  const meshes=[];
@@ -225,8 +219,8 @@ function ironPlate(){
   return [[cx+r*Math.cos(a),edge+h,cz+r*Math.sin(a)],norm([-inwards*Math.cos(a),up,-inwards*Math.sin(a)])];
  };
  for(let i=0;i<8;i++){
-  const [x,z]=coord(i), l=i%4===0?-4.19:x-1.05, r=i%4===3?4.19:x+1.05;
-  const front=i<4?-2.15:-.05, back=i<4?-.05:2.15;
+  const [x,z]=coord(i), l=i%4===0?-PAN_X:x-1.05, r=i%4===3?PAN_X:x+1.05;
+  const front=i<4?PAN_FRONT:PAN_CZ, back=i<4?PAN_CZ:PAN_BACK;
   const outer=a=>{
    const c=Math.cos(a),d=Math.sin(a), t=Math.min(c>1e-9?(r-x)/c:c<-1e-9?(l-x)/c:Infinity,d>1e-9?(back-z)/d:d<-1e-9?(front-z)/d:Infinity);
    return [x+t*c,edge,z+t*d];
@@ -244,8 +238,8 @@ function ironPlate(){
    }
   }
  }
- const rims=[...window.Takoyaki.IRON_RIM.map(q=>({x:q.x,z:q.z,y:edge+q.h})),{x:4.19,z:2.15,y:edge},{x:4.19,z:2.15,y:bottom}];
- const boundary=({x,z,y})=>[[-x,y,-z],[x,y,-z],[x,y,z],[-x,y,z]];
+ const rims=[...window.Takoyaki.IRON_RIM.map(q=>({x:q.x,z:q.z,y:edge+q.h})),{x:PAN_X,z:PAN_Z,y:edge},{x:PAN_X,z:PAN_Z,y:bottom}];
+ const boundary=({x,z,y})=>[[-x,y,PAN_CZ-z],[x,y,PAN_CZ-z],[x,y,PAN_CZ+z],[-x,y,PAN_CZ+z]];
  // Cover just the outer strip and leave the cavity lip and collision plane in place.
  for(let n=0;n<rims.length-1;n++){
   const a=boundary(rims[n]),b=boundary(rims[n+1]);
@@ -273,7 +267,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   gl_FragColor=vec4(base,alpha);return;
  }
  // The iron deck hides food below its lip; only the eight real cavities remain open.
- if(panFood>1.5 && (abs(W.x)>4.19 || abs(W.z)>2.10))discard;
+ if(panFood>1.5 && (abs(W.x)>${PAN_X.toFixed(3)} || abs(W.z-${"("+PAN_CZ.toFixed(3)+")"})>${PAN_Z.toFixed(3)}))discard;
  if(panFood>.5 && W.y<.178){
   float x=clamp(floor(W.x/2.10+2.0),0.,3.)*2.10-3.15;
   float z=W.z<-.05?-1.10:1.00;
@@ -330,8 +324,8 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float hollow=(1.-smoothstep(-.50,.17,W.y))*max(N1.y,0.);
   c*=1.-.31*hollow;
   c+=vec3(grain)+vec3(.07,.072,.075)*pow(1.-max(dot(N1,view),0.),3.);
-  float brushed=texture2D(oilTint,(W.xz+vec2(4.19,2.15))/vec2(8.38,4.30)).r*smoothstep(.05,.70,N1.y);
-  c=mix(c,c*vec3(1.17,.99,.74)+vec3(.043,.026,.008),brushed*.71);
+  float brushed=texture2D(oilTint,(W.xz+vec2(${PAN_X.toFixed(3)},${(-PAN_FRONT).toFixed(3)}))/vec2(${(PAN_X*2).toFixed(3)},${(PAN_Z*2).toFixed(3)})).r*smoothstep(.05,.70,N1.y);
+  c=mix(c,c*vec3(1.22,1.08,.57)+vec3(.285,.207,.018),brushed*.76);
  }
  if(kind==7.0){
   vec2 p=W.xz;
@@ -457,16 +451,13 @@ function initialize(stage,wells,plate){
    return {group:world(g.x,.82,g.z,size,size,size,0,tilt),screen:[clientX,clientY],mouth:[clientX,clientY]};
   }
   if(kind==="oil"){
-   const dx=w<560?3:5,dy=w<560?19:24;
-   const grip=planeAt(clientX,clientY,pouring?.62:.94),head=planeAt(clientX-dx,clientY+dy,pouring?.19:.48);
-   if(!grip||!head)return null;
-   const gy=pouring?.62:.94,hy=pouring?.19:.48, dv=[head.x-grip.x,hy-gy,head.z-grip.z], up=norm(dv);
-   const side=norm(cross(up,[0,0,1])),front=cross(side,up),size=Math.hypot(...dv)/.66;
-   const org=[grip.x,gy,grip.z].map((v,i)=>v+up[i]*size*.06);
+   const {size}=propRest(kind),up=norm([-.23,-.962,.12]),side=norm(cross(up,[0,0,1])),front=cross(side,up);
+   const gy=.19-up[1]*.58*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
+   const org=[g.x,gy,g.z],tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect(),[bx,by]=project(...tip);
    const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...org,1];
-   return {group,tip:{x:head.x,y:hy,z:head.z},screen:[clientX-dx,clientY+dy],mouth:[clientX-dx,clientY+dy]};
+   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:[r.left+bx,r.top+by],mouth:[r.left+bx,r.top+by]};
   }
-  const size=w<420?.78:w<680?.90:1.06;
+  const {size}=propRest(kind);
   const gy=meta.mesh==="cup"?.83:1.00,g=planeAt(clientX,clientY,gy), left=planeAt(clientX-48,clientY,gy);
   if(!g||!left)return null;
   const horizontal=norm([left.x-g.x,0,left.z-g.z]);
@@ -481,6 +472,10 @@ function initialize(stage,wells,plate){
   const at=project(tip[0],.18,tip[2]),spout=project(...tip),rect=stage.getBoundingClientRect();
   const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...origin,1];
   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:at.map((v,i)=>v+(i===0?rect.left:rect.top)),mouth:spout.map((v,i)=>v+(i===0?rect.left:rect.top))};
+ }
+ function panNear(x,y){
+  const p=planeAt(x,y,.18);
+  return !!p&&Math.abs(p.x)<=PAN_X+.29&&p.z>=PAN_FRONT-.30&&p.z<=PAN_BACK+.30;
  }
  function panAt(x,y){const p=planeAt(x,y,.18);return p&&window.Takoyaki.panContains(p.x,p.z)?p:null;}
  function tableAt(x,y){
@@ -583,8 +578,8 @@ function initialize(stage,wells,plate){
   if(using&&kind==="fork"){
    const q=window.Takoyaki.needleTip(x,y,(typeof innerWidth==="number"?innerWidth:w)<=600?.55:1,facing), end=planeAt(...q,.20);
    if(end){
-    const d=[g.x-end.x,.36,g.z-end.z],axis=norm(d), side=norm(cross(axis,[0,0,1])),front=cross(side,axis),reach=Math.hypot(...d)/1.60;
-    M=[...side.map(v=>v*scale),0,...axis.map(v=>v*reach),0,...front.map(v=>v*scale),0,0,0,0,1];
+    const d=[g.x-end.x,.36,g.z-end.z],axis=norm(d), side=norm(cross(axis,[0,0,1])),front=cross(side,axis);
+    M=[...side.map(v=>v*scale),0,...axis.map(v=>v*scale),0,...front.map(v=>v*scale),0,0,0,0,1];
    }
   }else if(using&&kind==="clean"){
    M=world(0,0,0,1,1,1,.03,.10);
@@ -592,9 +587,9 @@ function initialize(stage,wells,plate){
    M=world(0,0,0,1,1,1,0,-.66);
   }
   for(let i=0;i<3;i++)M[12+i]=[g.x,.56,g.z][i]-(M[i]*grip[0]+M[i+4]*grip[1]+M[i+8]*grip[2]);
-  const carryTip=kind==="clean"?[-.51,.03,0]:[0,0,0];
+  const carryTip=kind==="clean"?[-.51,.03,0]:kind==="fork"?[0,-1.06,0]:[0,0,0];
   const tip=[0,1,2].map(i=>M[12+i]+M[i]*carryTip[0]+M[i+4]*carryTip[1]+M[i+8]*carryTip[2]);
-  const at=project(tip[0],.18,tip[2]), r=stage.getBoundingClientRect();
+  const at=project(tip[0],kind==="fork"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
   return {group:M,screen:[r.left+at[0],r.top+at[1]]};
  }
  function forkModel(group){
@@ -687,8 +682,8 @@ function initialize(stage,wells,plate){
   for(const x of [-5.38,5.38])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
-  draw("board",0,-.81,0,4.43,.28,2.42,[.17,.075,.095],.64);
-  draw("board",0,-.75,0,4.42,.21,2.32,[.57,.16,.25],.76,0,0,0,{second:[.89,.37,.23]});
+  draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,[.17,.075,.095],.64);
+  draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,[.57,.16,.25],.76,0,0,0,{second:[.89,.37,.23]});
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
   draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   draw("board",0,-.26,2.24,1.67,.13,.10,[.17,.11,.10],.36);
@@ -924,7 +919,7 @@ for(let i=0;i<8;i++){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,plateAt,tableAt,needleAt,toolPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

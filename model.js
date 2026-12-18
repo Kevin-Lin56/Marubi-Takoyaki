@@ -3,8 +3,9 @@
 const TAU=2*Math.PI, ambient=24, MAX_HEAT=250, PREHEAT=220, CHAR_HEAT=15.5, SMOKE_SECONDS=5;
 const ingredients=Object.freeze(["octo","cabbage","onion","scallion"]);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), approach=(x,y,dt,tau)=>x+(y-x)*-Math.expm1(-dt/tau);
+const PAN_X=4.31,PAN_Z=2.21,PAN_CZ=-.05,PAN_FRONT=PAN_CZ-PAN_Z,PAN_BACK=PAN_CZ+PAN_Z;
 const position=i=>[(i%4-1.5)*2.10,i<4?-1.10:1.00];
-const panContains=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=4.19&&Math.abs(z)<=2.15;
+const panContains=(x,z)=>Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<=PAN_X&&z>=PAN_FRONT&&z<=PAN_BACK;
 function panLanding(x,z){
  if(!panContains(x,z))return {i:-1,r:Infinity,inside:false};
  let i=0,best=Infinity;
@@ -14,16 +15,16 @@ function panLanding(x,z){
 // One elliptical half-sphere for solid and liquid contact, iron mesh and clipping.
 const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
 // Shared bevel profile for the iron mesh, kinetic collisions and height gradient.
-const IRON_RIM=Object.freeze([{x:4.00,z:2.04,h:0},{x:4.115,z:2.093,h:.075},{x:4.166,z:2.132,h:.070},{x:4.19,z:2.15,h:.042}].map(Object.freeze));
+const IRON_RIM=Object.freeze([{x:PAN_X-.17,z:PAN_Z-.17,h:0},{x:PAN_X-.075,z:PAN_Z-.075,h:.062},{x:PAN_X-.025,z:PAN_Z-.025,h:.058},{x:PAN_X,z:PAN_Z,h:.040}].map(Object.freeze));
 function rimSurface(x,z){
- const dx=Math.abs(x),dz=Math.abs(z);
+ const zz=z-PAN_CZ, dx=Math.abs(x),dz=Math.abs(zz);
  for(let i=1;i<IRON_RIM.length;i++){
   const a=IRON_RIM[i-1],b=IRON_RIM[i];
   if(dx>b.x+1e-8||dz>b.z+1e-8)continue;
   const u=(dx-a.x)/(b.x-a.x),v=(dz-a.z)/(b.z-a.z);
   if(u<=0&&v<=0)return {h:0,gx:0,gz:0};
   const d=b.h-a.h;
-  return {h:a.h+d*Math.max(u,v),gx:u>=v?d/(b.x-a.x)*Math.sign(x):0,gz:v>u?d/(b.z-a.z)*Math.sign(z):0};
+  return {h:a.h+d*Math.max(u,v),gx:u>=v?d/(b.x-a.x)*Math.sign(x):0,gz:v>u?d/(b.z-a.z)*Math.sign(zz):0};
  }
  return {h:0,gx:0,gz:0};
 }
@@ -99,8 +100,8 @@ const materials=Object.freeze({
  cheese:{phase:"solid",restitution:.19,friction:.45},mentaiko:{phase:"solid",restitution:.13,friction:.54},sesame:{phase:"solid",restitution:.33,friction:.26}
 });
 const SCRAPER_RADIUS=.32;
-const OIL_W=168,OIL_H=86,OIL_DX=8.38/OIL_W,OIL_DZ=4.30/OIL_H;
-const WIPE_W=100,WIPE_H=52,WIPE_DX=8.38/WIPE_W,WIPE_DZ=4.30/WIPE_H;
+const OIL_W=168,OIL_H=86,OIL_DX=(2*PAN_X)/OIL_W,OIL_DZ=(2*PAN_Z)/OIL_H;
+const WIPE_W=100,WIPE_H=52,WIPE_DX=(2*PAN_X)/WIPE_W,WIPE_DZ=(2*PAN_Z)/WIPE_H;
 const spillAngle=(p,i)=>{
  const [x,z]=position(i), dir=p.spillVector||[0,0], len=Math.hypot(...dir);
  let a=len>.06?Math.atan2(dir[1],dir[0]):p.seed*TAU;
@@ -138,10 +139,26 @@ function spillProfiles(p,i){
  if(!p.spillLanes?.length)return [baseline];
  return p.spillLanes.filter(v=>v.mass>.008).map(v=>({angle:v.angle,run:v.run,body:clamp(v.mass/.53,0,1),gloss:baseline.gloss}));
 }
+// Broad connected ribbons hug the deck. Both rendering and the scraper sample the same centers.
+function spillRibbon(p,i){
+ const out=[],[x,z]=position(i);
+ for(const f of spillProfiles(p,i)){
+  const d0=f.angle,b=f.body;
+  if(b<=.002)continue;
+  const length=.065+f.run*.66+b*.29, start=.915, count=Math.max(4,Math.ceil(length/.062));
+  for(let j=0;j<=count;j++){
+   const t=j/count, d=start+t*length, a=d0+Math.sin((p.seed||0)*7.9+t*3.4)*t*.24;
+   const px=clamp(x+Math.cos(a)*d,-PAN_X+.04,PAN_X-.04),pz=clamp(z+Math.sin(a)*d,PAN_FRONT+.04,PAN_BACK-.04);
+   const fan=(.059+.32*Math.sqrt(b))*(.58+.45*Math.sin(t*Math.PI))*(1-.37*t*t);
+   out.push({x:px,z:pz,a:fan*(1.12-.20*t),b:fan,angle:a,y:WELL.lip+.020+rimSurface(px,pz).h,body:b});
+  }
+ }
+ return out;
+}
 function advanceSpill(p,dt,i){
  if(p.overflow<=.012||p.served){p.spillReach=0;p.spillLanes=[];return;}
  const gel=p.gel||0, spread=clamp(p.overflow/.92,0,1);
- const target=.025+spread*.96;
+ const target=.04+spread*.96;
  const prev=p.spillReach||0;
  p.spillReach=approach(prev,target,dt*(target>prev?Math.pow(1-gel,1.8):1),.47/(1+spread*.58));
  const [dx,dz]=p.spillVector||[0,0];
@@ -496,17 +513,17 @@ function createPour(random=Math.random){
  function strokeMask(x,z,r,erased){
   if(!panContains(x,z))return false;
   let changed=false, value=erased?255:0;
-  const l=Math.max(0,Math.floor((x-r+4.19)/WIPE_DX)), right=Math.min(WIPE_W-1,Math.floor((x+r+4.19)/WIPE_DX));
-  const top=Math.max(0,Math.floor((z-r+2.15)/WIPE_DZ)), bottom=Math.min(WIPE_H-1,Math.floor((z+r+2.15)/WIPE_DZ));
+  const l=Math.max(0,Math.floor((x-r+PAN_X)/WIPE_DX)), right=Math.min(WIPE_W-1,Math.floor((x+r+PAN_X)/WIPE_DX));
+  const top=Math.max(0,Math.floor((z-r-PAN_FRONT)/WIPE_DZ)), bottom=Math.min(WIPE_H-1,Math.floor((z+r-PAN_FRONT)/WIPE_DZ));
   for(let j=top;j<=bottom;j++)for(let i=l;i<=right;i++){
-   const a=(i+.5)*WIPE_DX-4.19,b=(j+.5)*WIPE_DZ-2.15,k=j*WIPE_W+i;
+   const a=(i+.5)*WIPE_DX-PAN_X,b=(j+.5)*WIPE_DZ+PAN_FRONT,k=j*WIPE_W+i;
    if((a-x)**2+(b-z)**2<=r*r&&state.wipe[k]!==value){state.wipe[k]=value;changed=true;}
   }
   if(changed)state.wipeRevision++;
   return changed;
  }
  function wiped(x,z){
-  const i=clamp(Math.floor((x+4.19)/WIPE_DX),0,WIPE_W-1),j=clamp(Math.floor((z+2.15)/WIPE_DZ),0,WIPE_H-1);
+  const i=clamp(Math.floor((x+PAN_X)/WIPE_DX),0,WIPE_W-1),j=clamp(Math.floor((z-PAN_FRONT)/WIPE_DZ),0,WIPE_H-1);
   return Boolean(state.wipe[j*WIPE_W+i]);
  }
  function eraseAt(x,z){
@@ -542,7 +559,7 @@ function createPour(random=Math.random){
   // Preserve each original mass and identity. Nearby impacts fan out rather than combining.
   const crowded=state.spots.slice(-32).reduce((n,v)=>n+(Math.abs(v.y-y)<.07&&Math.hypot(v.x-x,v.z-z)<.12?1:0),0);
   const a=serial*2.399963,delta=well?0:Math.min(.14,Math.sqrt(crowded)*.032);
-  x=clamp(x+Math.cos(a)*delta,-4.19,4.19);z=clamp(z+Math.sin(a)*delta,-2.10,2.10);
+  x=clamp(x+Math.cos(a)*delta,-PAN_X,PAN_X);z=clamp(z+Math.sin(a)*delta,PAN_FRONT,PAN_BACK);
   state.spots.push({id:serial,raw,well,settle:0,x,z,y,size:(k==="oil"?.043:.047)+Math.sqrt(mass)*(k==="oil"?.43:.37),mass,v:0,j,k,
    vx:(impact?.vx||0)+Math.cos(a)*delta*1.6,vz:(impact?.vz||0)+Math.sin(a)*delta*1.6,seed:random()});
   return true;
@@ -649,7 +666,18 @@ function createPour(random=Math.random){
        state.landed+=deposited;
        const retained=p.batter-beforeFill;
        if(retained>0&&!(p.half||p.turns)&&p.gel<.30)film("batter",v.x,v.z,retained,Math.min(.165,y+.026),j,v,true,true);
-       if(deposited<v.vol-.0001)film("batter",v.x,v.z,v.vol-deposited,.204,j,v);
+       if(p.batter>=1.05-1e-7&&p.overflow>beforeSpill+.0001){
+        const lane=spillRibbon(p,j);const last=lane.at(-1);
+        if(last)rewet(last.x,last.z,Math.max(.10,last.b*.77));
+       }
+       if(deposited<v.vol-.0001){
+        // Once the hole and its local ribbon are full, route excess to the lip, not beneath the saturated disc.
+        const dx=v.x-a,dz=v.z-b,dir=Math.hypot(dx,dz)>.095?Math.atan2(dz,dx):spillAngle(p,j);
+        const [lx,lz]=[clamp(a+Math.cos(dir)*1.075,-PAN_X+.03,PAN_X-.03),clamp(b+Math.sin(dir)*1.075,PAN_FRONT+.03,PAN_BACK-.03)];
+        const extra=v.vol-deposited;
+        state.surfaceVolume+=extra;
+        film("batter",lx,lz,extra,WELL.lip+.022+rimSurface(lx,lz).h,j,{vx:Math.cos(dir)*.78,vz:Math.sin(dir)*.78});
+       }
        if(r<.64&&!state.rings.some(r=>r.t<.065&&Math.hypot(r.x-v.x,r.z-v.z)<.19))state.rings.push({x:v.x,y:Math.max(pool,bowl)+.025,z:v.z,t:0,q:impulse});
        if(state.rings.length>28)state.rings.shift();
      }else{
@@ -689,7 +717,7 @@ function createPour(random=Math.random){
     const friction=Math.exp(-d*(2.2+5.2*viscosity));
     s.vx=((s.vx||0)+ramp.ax*d*2.2*mobility)*friction;s.vz=((s.vz||0)+ramp.az*d*2.2*mobility)*friction;
     const nx=s.x+s.vx*d*mobility,nz=s.z+s.vz*d*mobility;
-    s.x=clamp(nx,-4.19,4.19);s.z=clamp(nz,-2.10,2.10);
+    s.x=clamp(nx,-PAN_X,PAN_X);s.z=clamp(nz,PAN_FRONT,PAN_BACK);
     if(nx!==s.x)s.vx=0;if(nz!==s.z)s.vz=0;
     if(ramp.h>=WELL.lip&&rimSurface(s.x,s.z).h>.003)s.y=WELL.lip+rimSurface(s.x,s.z).h+.010;
     else if(s.y>.216)s.y=approach(s.y,.202,d,.075);
@@ -727,11 +755,11 @@ function createPour(random=Math.random){
  function oilStroke(x,z,dx,dz,rx,rz,pan){
   if(!panContains(x,z))return false;
   const r=Math.max(rx,rz),len=Math.hypot(dx,dz)||1,c=dx/len,s=dz/len;
-  const left=Math.max(0,Math.floor((x-r+4.19)/OIL_DX)),right=Math.min(OIL_W-1,Math.floor((x+r+4.19)/OIL_DX));
-  const top=Math.max(0,Math.floor((z-r+2.15)/OIL_DZ)),bottom=Math.min(OIL_H-1,Math.floor((z+r+2.15)/OIL_DZ));
+  const left=Math.max(0,Math.floor((x-r+PAN_X)/OIL_DX)),right=Math.min(OIL_W-1,Math.floor((x+r+PAN_X)/OIL_DX));
+  const top=Math.max(0,Math.floor((z-r-PAN_FRONT)/OIL_DZ)),bottom=Math.min(OIL_H-1,Math.floor((z+r-PAN_FRONT)/OIL_DZ));
   let touched=false,changed=false;
   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
-   const px=(i+.5)*OIL_DX-4.19,pz=(j+.5)*OIL_DZ-2.15,u=px-x,v=pz-z;
+   const px=(i+.5)*OIL_DX-PAN_X,pz=(j+.5)*OIL_DZ+PAN_FRONT,u=px-x,v=pz-z;
    const d=((u*s-v*c)/rx)**2+((u*c+v*s)/rz)**2;
    if(d>=1||!panContains(px,pz))continue;
    const k=j*OIL_W+i;
@@ -751,7 +779,7 @@ function createPour(random=Math.random){
   if(!Math.hypot(dx,dz))dz=1;
   return oilStroke(x,z,dx,dz,.24,.155,pan);
  }
- return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped};
+ return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film};
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
 function createBodies(random=Math.random){
@@ -804,7 +832,7 @@ function createBodies(random=Math.random){
     const damp=Math.exp(-s*(2.0+8.5*mat.friction));
     q.vx=((q.vx||0)+ramp.ax*s)*damp;q.vz=((q.vz||0)+ramp.az*s)*damp;
     const nx=q.x+q.vx*s,nz=q.z+q.vz*s;
-    q.x=clampV(nx,-4.19,4.19);q.z=clampV(nz,-2.15,2.15);
+    q.x=clampV(nx,-PAN_X,PAN_X);q.z=clampV(nz,PAN_FRONT,PAN_BACK);
     if(nx!==q.x)q.vx=0;if(nz!==q.z)q.vz=0;
     q.rot=(q.rot||0)+(q.vx+q.vz*.65)*s;
     const next=slopeAt(pan,q.x,q.z), i=next.hit.i,p=pan[i];
@@ -823,8 +851,8 @@ function createBodies(random=Math.random){
     if(b.free){
      const at=panLanding(b.x,b.z);if(at.i>=0)b.i=at.i;
      const [x,z]=position(b.i);b.cx=x;b.cz=z;
-     if(Math.abs(b.x)>4.19){b.x=clampV(b.x,-4.19,4.19);b.vx*=-.44;contactEffects++}
-     if(Math.abs(b.z)>2.15){b.z=clampV(b.z,-2.15,2.15);b.vz*=-.44;contactEffects++}
+     if(Math.abs(b.x)>PAN_X){b.x=clampV(b.x,-PAN_X,PAN_X);b.vx*=-.44;contactEffects++}
+     if(b.z<PAN_FRONT||b.z>PAN_BACK){b.z=clampV(b.z,PAN_FRONT,PAN_BACK);b.vz*=-.44;contactEffects++}
      open=at.inside&&!pan[b.i].served;
     }
     const p=pan[b.i], spec=materials[b.key]||materials.octo;
@@ -890,6 +918,7 @@ function createBodies(random=Math.random){
 // Local stroke: liquid is masked per sample, loose material is removed only by direct contact.
 function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  const at=panLanding(x,z);if(at.i<0)return false;
+ const len=Math.hypot(dx,dz);
  let changed=flow.eraseAt(x,z);
  const near=a=>Math.hypot(a.x-x,a.z-z)<=SCRAPER_RADIUS;
  const remove=(list,match)=>{for(let j=list.length-1;j>=0;j--)if(match(list[j])){list.splice(j,1);changed=true;}};
@@ -898,7 +927,13 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
   const [a,b]=position(i), distance=Math.hypot(x-a,z-b);
   if(distance>1.42)continue;
   // A formed takoyaki is a discrete solid: scoop it only with a direct center pass.
-  const whole=p.batter>0&&distance<=.19&&(p.turns||p.gel>.42||p.batter>.045);
+  const whole=p.batter>0&&distance<=.19&&(p.turns||p.half||p.gel>.42);
+  if(!whole&&p.batter>0&&distance<.89&&len>.0001){
+   const wetFactor=(1-clamp(p.gel||0,0,1))**2;
+   const overlap=clamp((.89-distance)/.24,0,1);
+   const removed=Math.min(p.batter, .55*len*overlap*wetFactor);
+   if(removed>.0001){p.batter-=removed;changed=true;}
+  }
   if(whole){
    const fresh=newPan()[0];
    fresh.tempPlate=p.tempPlate;fresh.contactRevision=(p.contactRevision||0)+1;
@@ -909,10 +944,31 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
   for(const key of Object.keys(p.fill))if(!p.scatter.some(item=>item.key===key)&&p.batter<=0)delete p.fill[key];
   if(p.oil&&!p.batter&&distance<=.19){p.oil=false;p.oilFilm=0;changed=true;}
  }
- const len=Math.hypot(dx,dz);
  if(len>.0001){
-  // A moving blade removes its sweep; only a narrow band in front is pushed.
-  const ux=dx/len,uz=dz/len;
+  // Liquid in the blade's path piles up at the front, rather than blinking out.
+  const ux=dx/len,uz=dz/len,fx=x+ux*(SCRAPER_RADIUS+.085),fz=z+uz*(SCRAPER_RADIUS+.085);
+  if(panContains(fx,fz)){
+   const hit=panLanding(fx,fz);
+   for(const q of flow.state.spots){
+    if(q.k!=="batter"||q.well||q.gel>.42||!near(q))continue;
+    const a=q.x-x,b=q.z-z, offset=Math.max(-.19,Math.min(.19,a*(-uz)+b*ux));
+    const px=fx-uz*offset,pz=fz+ux*offset;
+    if(!panContains(px,pz))continue;
+    q.x=px;q.z=pz;q.y=WELL.lip+.020+rimSurface(px,pz).h;
+    q.vx=(q.vx||0)*.35+ux*.36;q.vz=(q.vz||0)*.35+uz*.36;
+    flow.rewet(px,pz,.066);changed=true;
+   }
+   for(let i=0;i<pan.length;i++){
+    const p=pan[i];if(!(p.overflow>.014)||p.gel>.42)continue;
+    const wet=spillRibbon(p,i).some(q=>Math.hypot(q.x-x,q.z-z)<SCRAPER_RADIUS+q.b*.50);
+    if(!wet)continue;
+    const volume=Math.min(.10,p.overflow*.24,len*.65);
+    if(volume>.001&&flow.film("batter",fx,fz,volume,WELL.lip+.023+rimSurface(fx,fz).h,hit.i,{vx:ux*.52,vz:uz*.52})){
+     p.overflow-=volume;flow.state.surfaceVolume+=volume;changed=true;
+    }
+   }
+  }
+  // A moving blade clears its sweep; a narrow band of debris in front is pushed.
   for(const q of [...solids.surface,...flow.state.spots]){
    const a=q.x-x,b=q.z-z,r=Math.hypot(a,b);
    if(r<=SCRAPER_RADIUS||r>SCRAPER_RADIUS+.135||a*ux+b*uz<.14||q.well)continue;
@@ -928,7 +984,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
