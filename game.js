@@ -551,8 +551,8 @@ function showTableName(b){
  tableName.style.left=Math.max(half,Math.min(W-half,r.left+r.width/2))+"px";
  tableName.style.top=Math.max(tableName.offsetHeight+8,r.top-7)+"px";
 }
-function clearTablePress(){
- if(tablePress){clearTimeout(tablePress.timer);tablePress=null;hideDragGuide();}
+function clearTablePress(dragged=false){
+ if(tablePress){clearTimeout(tablePress.timer);tablePress=null;if(dragged||!guidePinned)hideDragGuide();}
 }
 window.addEventListener("blur",()=>{clearTablePress();hideTableName();});
 stage.addEventListener("contextmenu",e=>{if(e.target.closest(objectNameTarget))e.preventDefault();});
@@ -563,8 +563,8 @@ document.addEventListener("pointerdown",e=>{
  const t={b,id:e.pointerId,x:e.clientX,y:e.clientY,type:e.pointerType,named:false};
  tablePress=t;
  const spec=describe(b);
- if(!paused&&!finished&&spec&&dragOnly(spec.kind))showDragGuide(e,spec);
- t.timer=setTimeout(()=>{if(tablePress===t){t.named=true;hideDragGuide();showTableName(t.b);}},1000);
+ if(!paused&&!finished&&spec&&dragOnly(spec.kind)&&!guidePinned)showDragGuide(e,spec);
+ t.timer=setTimeout(()=>{if(tablePress===t){t.named=true;if(!guidePinned)hideDragGuide();showTableName(t.b);}},1000);
  try{b.setPointerCapture(e.pointerId);}catch{}
  e.preventDefault();e.stopImmediatePropagation();
 },true);
@@ -572,7 +572,7 @@ document.addEventListener("pointermove",e=>{
  const t=tablePress;
  if(!t||t.id!==e.pointerId)return;
  if(t.named||Math.hypot(t.x-e.clientX,t.y-e.clientY)<7){e.stopImmediatePropagation();return;}
- clearTablePress();hideTableName();
+ clearTablePress(true);hideTableName();
  
  const initial=new PointerEvent("pointerdown",{bubbles:true,cancelable:true,composed:true,pointerId:t.id,isPrimary:true,pointerType:t.type,button:0,buttons:1,clientX:t.x,clientY:t.y});
  Object.defineProperty(initial,"__startTableDrag",{value:true});t.b.dispatchEvent(initial);
@@ -583,7 +583,10 @@ document.addEventListener("pointerup",e=>{
  if(!t||t.id!==e.pointerId)return;
  clearTablePress();tabletopClicks=performance.now()+500;
  if(t.named){nameTimeout=setTimeout(hideTableName,1600);}
- else{lastPointer={x:e.clientX,y:e.clientY};t.b.click();if(!paused&&!finished&&describe(t.b)?.kind==="transfer")showDragGuide(e,{kind:"transfer"});}
+ else{
+  lastPointer={x:e.clientX,y:e.clientY};t.b.click();
+  const spec=describe(t.b);if(!paused&&!finished&&spec&&dragOnly(spec.kind))showDragGuide(e,spec,t.b);
+ }
  e.preventDefault();e.stopImmediatePropagation();
 },true);
 document.addEventListener("click",e=>{
@@ -939,8 +942,8 @@ document.addEventListener("pointerup",e=>{
  if(stall.deliverPiece(d.id,d.food))setStatus("已交付 1 顆章魚燒。");
 });
 for(const type of ["pointercancel","lostpointercapture"])document.addEventListener(type,e=>{if(deliveryDrag?.pid===e.pointerId)dropDelivery();});
-window.addEventListener("blur",()=>{dropDelivery();hideDragGuide();});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){dropDelivery();hideDragGuide();}});
+window.addEventListener("blur",()=>{dropDelivery();if(!guidePinned)hideDragGuide();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){dropDelivery();if(!guidePinned)hideDragGuide();}});
 plate.addEventListener("click",e=>{if(deliveryClick?.expires>performance.now()&&deliveryClick.source.contains(e.target)){deliveryClick=null;e.stopImmediatePropagation();e.preventDefault();}},true);
 function utensilPoint(kind,x,y){
  if(stage.dataset.renderer==="webgl")return kitchen?.freeHandPose?.(kind,x,y,-1,true,pan)?.screen||[x,y];
@@ -1015,12 +1018,13 @@ const dragGuide=document.createElement("div");
 dragGuide.className="drag-lesson";dragGuide.hidden=true;dragGuide.setAttribute("aria-hidden","true");
 dragGuide.innerHTML='<svg aria-hidden="true"><path class="drag-track"/><path class="drag-arrow"/><g class="drag-gesture"><circle r="16" fill="currentColor" opacity=".20"/><path d="M-4 7V-5a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-2 7-7 7h-2c-2 0-4-2-6-5l-2-4a2 2 0 0 1 3-2z" fill="currentColor"/></g></svg><span></span><span class="drag-trash-label" hidden>垃圾桶</span>';
 document.body.append(dragGuide);
-let guideMotion=null,guideTimer=0;
+let guideMotion=null,guideTimer=0,guidePinned=null;
 function hideDragGuide(){
- clearTimeout(guideTimer);guideMotion?.cancel();guideMotion=null;dragGuide.hidden=true;
+ clearTimeout(guideTimer);guideMotion?.cancel();guideMotion=null;guidePinned=null;dragGuide.hidden=true;delete dragGuide.dataset.persistent;
 }
-function showDragGuide(e,spec){
+function showDragGuide(e,spec,anchor=null){
  hideDragGuide();
+ if(anchor){guidePinned={spec,anchor};dragGuide.dataset.persistent="true";}
  const panBox=stage.querySelector(".pan").getBoundingClientRect(),stageBox=stage.getBoundingClientRect();
  const a=[e.clientX,e.clientY], raw=kitchen?.projectPanPoint(0,0);
  const end=raw||[panBox.left+panBox.width/2,panBox.top+panBox.height*.46];
@@ -1051,12 +1055,17 @@ function showDragGuide(e,spec){
   let keys=[move(a,.95,0),move(bEnd,.88,branches.length===1?.80:.44)];
   keys.push(...(delivery?[move(bEnd,0,.47),move(a,0,.49),move(a,.92,.54),move(trash,.9,.9)]:transfer?[move(trash,.9,.9)]:[]));
   keys.push(move(branches.length>1?trash:bEnd,0,1));
-  guideMotion=g.animate(keys,{duration:branches.length===1?1050:1900,iterations:2,easing:"ease-in-out"});
+  guideMotion=g.animate(keys,{duration:branches.length===1?1050:1900,iterations:anchor?Infinity:2,easing:"ease-in-out"});
  }
- guideTimer=setTimeout(hideDragGuide,branches.length===1?2150:3900);
+ if(!anchor)guideTimer=setTimeout(hideDragGuide,branches.length===1?2150:3900);
 }
+window.addEventListener("resize",()=>{
+ if(!guidePinned)return;
+ const {spec,anchor}=guidePinned, r=anchor.getBoundingClientRect();
+ if(r.width&&r.height)showDragGuide({clientX:r.left+r.width/2,clientY:r.top+r.height/2},spec,anchor);
+});
 function endDrag(cancel=false){
- const d=drag;if(!d)return null;drag=null;hideDragGuide();
+ const d=drag;if(!d)return null;drag=null;if(d.moved||!guidePinned)hideDragGuide();
  d.target?.classList.remove("object-drop-ok","object-drop-no");
  d.source.classList.remove("object-source-grabbed");if(cancel){carryAt(d.spec,null);handBottle=null;setHandMarker();ghost.hidden=true;}
  if(dragOnly(d.spec.kind)){const text=status.textContent;stopNeedle();endScrub();const returned=window.Takoyaki.cancelTrayLift(pan);flow.stop();clearPickup();setTool("none");if(returned)setStatus("未放入空格，章魚燒已放回原鍋孔。");else if(d.moved)setStatus(text);}
@@ -1072,7 +1081,7 @@ document.addEventListener("pointerdown",e=>{
  clearPickup();
  if(dragOnly(spec.kind))setTool("none");
  drag={pid:e.pointerId,source:b,spec,x:e.clientX,y:e.clientY,moved:false,target:null};
- if(dragOnly(spec.kind)){if(!e.__startTableDrag)showDragGuide(e,spec);}else showPickup(spec,e.clientX,e.clientY,false);
+ if(dragOnly(spec.kind)){if(!e.__startTableDrag&&!guidePinned)showDragGuide(e,spec);}else showPickup(spec,e.clientX,e.clientY,false);
  if(dragOnly(spec.kind)||e.pointerType!=="mouse")b.setPointerCapture(e.pointerId);
 });
 document.addEventListener("pointermove",e=>{
@@ -1093,7 +1102,7 @@ document.addEventListener("pointermove",e=>{
 },{passive:false});
 document.addEventListener("pointerup",e=>{
  if(!drag||e.pointerId!==drag.pid)return;
- if(!drag.moved){const {spec}=drag;endDrag();if(spec.kind==="transfer")showDragGuide(e,spec);return;}
+ if(!drag.moved){const {spec,source}=drag;endDrag();if(dragOnly(spec.kind))showDragGuide(e,spec,source);return;}
  if(dragOnly(drag.spec.kind)){handleUtensil(drag,e,true);endDrag(true);paint();e.preventDefault();return;}
  const {el,point,good}=hoverDrag(drag,e.clientX,e.clientY);
  const d=endDrag();e.preventDefault();
@@ -1230,7 +1239,7 @@ stage.addEventListener("pointerup",e=>{
 for(const evt of ["pointercancel","lostpointercapture"])stage.addEventListener(evt,e=>{if(freeStroke?.pid===e.pointerId)freeStroke=null});
 function setPause(v){if(v){hideDragGuide();endScrub();clearPickup();stopNeedle();}paused=v;syncAudio();freeStroke=null;stall?.setPaused(v);if(v)sfx("pause");down=null;endDrag(true);$("pause").textContent=v?"繼續料理":"暫停";$("pause").setAttribute("aria-pressed",v);setStatus(v?"已暫停，火候保留。":"繼續料理，別忘了看兩面火候。");paint()}
 $("pause").onclick=()=>setPause(!paused);
-document.addEventListener("visibilitychange",()=>{clearPickup();down=null;freeStroke=null;endDrag(true);dropDelivery();hideDragGuide();last=performance.now()});
+document.addEventListener("visibilitychange",()=>{clearPickup();down=null;freeStroke=null;endDrag(true);dropDelivery();if(!guidePinned)hideDragGuide();last=performance.now()});
 function restart(keepStatus=false){dropDelivery();activeDiscardFX?.remove();activeDiscardFX=null;hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();cancelSeason();pan=initTray();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label","交付評分");paint();}
 stall=window.createStallUI({stored,persist,onReset:restart,getPan:()=>pan,getPlated:()=>pan.plated,onDelivered:items=>{for(let i=0;i<8;i++)if(items.includes(pan.plated[i]))pan.plated[i]=null;paint();},setStatus,sfx,button});
 $("reset").onclick=()=>{if(finished||!pan.some(p=>p.batter||p.oil)){restart();return} $("resetDialog").showModal();down=null;};
