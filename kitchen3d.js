@@ -639,16 +639,15 @@ function initialize(stage,wells,plate){
   }
   if(kind==="oil"){
    const {size}=propRest(kind),up=norm([-.23,-.962,.12]),side=norm(cross(up,[0,0,1])),front=cross(side,up);
-   const gy=.19-up[1]*.58*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
+   const gy=window.Takoyaki.TOOL_PLANE_Y-up[1]*.58*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
    const org=[g.x,gy,g.z],tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect();
    const K=window.Takoyaki,len=Math.hypot(front[0],front[2])||1;
    const dims={dx:front[0]/len,dz:front[2]/len,width:.146*size,depth:.067*size};
-   const support=K.contactSupport(pan,tip[0],tip[2],dims);
-   if(support!=null){const delta=support+.014-tip[1];org[1]+=delta;tip[1]+=delta;}
+   const contact=K.toolTouchesPan(tip[0],tip[2],dims);
    const [bx,by]=project(...tip);
    const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...org,1];
-   const foot={...dims,y:tip[1]};
-   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact:support!=null,screen:[r.left+bx,r.top+by],mouth:[r.left+bx,r.top+by]};
+   const foot={...dims,y:tip[1],planar:true};
+   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+bx,r.top+by],mouth:[r.left+bx,r.top+by]};
   }
   const {size}=propRest(kind);
   const gy=meta.mesh==="cup"?.83:1.00,g=planeAt(clientX,clientY,gy), left=planeAt(clientX-48,clientY,gy);
@@ -838,9 +837,10 @@ function initialize(stage,wells,plate){
   let foot=null,contact=false;
   if(kind==="clean"&&using){
    const len=Math.hypot(M[0],M[2])||1, dims={dx:M[0]/len,dz:M[2]/len,width:.237,depth:.050,blade:true};
-   const support=window.Takoyaki.contactSupport(pan,tip[0],tip[2],dims);
-   if(support!=null){M[13]+=support+.012-tip[1];tip[1]=support+.012;contact=true;}
-   foot={...dims,y:tip[1]};
+   const K=window.Takoyaki;
+   contact=K.toolTouchesPan(tip[0],tip[2],dims);
+   M[13]+=K.TOOL_PLANE_Y-tip[1];tip[1]=K.TOOL_PLANE_Y;
+   foot={...dims,y:tip[1],planar:true};
   }
   const at=project(tip[0],kind==="fork"||kind==="clean"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
   return {group:M,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+at[0],r.top+at[1]]};

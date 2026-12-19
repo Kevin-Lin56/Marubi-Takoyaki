@@ -19,6 +19,18 @@ function panLanding(x,z){
 const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
 // Shared bevel profile for the iron mesh, kinetic collisions and height gradient.
 const IRON_RIM=Object.freeze([{x:PAN_X-.17,z:PAN_Z-.17,h:0},{x:PAN_X-.075,z:PAN_Z-.075,h:.062},{x:PAN_X-.025,z:PAN_Z-.025,h:.058},{x:PAN_X,z:PAN_Z,h:.040}].map(Object.freeze));
+// Both tools slide on the same working plane; treatment is projected onto their own footprint.
+const TOOL_PLANE_Y=WELL.lip+Math.max(...IRON_RIM.map(b=>b.h))+.012;
+function toolTouchesPan(x,z,f){
+ const ex=Math.abs(f.dz)*f.width+Math.abs(f.dx)*f.depth,ez=Math.abs(f.dx)*f.width+Math.abs(f.dz)*f.depth;
+ if(x+ex < -PAN_X||x-ex>PAN_X||z+ez<PAN_FRONT||z-ez>PAN_BACK)return false;
+ if(panContains(x,z))return true;
+ for(const u of [-1,-.70,0,.70,1])for(const v of [-1,-.70,0,.70,1]){
+  if(!f.blade&&u*u+v*v>1)continue;
+  if(panContains(x+f.dz*u*f.width+f.dx*v*f.depth,z-f.dx*u*f.width+f.dz*v*f.depth))return true;
+ }
+ return false;
+}
 function rimSurface(x,z){
  const zz=z-PAN_CZ, dx=Math.abs(x),dz=Math.abs(zz);
  for(let i=1;i<IRON_RIM.length;i++){
@@ -1102,11 +1114,12 @@ function createBodies(random=Math.random,onImpact){
 }
 // Local stroke: liquid is masked per sample, loose material is removed only by direct contact.
 function footLegal(pan,foot){
+ if(foot?.planar)return panContains;
  if(!Number.isFinite(foot?.y))return null;
  return (x,z)=>{const h=toolSurface(pan,x,z);return h!=null&&Math.abs(foot.y-h)<(foot.blade?.079:.105);};
 }
 function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
- const at=panLanding(x,z), legal=footLegal(pan,foot);if(!foot&&at.i<0||foot&&contactSupport(pan,x,z,foot)==null)return false;
+ const at=panLanding(x,z), legal=footLegal(pan,foot);if(!foot&&at.i<0||foot&&(foot.planar?!toolTouchesPan(x,z,foot):contactSupport(pan,x,z,foot)==null))return false;
  const len=Math.hypot(dx,dz);
  let changed=flow.eraseAt(x,z,foot,legal);
  const near=a=>footMetric(a.x,a.z,x,z,foot)<=1&&(!legal||legal(a.x,a.z));
@@ -1180,7 +1193,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
