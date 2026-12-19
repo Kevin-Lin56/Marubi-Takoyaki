@@ -1266,7 +1266,7 @@ function loop(now){
  if(now-paintAt>=(low?180:115)){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
  yaw+=Math.sign(angle-yaw)*Math.min(Math.abs(angle-yaw),Math.max(0.75,Math.abs(angle-yaw)*.2));
 
- const busy=Boolean(drag?.moved||deliveryDrag?.moved||down||freeStroke||handBottle||heat||effect||solids.bodies.length);
+ const busy=Boolean(drag?.moved||deliveryDrag?.moved||down||freeStroke||handBottle||heat||effect||stage.dataset.guestReaction||solids.bodies.length);
  const fps=low?(running?(busy?30:15):8):60;
  if(kitchen&&now-renderAt>=1000/fps-1){renderAt=now;if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
 }

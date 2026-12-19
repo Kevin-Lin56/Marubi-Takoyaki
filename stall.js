@@ -198,7 +198,31 @@ const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftD
 root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered,setStatus,sfx,button}){
  const api=root.MarubiStall,V=api.v2,$=id=>document.getElementById(id),tray=getPlated||(()=>getPan().filter(p=>p.served));
  let saved={};try{saved=JSON.parse(stored("counter","{}"))}catch{}
- const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false;const orderFields=new WeakMap();
+ const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false;const orderFields=new WeakMap(), stage=$("stage");
+ let reactionTimer=0, reactedAvatar=null;
+ function clearReaction(){
+  clearTimeout(reactionTimer);reactionTimer=0;
+  reactedAvatar?.querySelector(".guest-feeling")?.remove();
+  if(reactedAvatar?.firstElementChild)reactedAvatar.firstElementChild.removeAttribute("hidden");
+  reactedAvatar=null;$("guestFarewell")?.remove();
+  for(const key of ["guestReaction","guestReactionAt","guestReactionAvatar","guestReactionStyle","guestReactionExit"])delete stage.dataset[key];
+ }
+ function reactGuest(o,mood,outgoing){
+  clearReaction();
+  stage.dataset.guestReaction=mood;stage.dataset.guestReactionAt=String(performance.now());
+  stage.dataset.guestReactionAvatar=String(o.avatar);stage.dataset.guestReactionStyle=String(o.accessory);
+  stage.dataset.guestReactionExit=String(outgoing);
+  const art=portrait(o.avatar,o.accessory,mood);art.classList.add("guest-feeling");
+  const text=mood==="happy"?"交付成功":"交付失敗";
+  if(outgoing){
+   const aside=document.createElement("span");aside.id="guestFarewell";aside.className="guest-reaction-pop";
+   aside.setAttribute("role","img");aside.setAttribute("aria-label",o.customer+"："+text);aside.append(art);stage.append(aside);
+  }else{
+   const avatar=$("orderCards").querySelector(".guest-avatar");
+   if(avatar){reactedAvatar=avatar;avatar.firstElementChild.setAttribute("hidden","");avatar.append(art);}
+  }
+  reactionTimer=setTimeout(clearReaction,1450);
+ }
  const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day}));
  const note=text=>{$("stallNotice").textContent=text};
  function clock(){
@@ -212,8 +236,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   $("shiftFill").style.transform="scaleX("+(soon?Math.max(0,soon.left/soon.max):1)+")";
  }
  const labels={octo:"章魚",sauce:"章魚燒醬",mayo:"美乃滋",bonito:"柴魚片",nori:"海苔粉",mustard:"蜂蜜芥末醬",cheese:"起司醬",mentaiko:"明太子醬",sesame:"白芝麻",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥"};
- function portrait(i,seed){
-  const f=api.guestStyle(i),e=f.face,jew=api.guestAccessories(seed),metal=["#f8d28d","#d8e7f3","#eeacaa"][jew.tone];
+ function portrait(i,seed,mood=""){
+  const f=api.guestStyle(i),e=mood==="happy"?{...f.face,left:0,right:0,mouth:[.20,.112]}:mood==="angry"?{...f.face,left:.68,right:.68,mouth:[-.18,-.26,0,-.20,.18,-.26]}:f.face,jew=api.guestAccessories(seed),metal=["#f8d28d","#d8e7f3","#eeacaa"][jew.tone];
   const eye=(x,h)=>h?'<ellipse cx="'+x+'" cy="24" rx="2.6" ry="'+(2.8*h)+'" fill="#332234"/><circle cx="'+(x-.7)+'" cy="22.8" r=".65" fill="#fff"/>':'<path d="M'+(x-3)+' 25q3-4 6 0" fill="none" stroke="#332234" stroke-width="1.9" stroke-linecap="round"/>';
   const mouth=e.mouth.length===2?'<ellipse cx="24" cy="31" rx="'+(e.mouth[0]*24)+'" ry="'+(e.mouth[1]*24)+'" fill="#703342"/>' : '<polyline points="'+e.mouth.reduce((a,n,k)=>k%2?[...a,[(24+e.mouth[k-1]*28).toFixed(1),(24-n*28).toFixed(1)].join(",")]:a,[]).join(" ")+'" fill="none" stroke="#793341" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>';
   const heads=["",'<path d="M11 16q12-12 26-2" stroke="'+metal+'" stroke-width="2.4" fill="none"/>','<path d="M32 14l8-3m-7 5l8-3" stroke="'+metal+'" stroke-width="1.5"/>','<path d="M33 14l-4-4 1 8 8-3-3-4z" fill="'+metal+'"/>','<path d="M29 12l2-4 3 2 3-1-1 5-4 2z" fill="'+metal+'"/>'];
@@ -221,8 +245,15 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const wrist=jew.wrist?'<path d="M36 43h4m-26 0h-3" stroke="'+metal+'" stroke-width="'+(jew.wrist===2?2.5:1.2)+'" stroke-linecap="round"/>':"";
   const extra=jew.extra===1?'<path d="M13 22h9v5h-9zm13 0h9v5h-9zm-4 1h4" stroke="'+metal+'" stroke-width="1.1" fill="none"/>':jew.extra===2?'<circle cx="10" cy="28" r="1.3" fill="'+metal+'"/><circle cx="38" cy="28" r="1.3" fill="'+metal+'"/>':jew.extra===3?'<path d="M31 39l1 4 4-2-3-3z" fill="'+metal+'"/>':"";
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  svg.setAttribute("viewBox","0 0 48 49");svg.setAttribute("aria-hidden","true");
+  svg.setAttribute("viewBox",mood?"-8 -9 64 60":"0 0 48 49");svg.setAttribute("aria-hidden","true");
   svg.innerHTML='<path d="M4 46q2-12 13-12h14q11 0 13 12z" fill="'+f.body+'"/><path d="'+(i%2?'M11 38h26v4H11z':'M20 37l4 6 4-6 4 9H16z')+'" fill="'+f.accent+'"/><ellipse cx="24" cy="21" rx="15" ry="16" fill="'+f.hair+'"/><circle cx="10" cy="26" r="4" fill="'+f.skin+'"/><circle cx="38" cy="26" r="4" fill="'+f.skin+'"/><ellipse cx="24" cy="24" rx="14" ry="14" fill="'+f.skin+'"/><path d="M10 22C9 5 30 4 37 17c-8 0-11-4-16-4-3 5-8 7-11 9" fill="'+f.hair+'"/><ellipse cx="15" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/><ellipse cx="33" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/>'+eye(18,e.left)+eye(30,e.right)+mouth+heads[jew.head]+neck+wrist+extra;
+  if(mood){
+   svg.dataset.feeling=mood;
+   const drawing=mood==="happy"
+    ? '<path d="M13 38L6 27 3 11M35 38l7-11 3-16" stroke="'+f.body+'" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="3" cy="10" r="3.5" fill="'+f.skin+'"/><circle cx="45" cy="10" r="3.5" fill="'+f.skin+'"/><path d="M3 1v4m-6-1 2 3M45 1v4m6-1-2 3" stroke="#ffe37d" stroke-width="1.7" stroke-linecap="round"/>'
+    : '<path d="M13 36L4 41l11 4m20-9 9 5-11 4" stroke="'+f.body+'" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="45" r="2.8" fill="'+f.skin+'"/><circle cx="33" cy="45" r="2.8" fill="'+f.skin+'"/><path d="m14 19 7 3m6 0 7-3M39 8l4 4m0-4-4 4" stroke="#963343" stroke-width="1.9" stroke-linecap="round"/>';
+   svg.insertAdjacentHTML("beforeend",'<g class="guest-motion">'+drawing+'</g>');
+  }
   return svg;
  }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
@@ -289,18 +320,20 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const playing=mode==="shift",target=playing?"休息中":"開始營業";
   if(!window.confirm("確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。")))return false;
   if(playing){V.stop(state);mode="rest"}else{V.start(state);mode="shift";}
-  selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
+  clearReaction();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
   note(playing?"休息中，不計時。裝盤後可交付評分。":"客人依序從左側排隊，只有正中央正在點餐。");paint();return true;
  }
  $("stallStart").onclick=switchMode;
  if($("freePlay"))$("freePlay").onclick=()=>mode==="shift"&&switchMode();
  function deliverPiece(id,food){
   if(mode!=="shift"||paused||!food||!tray().includes(food))return false;
-  const r=V.deliverPiece(state,id,food);
+  const current=state.orders[0],r=V.deliverPiece(state,id,food);
   if(!r.ok){
    note(r.reason==="flavor"?"這個口味不在此客人的剩餘訂單中，章魚燒已放回裝盤處。":r.reason==="unready"?"這顆尚未煎熟、燒焦，或章魚與調味不符合配方，已放回裝盤處。":"這位客人已離開，章魚燒已放回裝盤處。");
+   if(r.reason!=="inactive"&&current?.id===id)reactGuest(current,"angry",false);
    sfx(210);return false;
   }
+  reactGuest(r.order,"happy",r.done);
   onDelivered?.(r.plates,r);
   if(r.done){save();note(r.order.customer+"的訂單全數交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);}
   else{note("已交付 "+V.recipes[r.flavor].name+" 1 顆；"+r.order.customer+"還要 "+r.left+" 顆。");sfx(540);}
@@ -310,7 +343,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(!state.active||paused)return;
   const orders=state.seq;elapsed+=dt;const ev=V.tick(state,dt);
   if(state.seq>orders)sfx("order");
-  if(ev.length){note(ev.map(o=>o.customer).join("、")+"逾時離開了。");sfx(200)}
+  if(ev.length){if(stage.dataset.guestReactionExit==="false")clearReaction();note(ev.map(o=>o.customer).join("、")+"逾時離開了。");sfx(200)}
   if(elapsed>.12||ev.length){elapsed=0;paint()}
  }
  paint();
