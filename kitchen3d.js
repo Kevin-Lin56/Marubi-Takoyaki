@@ -107,10 +107,52 @@ function sauceTube(path,steps=44,sides=10){
  }
  return m.a;
 }
-const mayoRibbon=sauceTube(t=>{
- const x=(2*t-1)*.77,z=Math.sin(t*TAU*2.35)*.43,y=Math.sqrt(Math.max(.10,1-x*x-z*z));
- return [x,y,z,(.050+.007*Math.sin(t*TAU*3))*Math.min(1,t*38,(1-t)*38)];
-},72);
+// Sample the same cooked mesh used for drawing, not an imaginary flat topping plane.
+const servedSphere=sphere();
+function crustVertex([x,y,z],rough,a){
+ const wave=Math.sin((x*5.2+z*3.3)*1.64+a)*Math.cos(y*9.1-a)+.55*Math.sin(x*16.3-y*8.9+z*11.8+a*1.7);
+ const hollow=Math.max(0,Math.sin(x*10.1+z*7.7+a)*Math.cos(y*9.2-z*8.2+a*.6))**6;
+ const sc=1+rough*(wave*.103+Math.sin(z*4.6+a)*.076-hollow*.102);
+ return [x*sc+rough*.105*(y+.2)*Math.sin(a),y*sc+rough*.069*(z-.17)*Math.cos(a*1.3),z*sc];
+}
+function toppingSurface(group,sx,sy,sz,rough,seed){
+ const bins=Array.from({length:64},()=>[]),bx=1.18*Math.max(sx,sy,sz);
+ const ix=x=>Math.max(0,Math.min(7,Math.floor(4+4*x/bx)));
+ const project=(a,b,c)=>{
+  const [x,y,z]=crustVertex([a,b,c],rough,seed*26);
+  return [group[0]*x*sx+group[4]*y*sy+group[8]*z*sz,
+   group[1]*x*sx+group[5]*y*sy+group[9]*z*sz,group[2]*x*sx+group[6]*y*sy+group[10]*z*sz];
+ };
+ const cache=new Map();
+ function vertex(i){
+  const k=servedSphere.slice(i,i+3).join(",");
+  if(!cache.has(k))cache.set(k,project(...servedSphere.slice(i,i+3)));
+  return cache.get(k);
+ }
+ for(let i=0;i<servedSphere.length;i+=18){
+  const a=vertex(i),b=vertex(i+6),c=vertex(i+12),u=vec(b,a),v=vec(c,a);
+  const det=u[0]*v[2]-u[2]*v[0];
+  if(Math.abs(det)<1e-9)continue;
+  const n=norm(cross(u,v)).map(x=>det>0?-x:x);
+  const patch={a,u,v,det,n};
+  for(let z=ix(Math.min(a[2],b[2],c[2]));z<=ix(Math.max(a[2],b[2],c[2]));z++)
+   for(let x=ix(Math.min(a[0],b[0],c[0]));x<=ix(Math.max(a[0],b[0],c[0]));x++)bins[z*8+x].push(patch);
+ }
+ return (x,z)=>{
+  for(let retry=0;retry<6;retry++){
+   let best=null;
+   for(const {a,u,v,det,n} of bins[ix(z)*8+ix(x)]){
+    const X=x-a[0],Z=z-a[2],s=(X*v[2]-Z*v[0])/det,t=(u[0]*Z-u[2]*X)/det;
+    if(s<-.00001||t<-.00001||s+t>1.00001)continue;
+    const y=a[1]+u[1]*s+v[1]*t;
+    if(!best||y>best.y)best={x:group[12]+x,y,z:group[14]+z,n};
+   }
+   if(best)return {...best,y:best.y+group[13]};
+   x*=.8;z*=.8;
+  }
+  return {x:group[12],y:group[13]+sy,z:group[14],n:[0,1,0]};
+ };
+}
 const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03],[.57,-.11]],20);
 // Sample a soft liquid field in pan space and extract its changing visible boundary.
 const {PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK}=window.Takoyaki;
@@ -447,13 +489,14 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:sphere(),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),mayoRibbon,brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
   return [id,[v,data.length/6]]}));
  ms.spillSurface=[gl.createBuffer(),0];
  ms.mayoStream=[gl.createBuffer(),0];
+ ms.mayoCoat=[gl.createBuffer(),0];
  const mapW=window.Takoyaki.contactWidth,mapH=window.Takoyaki.contactHeight, mapTex=gl.createTexture();
  const mapBytes=new Uint8Array(mapW*mapH*8*4);let mapLast="";
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.uniform1i(loc.contacts,0);
@@ -665,18 +708,37 @@ function initialize(stage,wells,plate){
    draw("ball",0,-.008,0,width,.017*sz,width*.78,tint,.68,14,0,0,{group:seat,skin:gel});
   }
  }
- const finish=(keys,x,y,z,i,doses={},dome=null)=>{
-  for(const key of keys){const c=dressColors[key];if(!c)continue; const extra=Math.log2(doses[key]||1), bulk=1+Math.min(1,extra*.19);
-   if(key==="mayo"&&dome){
-    // Sink the centerline into the dome so the strand adheres instead of floating over it.
-    const [center,sx,sy,sz]=dome;
-    draw("mayoRibbon",x,center+.006,z,sx*.99,sy*.99,sz*.98,c,.54);
-    if(bulk>1.23)draw("mayoRibbon",x+.022,center+.008,z-.020,sx*.91,sy*.99,sz*.85,c,.51);
-   }else if(key==="sauce"||key==="mustard"){
-    let count=13;for(let j=0;j<count;j++){const a=(j-6)/16, b=Math.sin(j*1.85+(key==="sauce"?0:1.8))*.17+(key==="sauce"?-.11:.10);draw("ball",x+a,y+Math.sqrt(Math.max(.3,1-a*a*3-b*b*3))*.10,z+b,.051*bulk,.030*bulk,.046*bulk,c,key==="sauce"?.51:.23)}
-   }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){const a=Math.cos(j*2.40+i)*.33,b=Math.sin(j*2.40+i)*.28;draw(key==="mentaiko"||key==="sesame"?"ball":"chip",x+a,y+.075,z+b,key==="nori"||key==="mentaiko"||key==="sesame"?.041:.10,.047,key==="cheese"?.087:.052,c,.18,0,j,.24)}
+ function immersion(sample,depth){
+  const p=[sample.x,sample.y,sample.z],n=sample.n,A=norm(cross(n,[0,0,1])),B=cross(A,n);
+  const tangent=Math.hypot(...A)>.5?A:[1,0,0],front=Math.hypot(...B)>.5?B:[0,0,1];
+  return [...tangent,0,...n,0,...front,0,...p.map((v,k)=>v-depth*n[k]),1];
+ }
+ function drawSauceTube(id,path,steps,color,gloss){
+  const data=sauceTube(path,steps);
+  gl.bindBuffer(gl.ARRAY_BUFFER,ms[id][0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+  ms[id][1]=data.length/6;current="";
+  draw(id,0,0,0,1,1,1,color,gloss);
+ }
+ function finish(keys,i,doses={},surface,dimensions){
+  const [sx,sz]=dimensions;
+  for(const key of keys){
+   const c=dressColors[key];if(!c)continue;
+   const extra=Math.log2(doses[key]||1),bulk=1+Math.min(1,extra*.19);
+   if(key==="mayo"||key==="sauce"||key==="mustard"){
+    const mayo=key==="mayo",shift=key==="sauce"?-.13:key==="mustard"?.20:.035;
+    drawSauceTube("mayoCoat",t=>{
+     const x=(2*t-1)*.78*sx,z=(Math.sin(t*TAU*(mayo?2.35:1.95)+(mayo?0:1.72))*.35+shift)*sz;
+     const at=surface(x,z),r=(mayo?.021:.016)*bulk*(.87+.13*Math.cos(t*TAU*3))*Math.min(1,t*33,(1-t)*33);
+     return [at.x,at.y,at.z,r];
+    },72,c,mayo?.59:.52);
+   }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){
+    const a=j*2.4+i,reach=.20+.56*Math.sqrt((j+.5)/19),at=surface(Math.cos(a)*reach*sx,Math.sin(a)*reach*sz);
+    const bead=key==="mentaiko"||key==="sesame",thin=key==="nori"||bead;
+    draw(bead?"ball":"chip",0,0,0,thin?.041:.075,.030,key==="cheese"?.069:.042,c,.18,0,j,.02,{group:immersion(at,.006)});
+   }
   }
- };
+ }
+ const toppingCache=new WeakMap();
  const palette={
   oil:{body:[.98,.72,.15],cap:[.19,.41,.29],mark:[.31,.65,.36],mesh:"flask"},
   batter:{body:[.97,.86,.58],cap:[.77,.27,.24],mark:[.97,.91,.69],mesh:"squeeze"},
@@ -1038,6 +1100,7 @@ for(let i=0;i<8;i++){
   draw("board",0,-.56,3.44,3.71,.23,.076,[.84,.55,.28],.57,18);
   draw("board",0,-.56,4.61,3.71,.23,.076,[.88,.62,.34],.58,18);
   for(const x of [-3.62,3.62])draw("board",x,-.55,4.03,.13,.27,.64,[.75,.49,.25],.54,18);
+  const toppingTargets=new Map();
   for(let i=0;i<8;i++){
    const p=pan[i];if(!p.served)continue;const x=(i-3.5)*.86,z=4.02;
    const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin);
@@ -1046,7 +1109,13 @@ for(let i=0;i<8;i++){
    const servedGroup=mult(world(x,-.24+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
    draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row:i,thermal:window.Takoyaki.surfaceToast(p),group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
    for(const it of p.scatter)if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,servedGroup,.76,doughTint(p),p.gel||0);
-   finish(p.dress,x,.067,z,i,p.dressCount,[-.24+(sy-.38)*.48,sx,sy,sz]);
+   if(p.dress.length||effect?.i===i&&effect.kind==="dress"){
+    const k=[q.map(a=>Math.round(a*4000)),sx,sy,sz,p.seed].join("|");
+    let memo=toppingCache.get(p);
+    if(memo?.key!==k){memo={key:k,at:toppingSurface(servedGroup,sx,sy,sz,.32-.22*round,p.seed)};toppingCache.set(p,memo);}
+    toppingTargets.set(i,memo.at);
+    finish(p.dress,i,p.dressCount,memo.at,[sx,sz]);
+   }
    const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
   }
   // Seasoning in flight and on served food depth-test against the same geometry as ingredients.
@@ -1055,9 +1124,10 @@ for(let i=0;i<8;i++){
    const x=(effect.i-3.5)*.86,z=4.02,color=palette[effect.k].body;
    const lift=.92+Math.sin(t*Math.PI)*.20, tilt=-1.88;
    if(!hand?.visible)bottle(effect.k,x+.38,lift,z,.62,tilt);
-   if(effect.k==="mayo"){
+   const surface=toppingTargets.get(effect.i);
+   if(effect.k==="mayo"&&surface){
     const from=mayoSpout||[x+.38-Math.sin(tilt)*.62*.803,lift+Math.cos(tilt)*.62*.803,z];
-    const to=[x+Math.sin(t*TAU*1.6)*.22,.105,z+Math.cos(t*TAU*1.25)*.11];
+    const at=surface(Math.sin(t*TAU*1.6)*.22,Math.cos(t*TAU*1.25)*.11),to=[at.x,at.y,at.z];
     const open=Math.max(.02,Math.min(1,t*8,(1-t)*8));
     const data=sauceTube(u=>{
      const x=from[0]+(to[0]-from[0])*u+.025*Math.sin(u*Math.PI+t*TAU*2)*Math.sin(u*Math.PI);
@@ -1070,7 +1140,8 @@ for(let i=0;i<8;i++){
     draw("mayoStream",0,0,0,1,1,1,dressColors.mayo,.61);
    }else for(let j=0;j<7;j++){
     const a=(t*2.9+j*.13)%1,arc=Math.sin(j*2.14);
-    draw("drop",x+.24*(1-a)+arc*a*.20,.77-a*.76,z+arc*.12,.025,.055,.026,color,.57);
+    const at=surface?.(arc*.20,arc*.12);
+    draw("drop",x+.24*(1-a)+arc*a*.20,.77*(1-a)+(at?.y??.01)*a,z+arc*.12,.025,.055,.026,color,.57);
    }
   }
   const drawFood=(k,x,y,z,rot,size,cook)=>{
