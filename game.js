@@ -26,7 +26,6 @@ const views=pan.map((p,i)=>{
  const d=button("");d.className="serving";d.dataset.i=i;d.addEventListener("click",()=>seasonSlot(i));d.innerHTML='<span class="ball" hidden></span>';plate.append(d);return {b,ball:b.firstChild,plate:d,servedBall:d.firstChild};
 });
 const stage=$("stage"), kitchen=window.Kitchen3D?.initialize(stage,wells,plate);
-if($("renderLabel"))$("renderLabel").textContent=kitchen?"即時 3D":"相容模式";
 let yaw=0, stall, effect=null, drag=null, suppress=null, freeStroke=null;
 const foodGlyph={octo:"🐙",cabbage:"🥬",onion:"🧅",scallion:"🌱"};
 const octoCurve="M19 47c-10-8 0-23 13-17 8 4 9 12 20 14 11 1 18-10 17-24";
@@ -1266,7 +1265,7 @@ function loop(now){
  if(now-paintAt>=115){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
  yaw+=Math.sign(angle-yaw)*Math.min(Math.abs(angle-yaw),Math.max(0.75,Math.abs(angle-yaw)*.2));
 
- if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
+ if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;}
  requestAnimationFrame(loop);
 }
 const orderObserver=new ResizeObserver(alignOrderCard);

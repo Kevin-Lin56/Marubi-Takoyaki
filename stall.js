@@ -342,12 +342,39 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   $("skinPreviewEnd").onclick=endPreview;
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&previewing){e.preventDefault();e.stopImmediatePropagation();endPreview();}},true);
  }
+ let fireTimer=0;
+ function clearFireworks(){
+  clearTimeout(fireTimer);fireTimer=0;
+  const fx=$("comboFireworks");if(!fx)return;
+  fx.hidden=true;fx.replaceChildren();delete fx.dataset.combo;
+ }
+ function celebrate(n){
+  const fx=$("comboFireworks");
+  if(n<2||!fx||typeof window.matchMedia!=="function"||document.hidden)return;
+  clearFireworks();
+  fx.dataset.combo=String(n);fx.hidden=false;
+  const title=document.createElement("strong");title.textContent=n+" 連擊！";fx.append(title);
+  const reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(!reduce){
+   const colors=["#ffda6e","#ff83b8","#75eae6","#c9a6ff","#ff966a"];
+   for(let j=0;j<3;j++){
+    const burst=document.createElement("span");burst.className="combo-burst";burst.style.setProperty("--burst",j);
+    for(let k=0;k<12;k++){
+     const spark=document.createElement("i");const a=k*Math.PI/6+j*.32+n*.18,rad=47+(k%4)*9;
+     spark.style.setProperty("--sx",(Math.cos(a)*rad).toFixed(2)+"px");
+     spark.style.setProperty("--sy",(Math.sin(a)*rad).toFixed(2)+"px");
+     spark.style.setProperty("--spark",colors[(k+j+n)%colors.length]);burst.append(spark);
+    }
+    fx.append(burst);
+   }
+  }
+  fireTimer=setTimeout(clearFireworks,reduce?1150:1550);
+ }
  function paint(){
-  const playing=mode==="shift";$("stallLive").hidden=!playing;clock();wallet();
+  const playing=mode==="shift";$("stallLive").hidden=!playing;clock();wallet();setDisplay("comboCount",String(state.combo));setDisplay("completeCount",String(state.sold));setDisplay("failedCount",String(state.missed));
   $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.guestAcc=playing?state.orders.map(o=>o.accessory).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
   const toggle=$("stallStart");toggle.disabled=false;toggle.textContent=playing?"休息中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
   if($("freePlay"))$("freePlay").hidden=true;
-  if($("stallStats"))$("stallStats").textContent="營收 $"+state.money+" · 連擊 "+state.combo+" · 完成 "+state.sold+" · 逾時 "+state.missed;
   selected=state.orders[0]?.id??0;
   const next=state.orders.map(o=>o.id).join(",");
   if(next!==key){
@@ -384,7 +411,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const playing=mode==="shift",target=playing?"休息中":"開始營業";
   if(!window.confirm("確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。")))return false;
   if(playing){V.stop(state);mode="rest"}else{V.start(state);mode="shift";}
-  clearReaction();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
+  clearReaction();clearFireworks();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
   note(playing?"休息中，不計時。裝盤後可交付評分。":"客人依序從左側排隊，只有正中央正在點餐。");paint();return true;
  }
  $("stallStart").onclick=switchMode;
@@ -399,7 +426,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   }
   reactGuest(r.order,"happy",r.done);
   onDelivered?.(r.plates,r);
-  if(r.done){save();note(r.order.customer+"的訂單全數交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);}
+  if(r.done){save();celebrate(state.combo);note(r.order.customer+"的訂單全數交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);}
   else{note("已交付 "+V.recipes[r.flavor].name+" 1 顆；"+r.order.customer+"還要 "+r.left+" 顆。");sfx(540);}
   paint();return true;
  }

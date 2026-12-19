@@ -317,8 +317,9 @@ function ironPlate(){
   return [[cx+r*Math.cos(a),edge+h,cz+r*Math.sin(a)],norm([-inwards*Math.cos(a),up,-inwards*Math.sin(a)])];
  };
  for(let i=0;i<8;i++){
-  const [x,z]=coord(i), l=i%4===0?-PAN_X:x-1.05, r=i%4===3?PAN_X:x+1.05;
-  const front=i<4?PAN_FRONT:PAN_CZ, back=i<4?PAN_CZ:PAN_BACK;
+  const inner=window.Takoyaki.IRON_RIM[0];
+  const [x,z]=coord(i), l=i%4===0?-inner.x:x-1.05, r=i%4===3?inner.x:x+1.05;
+  const front=i<4?PAN_CZ-inner.z:PAN_CZ, back=i<4?PAN_CZ:PAN_CZ+inner.z;
   const outer=a=>{
    const c=Math.cos(a),d=Math.sin(a), t=Math.min(c>1e-9?(r-x)/c:c<-1e-9?(l-x)/c:Infinity,d>1e-9?(back-z)/d:d<-1e-9?(front-z)/d:Infinity);
    return [x+t*c,edge,z+t*d];
@@ -338,7 +339,7 @@ function ironPlate(){
  }
  const rims=[...window.Takoyaki.IRON_RIM.map(q=>({x:q.x,z:q.z,y:edge+q.h})),{x:PAN_X,z:PAN_Z,y:edge},{x:PAN_X,z:PAN_Z,y:bottom}];
  const boundary=({x,z,y})=>[[-x,y,PAN_CZ-z],[x,y,PAN_CZ-z],[x,y,PAN_CZ+z],[-x,y,PAN_CZ+z]];
- // Cover just the outer strip and leave the cavity lip and collision plane in place.
+ // A single continuous perimeter connects the deck to the raised border, with the wells unchanged.
  for(let n=0;n<rims.length-1;n++){
   const a=boundary(rims[n]),b=boundary(rims[n+1]);
   for(let j=0;j<4;j++)g.quad(a[j],a[(j+1)%4],b[(j+1)%4],b[j]);
@@ -542,6 +543,9 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float hollow=(1.-smoothstep(-.50,.17,W.y))*max(N1.y,0.);
   c*=1.-.31*hollow;
   c+=vec3(grain)+vec3(.07,.072,.075)*pow(1.-max(dot(N1,view),0.),3.);
+  // A satin highlight makes the raised metal rim readable even on dark skins.
+  float liftedRim=smoothstep(.205,.383,W.y);
+  c=mix(c,c*1.12+vec3(.108,.115,.126)*(max(N1.y,0.)*.62+.38),liftedRim);
   float brushed=texture2D(oilTint,(W.xz+vec2(${PAN_X.toFixed(3)},${(-PAN_FRONT).toFixed(3)}))/vec2(${(PAN_X*2).toFixed(3)},${(PAN_Z*2).toFixed(3)})).r*smoothstep(.05,.70,N1.y);
   c=mix(c,c*vec3(1.22,1.08,.57)+vec3(.285,.207,.018),brushed*.76);
   // A thin wet coat has a sharper lantern reflection than the iron underneath.

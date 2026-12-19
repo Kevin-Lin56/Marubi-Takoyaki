@@ -18,12 +18,20 @@ function panLanding(x,z){
 // One elliptical half-sphere for solid and liquid contact, iron mesh and clipping.
 const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
 // Shared bevel profile for the iron mesh, kinetic collisions and height gradient.
-const IRON_RIM=Object.freeze([{x:PAN_X-.17,z:PAN_Z-.17,h:0},{x:PAN_X-.075,z:PAN_Z-.075,h:.062},{x:PAN_X-.025,z:PAN_Z-.025,h:.058},{x:PAN_X,z:PAN_Z,h:.040}].map(Object.freeze));
+const IRON_RIM=Object.freeze([
+ {x:PAN_X-.164,z:PAN_Z-.164,h:0},
+ {x:PAN_X-.125,z:PAN_Z-.125,h:.114},
+ {x:PAN_X-.092,z:PAN_Z-.092,h:.211},
+ {x:PAN_X-.046,z:PAN_Z-.046,h:.218},
+ {x:PAN_X-.019,z:PAN_Z-.019,h:.197},
+ {x:PAN_X,z:PAN_Z,h:.161}
+].map(Object.freeze));
 // Both tools slide on the same working plane; treatment is projected onto their own footprint.
 // Spread the bristle footprint just enough for continuous strokes along the molded lip.
 const BRUSH_AREA_GAIN=1.30,brushLinear=Math.sqrt(BRUSH_AREA_GAIN);
 const BRUSH_SPREAD=Object.freeze({width:1.30*brushLinear*1.12,depth:1.15*brushLinear*1.10});
-const TOOL_PLANE_Y=WELL.lip+Math.max(...IRON_RIM.map(b=>b.h))+.012;
+// Keep the existing fixed-height tool plane independent of the newly raised outer lip.
+const TOOL_PLANE_Y=WELL.lip+.074;
 function toolTouchesPan(x,z,f){
  const ex=Math.abs(f.dz)*f.width+Math.abs(f.dx)*f.depth,ez=Math.abs(f.dx)*f.width+Math.abs(f.dz)*f.depth;
  if(x+ex < -PAN_X||x-ex>PAN_X||z+ez<PAN_FRONT||z-ez>PAN_BACK)return false;
