@@ -93,7 +93,7 @@ function fasciaLayout(left,right,knob,desiredSize){
  const size=Math.max(18,Math.min(58,desiredSize,span*.111));
  const dial=Math.max(left+span*.68,Math.min(right-pad-size*.5-span*.145,knob));
  const end=right-pad,start=left+pad;
- const adviceWidth=Math.max(10,span*.225-pad),thermalWidth=Math.max(10,end-dial-size*.5-3);
+ const adviceWidth=Math.max(10,span*.29-pad),thermalWidth=Math.max(10,end-dial-size*.5-3);
  return {dial,size,start,end,adviceWidth,thermalWidth};
 }
 function wellFloor(r){return WELL.lip-WELL.depth*Math.sqrt(Math.max(0,1-(r/WELL.radius)**2));}

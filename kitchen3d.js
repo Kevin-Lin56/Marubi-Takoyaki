@@ -19,6 +19,17 @@ function box(){
  for(const [p,q,r,s] of [[[0,1,1],[1,1,1],[1,1,0],[0,1,0]],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],[[1,0,0],[0,0,0],[0,1,0],[1,1,0]],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]])b.quad(...[p,q,r,s].map(v=>v.map(x=>x-.5)));
  return b.a;
 }
+// One static mesh and draw call: inset stone faces with a real bevel over recessed grout.
+function tiledFloor(){
+ const m=mesh();
+ for(let i=-7;i<=7;i++)for(let j=-6;j<=6;j++){
+  const ring=(r,y)=>[[-r,-r],[-r,r],[r,r],[r,-r]].map(([x,z])=>[i*2.8+x,y,j*2.8+z]);
+  const face=ring(1.345,.045),bevel=ring(1.381,.012);
+  m.quad(...face);
+  for(let k=0;k<4;k++){const n=(k+1)%4;m.quad(face[k],bevel[k],bevel[n],face[n]);}
+ }
+ return m.a;
+}
 function shadowCard(){
  const b=mesh();b.quad([-1,0,-1],[-1,0,1],[1,0,1],[1,0,-1]);return b.a;
 }
@@ -352,6 +363,20 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   return mix(mix(rand(vec3(i,4.)),rand(vec3(i+vec2(1.,0.),4.)),f.x),mix(rand(vec3(i+vec2(0.,1.),4.)),rand(vec3(i+1.,4.)),f.x),f.y);
  }
  void main(){
+ if(kind==20.0){
+  vec2 q=W.xz, tile=floor(q/2.8+.5);
+  float warp=stoneNoise(q*.59+vec2(3.1,8.4)), cloud=stoneNoise(q*1.52+vec2(6.7,1.2));
+  float line=q.x*.81+q.y*.93+(warp-.5)*2.8+(cloud-.5)*.38;
+  float vein=abs(sin(line*2.5)), ribbon=1.-smoothstep(.032,.185,vein);
+  vec3 normFloor=normalize(N);
+  float relief=.52+.48*max(0.,dot(normFloor,normalize(vec3(-.59,.83,.33))));
+  vec3 marble=mix(base,second,clamp(.2+.45*warp+.20*cloud+(rand(vec3(tile,1.9))-.5)*.32,0.,1.));
+  marble=mix(marble,vec3(.13,.145,.17),ribbon*.43);
+  float nearEdge=max(abs(fract(q.x/2.8+.5)-.5),abs(fract(q.y/2.8+.5)-.5));
+  float contact=exp(-dot(q/vec2(5.8,3.1),q/vec2(5.8,3.1))*1.24);
+  float sheen=pow(max(0.,dot(normFloor,normalize(normalize(eye-W)+normalize(vec3(-.42,.9,.24))))),28.);
+  gl_FragColor=vec4(marble*relief*(1.-contact*.44)*(1.-.19*smoothstep(.47,.496,nearEdge))+vec3(.16,.135,.10)*sheen,1.);return;
+ }
  if(kind==9.0){
   float alpha=(1.0-smoothstep(.05,1.0,dot(L.xz,L.xz)))*gloss;
   gl_FragColor=vec4(base,alpha);return;
@@ -532,7 +557,7 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
@@ -927,7 +952,8 @@ function initialize(stage,wells,plate){
   }
   hitLayout=[w,h,angle,zoom].join(":");
   gl.viewport(0,0,vw,vh);gl.clearColor(.16,.09,.064,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
-  draw("box",0,-1.70,0,38,.15,30,[.09,.12,.18],.36,3);
+  draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
+  draw("tiledFloor",0,-1.64,0,1,1,1,[.33,.36,.41],.67,20,0,0,{second:[.68,.65,.60]});
   draw("box",0,3.15,-8.12,25,9,.40,[.102,.075,.153],.36,8,0,0,{second:[.48,.20,.60]});
   const jewel=[[.105,.27,.33],[.24,.11,.36],[.105,.27,.24],[.31,.13,.28],[.105,.25,.34]];
   const reflection=[[.23,.68,.82],[.65,.40,.90],[.45,.79,.64],[.90,.49,.65],[.39,.58,.86]];
@@ -990,6 +1016,7 @@ function initialize(stage,wells,plate){
   const F=window.Takoyaki.FASCIA;
   draw("board",0,-.285,2.24,F.fire,.21,.10,[.17,.11,.10],.36);
   draw("peg",F.dial,F.rowY,F.rowZ,.40,.14,.40,[.25,.21,.19],.65,0,Math.PI/2,Math.PI/2);
+  const fasciaCenter=x=>[.22,-.66].map(y=>project(x,y,PAN_BACK)[1]).reduce((a,b)=>a+b,0)*.5;
   const stageHeat=stage.querySelector("#stageHeat"),thermal=stage.querySelector("#thermalReading"),advice=stage.querySelector("#heatAdvice"),plated=stage.querySelector("#count");
   const [lx,ly]=project(-F.edge,F.rowY,F.rowZ),[rx,ry]=project(F.edge,F.rowY,F.rowZ),[cx,cy]=project(F.dial,F.rowY,F.rowZ);
   const [cl]=project(F.dial-.34,F.rowY,F.rowZ),[cr]=project(F.dial+.34,F.rowY,F.rowZ);
@@ -1000,9 +1027,9 @@ function initialize(stage,wells,plate){
    stageHeat.style.left=L.dial+"px";stageHeat.style.top=yAt(L.dial)+"px";
    stage.dataset.heatBadgePlacement="iron-fascia";
   }
-  for(const [node,x,space,align] of [[advice,L.start,L.adviceWidth,"left"],[thermal,L.end,L.thermalWidth,"right"]]){
+  for(const [node,x,space,align,edge] of [[advice,L.start,L.adviceWidth,"left",-F.edge],[thermal,L.end,L.thermalWidth,"right",F.edge]]){
    if(!node)continue;
-   node.style.left=x+"px";node.style.top=yAt(x)+"px";
+   node.style.left=x+"px";node.style.top=fasciaCenter(edge)+"px";
    node.style.setProperty("--fascia-slot",space+"px");
    node.dataset.edge=align;node.dataset.compact=String(space<(align==="left"?142:77));
   }

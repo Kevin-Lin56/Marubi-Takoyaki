@@ -390,11 +390,12 @@ const tintCanvas=document.createElement("canvas");
   const left=p.left-r.left,right=p.right-r.left,span=right-left;
   const L=window.Takoyaki.fasciaLayout(left,right,left+span*.76,span*.075);
   const y=p.bottom-r.top+Math.min(18,Math.max(8,span*.028));
+  const fasciaY=stage.querySelector(".pan").getBoundingClientRect().bottom-r.top+3;
   const dial=$("stageHeat");
   dial.style.left=L.dial+"px";dial.style.top=y+"px";
   dial.style.setProperty("--grill-size",L.size+"px");
   for(const [el,x,space,limit] of [[$("heatAdvice"),L.start,L.adviceWidth,142],[$("thermalReading"),L.end,L.thermalWidth,77]]){
-   el.style.left=x+"px";el.style.top=y+"px";el.style.setProperty("--fascia-slot",space+"px");
+   el.style.left=x+"px";el.style.top=fasciaY+"px";el.style.setProperty("--fascia-slot",space+"px");
    el.dataset.compact=String(space<limit);
   }
  }
