@@ -676,7 +676,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 /* v2 kitchen: actual physical tool drag, independent tray slots and a recessed-free dial. */
 .icon-kitchen .scene-ui [hidden],.icon-kitchen .stage-items [hidden]{display:none!important}
 .icon-kitchen .stage-heat .grill-dial{border:1px solid #e6bd88;box-shadow:inset 0 1px 4px #fff9ce80;outline-offset:3px}
-.icon-kitchen #hotbar i{height:calc(30% + 58% * var(--fire,.5));width:clamp(4px,calc(.5vw + .55vw * var(--fire,.5)),13px)}
+.icon-kitchen #hotbar i{height:calc(30% + 116% * var(--fire,.5));width:clamp(4px,calc(.5vw + 1.1vw * var(--fire,.5)),21px)}
 .icon-kitchen .scene-action-stack{gap:7px}
 .icon-kitchen .scene-session,.icon-kitchen .scene-command{gap:6px}
 .icon-kitchen .scene-notices{gap:7px}
@@ -736,3 +736,10 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
  .icon-kitchen .scene-ui .flavor-guide{margin:0}
  .scene-ui .scene-action-stack{justify-self:end;max-width:calc(100% - 99px)}
 }
+
+/* The plating fork lives at the right rail in compatibility mode as well. */
+.icon-kitchen #rightTools{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;min-width:0}
+.icon-kitchen #rightTools button[data-tool=transfer]{display:grid;justify-items:center;padding:2px;gap:2px;touch-action:none}
+.icon-kitchen #rightTools button[data-tool=transfer] .toolname{display:block;font-size:clamp(.6rem,1vw,.79rem);white-space:nowrap;color:#fff3d8}
+.icon-kitchen .scenic-readings #count{transform:translateX(-50%);top:auto}
+.icon-kitchen .stage:not(.webgl3d) #plate{bottom:clamp(30px,6.5%,45px)}

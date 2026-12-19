@@ -892,7 +892,7 @@ function initialize(stage,wells,plate){
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
- const transferDock=[-5.52,-.79,2.86], forkLike=k=>k==="fork"||k==="transfer";
+ const transferDock=[5.52,-.79,2.76], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
  function freeHandPose(kind,x,y,facing=1,using=false,pan=null){
@@ -976,15 +976,17 @@ function initialize(stage,wells,plate){
  const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69]:[5.25+(i%2)*2.39,-4.36+Math.floor((i%4)/2)*1.69];
  function fireBank(heat,now){
   const h=Math.pow(Math.max(0,Math.min(1,heat/(window.Takoyaki.MAX_HEAT||250))),.66);
+  const span=2*h;
   canvas.dataset.fireScale=h.toFixed(4);
+  canvas.dataset.fireHeight=h>0?(.031+.115*span).toFixed(4):"0.0000";
   if(h<=0)return;
   const phase=reduce.matches?0:now/170;
   for(let i=-2;i<=2;i++){
    const k=Math.abs(i), sway=Math.sin(phase+k*.85)*Math.sign(i),pulse=Math.sin(phase*1.19+k*.67);
-   const x=i*.60+sway*(.014+.036*h),y=-.355+.053*h+(pulse+1)*.006,z=2.37;
+   const x=i*.60+sway*(.014+.036*h),y=-.355+.053*span+(pulse+1)*.006,z=2.37;
    const tone=[.98,.31+.16*h,.075];
-   draw("fireGlyph",x,y,z,.041+h*.069,.031+.115*h+.007*pulse,1,tone,.30,22,0,-sway*.26);
-   draw("fireGlyph",x,y-.023,z+.003,.024+.044*h,.014+.075*h,1,[1,.81,.30],.34,22,0,-sway*.22);
+   draw("fireGlyph",x,y,z,.041+span*.069,.031+.115*span+.007*pulse,1,tone,.30,22,0,-sway*.26);
+   draw("fireGlyph",x,y-.023,z+.003,.024+.044*span,.014+.075*span,1,[1,.81,.30],.34,22,0,-sway*.22);
   }
  }
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
@@ -1013,7 +1015,7 @@ function initialize(stage,wells,plate){
   for(let attempt=0;attempt<15;attempt++){
    cam=[Math.sin(deg)*dist*.68,dist*.60,Math.cos(deg)*dist*.78];
    proj=mult(projection(aspect),look(cam,[0,.47,.43]));
-   if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=12&&x<=w-12&&y>=10&&y<=h-17;}))break;
+   if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=12&&x<=w-12&&y>=10&&y<=h-17;})&&[...[-3.71,0,3.71]].every(x=>project(x,-.78,4.74)[1]<=h-34))break;
    dist*=1.058;
   }
   hitLayout=[w,h,angle,zoom].join(":");
@@ -1068,7 +1070,7 @@ function initialize(stage,wells,plate){
   const shadeAt=(x,z,w,d,strength,angle=0)=>draw("shade",x,-.916,z,w,1,d,[.027,.039,.049],strength,9,angle);
   shadeAt(.07,.14,5.30,2.93,.55);shadeAt(.34,.49,4.75,2.42,.26);
   shadeAt(.20,4.18,4.35,.95,.51);
-  if(hand?.kind!=="transfer")shadeAt(transferDock[0],transferDock[2],.89,.37,.42,-.7);
+  if(hand?.kind!=="transfer")shadeAt(transferDock[0],transferDock[2],.89,.37,.42,.7);
   for(let i=0;i<4;i++){const [x,z]=stockSpot(i);shadeAt(x+.10,z+.12,1.09,.94,.58);}
   for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i]||liftedSeasoning===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
   if(hand?.kind!=="batter")shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(hand?.kind!=="oil")shadeAt(7.97,1.20,.83,.68,.62);
@@ -1100,8 +1102,9 @@ function initialize(stage,wells,plate){
    node.dataset.edge=align;node.dataset.compact=String(space<(align==="left"?142:77));
   }
   if(plated){
-   const [x,y]=project(0,-.49,4.61);
-   plated.style.left=x+"px";plated.style.top=y+"px";
+   const [x]=project(0,-.78,4.74), edge=Math.max(...[-3.71,0,3.71].map(u=>project(u,-.78,4.74)[1]));
+   plated.style.left=x+"px";plated.style.top=(edge+7)+"px";
+   plated.dataset.trayEdge=edge.toFixed(2);
   }
   fireBank(heat,now);
 
@@ -1360,7 +1363,7 @@ for(let i=0;i<8;i++){
    });
   }
   if(stage.querySelector("#nearbyStock [data-tool=transfer]"))withHit("[data-tool=transfer]",()=>{
-   if(hand?.kind!=="transfer")forkModel(world(...transferDock,forkScale,forkScale,forkScale,forkYaw(-1),Math.PI/2),"all",true);
+   if(hand?.kind!=="transfer")forkModel(world(...transferDock,forkScale,forkScale,forkScale,forkYaw(1),Math.PI/2),"all",true);
   });
   withHit("[data-scene-clean]",()=>{
    if(hand?.kind!=="clean")scraperModel(world(...scraperDock,1,1,1,scraperYaw));
