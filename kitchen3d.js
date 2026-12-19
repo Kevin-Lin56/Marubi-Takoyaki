@@ -976,6 +976,7 @@ function initialize(stage,wells,plate){
  const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69]:[5.25+(i%2)*2.39,-4.36+Math.floor((i%4)/2)*1.69];
  function fireBank(heat,now){
   const h=Math.pow(Math.max(0,Math.min(1,heat/(window.Takoyaki.MAX_HEAT||250))),.66);
+  canvas.dataset.fireScale=h.toFixed(4);
   if(h<=0)return;
   const phase=reduce.matches?0:now/170;
   for(let i=-2;i<=2;i++){
