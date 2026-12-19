@@ -87,10 +87,10 @@ function contactSupport(pan,x,z,foot){
  return h;
 }
 // Fit the text and dial inside the projected front face in both renderers.
-const FASCIA=Object.freeze({edge:4.22,fire:2.16,dial:2.20,rowY:-.36,rowZ:2.35});
+const FASCIA=Object.freeze({edge:4.22,fire:2.16,dial:2.20,rowY:-.285,rowZ:2.34,fireDepth:2.24});
 function fasciaLayout(left,right,knob,desiredSize){
  const span=Math.max(1,right-left),pad=Math.max(2,Math.min(10,span*.027));
- const size=Math.max(18,Math.min(58,desiredSize,span*.111));
+ const size=Math.max(22,Math.min(58,desiredSize,span*.111));
  const dial=Math.max(left+span*.68,Math.min(right-pad-size*.5-span*.145,knob));
  const end=right-pad,start=left+pad;
  const adviceWidth=Math.max(10,span*.29-pad),thermalWidth=Math.max(10,end-dial-size*.5-3);

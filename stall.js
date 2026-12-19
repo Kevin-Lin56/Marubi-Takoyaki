@@ -167,7 +167,21 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const counts={};for(const k of o.flavors)counts[k]=(counts[k]||0)+1;
   return Object.entries(counts).map(([k,n])=>V.recipes[k].name+" × "+n).join("、");
  };
- $("menuCards").replaceChildren(...Object.values(V.recipes).map(r=>{const box=document.createElement("div");const strong=document.createElement("strong"),small=document.createElement("small");strong.textContent=r.icon+" "+r.name;small.textContent=dish(r);box.append(strong,small);return box}));
+ // Original small vector icons based on the pictured seaweed sheets and creamy mustard.
+ const recipeIcons={
+  sea:'<path d="M3 9l14-5 5 12-14 5z" fill="#193f2c" stroke="#6d9a51"/><path d="M2 6l15-4 5 12-15 5z" fill="#365e2f" stroke="#a1bf6e"/><path d="m5 8 3 1 2-2 3 1 3-2m-9 7 4-3 2 1 4-3 2 2m-9 5 3-2 3 1 2-2" fill="none" stroke="#91b462" stroke-width=".8"/>',
+  hot:'<path d="M4 11h16l-1.8 8.2A3 3 0 0 1 15.3 22H8.7a3 3 0 0 1-2.9-2.8z" fill="#c38c2e" stroke="#f0c66d"/><ellipse cx="12" cy="11" rx="8" ry="3.6" fill="#fff095" stroke="#eabb50"/><path d="M12 9.7c-.8-1.2 1-3 2.5-3.8L21 1.9l1.1 1.5-5.8 5.2c-1.4 1.6-3.4 2.2-4.3 1.1z" fill="#ededdf"/><path d="M12.5 9.5c-.5-1 .9-2.8 2.3-3.2 1.7-.5 3 .6 2.3 1.6-1.1 1.7-3.7 2.6-4.6 1.6z" fill="#ffe078"/>'
+ };
+ function recipeIcon(id,r){
+  const el=document.createElement("i");el.className="recipe-icon";el.setAttribute("aria-hidden","true");
+  if(recipeIcons[id])el.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+recipeIcons[id]+'</svg>';
+  else el.textContent=r.icon;
+  return el;
+ }
+ $("menuCards").replaceChildren(...Object.entries(V.recipes).map(([id,r])=>{
+  const row=document.createElement("div"),name=document.createElement("strong"),description=document.createElement("small");
+  row.dataset.recipe=id;name.textContent=r.name;description.textContent=dish(r);row.append(recipeIcon(id,r),name,description);return row;
+ }));
  const vegButtons=api.veg.map(k=>{const b=button("");b.dataset.prep=k;b.onclick=()=>{const n=api.cut(state,k);if(n){note(labels[k]+"切好了，已備妥 "+n+" 份。");sfx(510)}else{note("正在切"+labels[k]+"，再按 "+(3-state.cuts[k])+" 下。");sfx(275)}paint()};$("prepButtons")?.append(b);return b});
  const upgradeButtons=Object.keys(api.upgrades).map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
  function paint(){

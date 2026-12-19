@@ -1083,7 +1083,7 @@ function initialize(stage,wells,plate){
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
   draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   const F=window.Takoyaki.FASCIA;
-  draw("board",0,-.285,2.24,F.fire,.21,.10,[.17,.11,.10],.36);
+  draw("board",0,F.rowY,F.fireDepth,F.fire,.21,.10,[.17,.11,.10],.36);
   const fasciaCenter=x=>[.22,-.66].map(y=>project(x,y,PAN_BACK)[1]).reduce((a,b)=>a+b,0)*.5;
   const stageHeat=stage.querySelector("#stageHeat"),thermal=stage.querySelector("#thermalReading"),advice=stage.querySelector("#heatAdvice"),plated=stage.querySelector("#count");
   const [lx,ly]=project(-F.edge,F.rowY,F.rowZ),[rx,ry]=project(F.edge,F.rowY,F.rowZ),[cx,cy]=project(F.dial,F.rowY,F.rowZ);
@@ -1094,6 +1094,7 @@ function initialize(stage,wells,plate){
    stageHeat.style.setProperty("--grill-size",L.size+"px");
    stageHeat.style.left=L.dial+"px";stageHeat.style.top=yAt(L.dial)+"px";
    stage.dataset.heatBadgePlacement="iron-fascia";
+   stageHeat.dataset.fireLineY=yAt(L.dial).toFixed(3);
   }
   for(const [node,x,space,align,edge] of [[advice,L.start,L.adviceWidth,"left",-F.edge],[thermal,L.end,L.thermalWidth,"right",F.edge]]){
    if(!node)continue;

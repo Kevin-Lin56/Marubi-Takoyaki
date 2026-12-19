@@ -743,3 +743,34 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen #rightTools button[data-tool=transfer] .toolname{display:block;font-size:clamp(.6rem,1vw,.79rem);white-space:nowrap;color:#fff3d8}
 .icon-kitchen .scenic-readings #count{transform:translateX(-50%);top:auto}
 .icon-kitchen .stage:not(.webgl3d) #plate{bottom:clamp(30px,6.5%,45px)}
+
+/* Compact recipe key: icon, name and recipe share one baseline and never wrap. */
+.flavor-guide .menu-cards{grid-template-columns:minmax(0,1fr);width:max-content;max-width:calc(100vw - 34px);max-height:none;overflow:visible;font-size:clamp(9px,2.65vw,13px)}
+.flavor-guide .menu-cards>div{display:grid;grid-template-columns:1.25em 4.3em minmax(0,1fr);align-items:center;gap:.38em;padding:4px 5px}
+.flavor-guide .menu-cards strong,.flavor-guide .menu-cards small{margin:0;font-size:inherit;line-height:1.2;white-space:nowrap}
+.flavor-guide .recipe-icon{display:block;font-style:normal;width:1.25em;height:1.25em;text-align:center;line-height:1.25}
+.flavor-guide .recipe-icon svg{display:block;width:100%;height:100%}
+
+/* Raised brass dial: bevel and sidewall stay on the flame rail's centerline. */
+.icon-kitchen .stage-heat .grill-dial{
+ position:relative;isolation:isolate;border:1px solid #e5bc83;
+ background:radial-gradient(ellipse at 28% 18%,#fff1cc 0%,#ddaa68 24%,#bd8046 57%,#8b5331 84%,#a57245 100%);
+ box-shadow:0 2px 0 #8b532e,0 4px 0 #664126,0 6px 8px #1c0d09b0,inset 1px 2px 2px #fff3ce,inset -2px -3px 3px #6d3b2980;
+}
+.icon-kitchen .stage-heat .grill-dial::before{
+ content:"";position:absolute;inset:13%;border-radius:50%;pointer-events:none;
+ background:radial-gradient(ellipse at 30% 19%,#ffefd1,#e1ac71 40%,#a66d43 81%,#815032);
+ box-shadow:inset 0 1px 1px #fff0cbb0,inset 0 -2px 2px #62361891,0 1px 1px #5d3827c2;
+}
+.icon-kitchen .stage-heat .grill-dial>span{z-index:1}
+.icon-kitchen .stage:not(.webgl3d) #hotbar{isolation:isolate;align-items:center}
+.icon-kitchen .stage:not(.webgl3d) #hotbar::before{
+ content:"";position:absolute;z-index:-1;left:0;right:0;top:50%;height:clamp(5px,.9vw,11px);transform:translateY(-50%);
+ border-radius:3px;background:linear-gradient(#543521,#2b180f 72%);box-shadow:inset 0 1px 1px #735038,0 1px 2px #12090596;
+}
+.icon-kitchen #hotbar[data-lit=false] i{visibility:hidden}
+.icon-kitchen #hotbar[data-lit=true] i{opacity:calc(.58 + .42 * var(--fire,.5))}
+.icon-kitchen .stage .stage-heat #grillDial{
+ width:var(--grill-size,44px);height:var(--grill-size,44px);
+ min-width:0;min-height:0;max-width:none;max-height:none;flex:none;
+}

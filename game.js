@@ -174,7 +174,7 @@ function setHeat(i){
   control.setAttribute("aria-valuenow",c);control.setAttribute("aria-valuetext","設定 "+c+" 攝氏度，"+name);
  }
  dialPreview(c,false);$("heatText").textContent=name;
- $("hotbar").hidden=c===0;$("hotbar").style.opacity=.30+.70*fraction;stage.style.setProperty("--fire",fraction);
+ $("hotbar").dataset.lit=String(c>0);stage.style.setProperty("--fire",fraction);
 }
 function setTheme(t){if(!themeItems.some(it=>it[0]===t))t="blue";document.body.dataset.theme=t;persist("theme",t);for(const b of $("themeList").children)b.setAttribute("aria-pressed",b.dataset.theme===t)}
 for(const [id,title,color] of themeItems){const b=button(title);b.dataset.theme=id;const sw=document.createElement("i");sw.className="swatch";sw.style.setProperty("--sw",color);b.prepend(sw);b.onclick=()=>{setTheme(id);$("themes").open=false;$("themes").querySelector("summary").focus()};$("themeList").append(b)}
@@ -399,12 +399,12 @@ const tintCanvas=document.createElement("canvas");
   if(p.width<10)return;
   const left=p.left-r.left,right=p.right-r.left,span=right-left;
   const L=window.Takoyaki.fasciaLayout(left,right,left+span*.76,span*.075);
-  const y=p.bottom-r.top+Math.min(18,Math.max(8,span*.028));
+  const fire=$("hotbar").getBoundingClientRect(), y=fire.top+fire.height/2-r.top;
   const tray=plate.getBoundingClientRect(),count=$("count");
   count.style.left=(tray.left-r.left+tray.width/2)+"px";count.style.top=(tray.bottom-r.top+7)+"px";
   const fasciaY=stage.querySelector(".pan").getBoundingClientRect().bottom-r.top+3;
   const dial=$("stageHeat");
-  dial.style.left=L.dial+"px";dial.style.top=y+"px";
+  dial.style.left=L.dial+"px";dial.style.top=y+"px";dial.dataset.fireLineY=y.toFixed(3);
   dial.style.setProperty("--grill-size",L.size+"px");
   for(const [el,x,space,limit] of [[$("heatAdvice"),L.start,L.adviceWidth,142],[$("thermalReading"),L.end,L.thermalWidth,77]]){
    el.style.left=x+"px";el.style.top=fasciaY+"px";el.style.setProperty("--fascia-slot",space+"px");
