@@ -41,7 +41,7 @@ function stockArt(key){const span=document.createElement("span");span.className=
 const propGlyph={oil:"🫗",batter:"🥛",sauce:"🍶",mayo:"🥚",nori:"🌿",bonito:"🐟",mustard:"🌕",cheese:"🧀",mentaiko:"🟠",sesame:"◌"};
 function oilArt(){
  const a=document.createElement("span");a.className="oil-art";a.setAttribute("aria-hidden","true");
- a.innerHTML='<svg viewBox="0 0 48 60" aria-hidden="true"><path d="M14 4h20q4 0 4 4v26H10V8q0-4 4-4" fill="#261e1c" stroke="#513d34" stroke-width="2"/><path d="M14 7v23M17 7v10" stroke="#846c5a" stroke-width="2" stroke-linecap="round"/><rect x="8" y="31" width="32" height="8" rx="3" fill="#362a24"/><circle cx="28" cy="24" r="2.2" fill="#d9dbd7"/><path d="M11 39h26l5 16q-18 4-36 0Z" fill="#f0dfb8" stroke="#b99d78"/>'+Array.from({length:21},(_,i)=>'<path d="M'+(11+i*1.30)+' 39 Q'+(9+i*1.50)+' 48 '+(6+i*1.80)+' '+(55+Math.sin(i*2)*1.4)+'" stroke="'+(i%3===0?"#9d754b":"#b69a6b")+'" stroke-width=".58" stroke-linecap="round" fill="none"/>').join("")+'</svg>';return a;
+ a.innerHTML='<svg viewBox="0 0 48 60" aria-hidden="true"><path d="M14 4h20q4 0 4 4v26H10V8q0-4 4-4" fill="#261e1c" stroke="#513d34" stroke-width="2"/><path d="M14 7v23M17 7v10" stroke="#846c5a" stroke-width="2" stroke-linecap="round"/><rect x="8" y="31" width="32" height="8" rx="3" fill="#362a24"/><circle cx="28" cy="24" r="2.2" fill="#d9dbd7"/><path d="M11 39h26l10.4 16q-23.4 4-46.8 0Z" fill="#f0dfb8" stroke="#b99d78"/>'+Array.from({length:21},(_,i)=>'<path d="M'+(11+i*1.30)+' 39 Q'+(6+i*1.80)+' 48 '+(.6+i*2.34)+' '+(55+Math.sin(i*2)*1.4)+'" stroke="'+(i%3===0?"#9d754b":"#b69a6b")+'" stroke-width=".58" stroke-linecap="round" fill="none"/>').join("")+'</svg>';return a;
 }
 function needleIcon(){
  const span=document.createElement("span");span.className="needle-icon";span.setAttribute("aria-hidden","true");
@@ -350,12 +350,15 @@ function colors(ball,heat,raw,char=0){const q=Math.max(0,Math.min(23,heat));cons
 function contactCSS(ball,p){
  // CSS fallback samples the center of the surface now facing the viewer.
  const bands=p.contactMap, W=40, H=22;
- const x=rotateQ([0,1,0],p.visualOrientation||p.orientation||fromSpin(p.spin))[1];
- const i=Math.max(0,Math.min(H-1,Math.round(Math.acos(Math.max(-1,Math.min(1,x)))/Math.PI*(H-1))));
- const brow=(bands?.[i*W+Math.floor(W/2)]||0)*window.Takoyaki.surfaceToast(p);
- ball.style.setProperty("--zone-core","hsl("+(46-25*brow)+" 82% "+(90-63*brow)+"%)");
- ball.style.setProperty("--zone-shoulder","hsl("+(42-26*brow)+" 78% "+(83-62*brow)+"%)");
- ball.style.setProperty("--zone-rim","hsl("+(37-21*brow)+" 73% "+(70-54*brow)+"%)");
+ const q=rotateQ([0,.82,.57],p.visualOrientation||p.orientation||fromSpin(p.spin),true);
+ const i=Math.max(0,Math.min(H-1,Math.floor(Math.acos(Math.max(-1,Math.min(1,q[1])))/Math.PI*H)));
+ const j=(Math.floor((Math.atan2(q[2],q[0])/(2*Math.PI)+.5)*W)+W)%W;
+ const value=bands?.[i*W+j]||0, toasted=window.Takoyaki.surfaceToast(p);
+ const brow=Math.max(value*toasted,value>.82?(value-.82)/.18:0);
+ ball.style.setProperty("--zone-core","hsl("+(46-23*brow)+" "+(82-54*brow)+"% "+(90-75*brow)+"%)");
+ ball.style.setProperty("--zone-shoulder","hsl("+(42-19*brow)+" "+(78-51*brow)+"% "+(83-73*brow)+"%)");
+ ball.style.setProperty("--zone-rim","hsl("+(37-14*brow)+" "+(73-50*brow)+"% "+(70-62*brow)+"%)");
+ ball.classList.toggle("charred",brow>.92);
 }
 const tintCanvas=document.createElement("canvas");
  tintCanvas.className="iron-tint";tintCanvas.setAttribute("aria-hidden","true");
@@ -585,7 +588,7 @@ function heldKind(spec){return spec.kind==="dress"?spec.value||condiment.value:s
 function showPickup(spec,x,y,work){
  if(containerTool(spec.kind)){
   const kind=heldKind(spec), visible=handModel(kind,x,y,work);
-  ghost.hidden=visible;ghost.dataset.toolKind=kind;ghost.dataset.shape="held-bottle";ghost.dataset.action=kind==="oil"?"pour":(handBottle?.inside?"pour":"hold");
+  ghost.hidden=visible;ghost.dataset.toolKind=kind;ghost.dataset.shape="held-bottle";ghost.dataset.action=kind==="oil"?"hold":(handBottle?.inside?"pour":"hold");
   ghost.style.left=x+"px";ghost.style.top=y+"px";
   let art=ghost.querySelector(".held-bottle");
   if(!art){art=document.createElement("span");art.className="held-bottle";ghost.append(art);}
@@ -738,9 +741,12 @@ function panPoint(x,y,source){
  return {x:(x-b.left)/b.width*2*PAN_X-PAN_X,z:(y-b.top)/b.height*2*PAN_Z+PAN_FRONT};
 }
 function fallbackHead(kind,x,y){
- const blade=kind==="clean",[bx,by]=blade?[x-30,y-3]:[x-4,y+24];
+ const blade=kind==="clean",[bx,by]=blade?[x-30,y-3]:[x+.5,y+22];
  const p=panPoint(bx,by,document.elementFromPoint(bx,by));if(!p)return null;
- return {...p,foot:blade?{dx:1,dz:0,width:.27,depth:.10,blade:true}:{dx:0,dz:1,width:.20,depth:.090}};
+ if(blade)return {...p,foot:{dx:1,dz:0,width:.27,depth:.10,blade:true}};
+ const b=$("wells").getBoundingClientRect(),{PAN_X,PAN_Z}=window.Takoyaki;
+ // Map the visible bristle tip width (38 px) to the CSS fallback pan.
+ return {...p,foot:{dx:0,dz:1,width:19*2*PAN_X/b.width,depth:4*2*PAN_Z/b.height}};
 }
 function interpolateFoot(a,b,t){
  if(!b.foot||!a.foot||!Number.isFinite(a.foot.y)||!Number.isFinite(b.foot.y))return b.foot;

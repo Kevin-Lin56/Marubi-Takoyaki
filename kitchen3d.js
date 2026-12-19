@@ -91,13 +91,13 @@ function lathe(profile,k=60,normals=true){
 }
 // Thin independent fibers taper and fan out from the ferrule. Two meshes keep draw cost constant.
 function brushFibers(group){
- const m=mesh(),sides=5,rows=3,cols=17;
+ const m=mesh(),sides=5,rows=3,cols=21,{width,depth}=window.Takoyaki.BRUSH_SPREAD;
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   if((i+j)%2!==group)continue;
   const u=(i-(cols-1)/2)/((cols-1)/2),v=j-1;
   const h=.58+.028*Math.sin(i*4.49+j*2.7)+.009*Math.cos(i*1.43),a=.0056+(i%3)*.0012;
-  const pt=(k,t)=>{const q=TAU*k/sides,r=a*(1-.34*t);return [u*(.103+.038*t*t)+r*Math.cos(q),.385+(h-.385)*t,v*(.038+.012*t)+r*Math.sin(q)]};
-  for(let k=0;k<sides;k++){m.quad(pt(k,0),pt(k,1),pt(k+1,1),pt(k+1,0));m.triangle(pt(k,1),[u*.141,h,v*.050],pt(k+1,1));}
+  const pt=(k,t)=>{const q=TAU*k/sides,r=a*(1-.34*t);return [u*(.103+(.141*width-.103)*t*t)+r*Math.cos(q),.385+(h-.385)*t,v*(.038+(.050*depth-.038)*t)+r*Math.sin(q)]};
+  for(let k=0;k<sides;k++){m.quad(pt(k,0),pt(k,1),pt(k+1,1),pt(k+1,0));m.triangle(pt(k,1),[u*.141*width,h,v*.050*depth],pt(k+1,1));}
  }
  return m.a;
 }
@@ -366,15 +366,17 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   if(y< -1.||length(W.xz-vec2(x,z))>max(0.,r-.005))discard;
  }
  vec3 N1=normalize(N);vec3 key=normalize(vec3(-0.55,0.9,0.54));vec3 rim=normalize(vec3(0.53,0.2,-0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
+ float toastedCrust=0.;
  if(thermal>.001){
   vec3 dir=normalize(L);
   float u=atan(dir.z,dir.x)/6.2831853+.5;
   float v=acos(clamp(dir.y,-1.,1.))/3.14159265;
   float crust=texture2D(contacts,vec2(u,(contactRow*22.+clamp(v*22.,.5,21.5))/176.)).r;
   crust=clamp(crust+(tex-.49)*crust*.09,0.,1.);
-  vec3 cream=vec3(1.,.91,.63), gold=vec3(.95,.60,.24), toast=vec3(.54,.29,.105), dark=vec3(.075,.052,.039);
+  toastedCrust=crust;
+  vec3 cream=vec3(1.,.91,.63), gold=vec3(1.,.64,.25), toast=vec3(.57,.29,.093), dark=vec3(.058,.038,.025);
   material=mix(cream,gold,smoothstep(.045,.39,crust));material=mix(material,toast,smoothstep(.69,.96,crust));material=mix(material,dark,smoothstep(.92,1.0,crust));
-  if(kind==14.0)material=mix(base,material,smoothstep(.08,.86,crust)*thermal);
+  if(kind==14.0)material=mix(base,material,smoothstep(.08,.86,crust)*max(thermal,smoothstep(.78,.96,crust)));
  }
  vec3 c=material*(shade+(tex-.5)*0.075);if(kind==1.0){c*=0.86+.14*sin(W.x*4.0+sin(W.z*2.4)+sin(W.x*41.0)*.28);c+=vec3(.025,.010,0.0)*(tex-.5);} if(kind==2.0){float p=rand(floor(L*25.0));c*=.88+.23*p; c-=max(p-.83,0.0)*vec3(.65,.49,.28); c+=material*max(L.y,0.0)*.09;}if(kind==6.0){
   vec3 cell=floor(L*30.0);
@@ -410,6 +412,15 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
    float grit=dot(weights,vec3(stoneNoise(W.zy*68.),stoneNoise(W.xz*68.),stoneNoise(W.xy*68.)));
    float pores=pow(max(0.,grit-.47)*1.82,3.);
    c*=mix(.975+.05*cloud, .92+.17*cloud-.18*pores,skinUp);
+   if(kind==14.0){
+    // Thin cooking-oil sheen on a golden bubbly crust; carbonized contact patches stay matte.
+    float black=smoothstep(.78,.98,toastedCrust);
+    float coat=skinUp*(1.-black), speck=smoothstep(.49,.84,grit);
+    vec3 halfV=normalize(key+view);
+    float broad=pow(max(0.,dot(halfV,N1)),16.), glossy=pow(max(0.,dot(halfV,N1)),72.);
+    c+=vec3(.99,.74,.36)*coat*(.105*broad+.18*glossy*(.80+.20*speck)+.13*edge);
+    c*=1.-black*.16;
+   }
    // Gel changes gloss and pore contrast, never the hue of the batter base.
   }
   if(kind==12.0)c=mix(c,material*(.58+.42*shade),.43);
@@ -642,7 +653,7 @@ function initialize(stage,wells,plate){
    const gy=window.Takoyaki.TOOL_PLANE_Y-up[1]*.58*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
    const org=[g.x,gy,g.z],tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect();
    const K=window.Takoyaki,len=Math.hypot(front[0],front[2])||1;
-   const dims={dx:front[0]/len,dz:front[2]/len,width:.146*size,depth:.067*size};
+   const dims={dx:front[0]/len,dz:front[2]/len,width:.146*size*K.BRUSH_SPREAD.width,depth:.067*size*K.BRUSH_SPREAD.depth};
    const contact=K.toolTouchesPan(tip[0],tip[2],dims);
    const [bx,by]=project(...tip);
    const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...org,1];

@@ -653,3 +653,10 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .scenic-readings [data-compact=true] .front-name{display:block}
 .icon-kitchen .scenic-readings :is(#heatAdvice,#thermalReading)[data-compact=true]{font-size:clamp(.48rem,1.78vw,.63rem)}
 .icon-kitchen .scenic-readings .front-number{white-space:normal;font-variant-numeric:tabular-nums}
+
+/* Soft oil highlights, with reduced shine on cooked contact scars. */
+.icon-kitchen .stage:not(.webgl3d) .ball:not(.raw):not(.charred){
+ background:radial-gradient(ellipse at 31% 21%,#ffe7af63 0%,#ffdba629 13%,transparent 39%),radial-gradient(ellipse at 42% 34%,var(--zone-core,var(--top)),var(--zone-shoulder,var(--mid)) 56%,var(--zone-rim,var(--bottom)) 92%);
+ box-shadow:0 5px 9px #0009,inset -3px -7px 10px #4b190d72,inset 1px 2px 3px #ffe7a65e;
+}
+.icon-kitchen .stage:not(.webgl3d) .ball.charred{background:radial-gradient(ellipse at 42% 34%,var(--zone-core,#372013),var(--zone-shoulder,#29170f) 57%,var(--zone-rim,#160d09) 92%);box-shadow:0 5px 9px #0009,inset -1px -3px 7px #10090878}

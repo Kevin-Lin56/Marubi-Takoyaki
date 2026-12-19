@@ -20,6 +20,7 @@ const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
 // Shared bevel profile for the iron mesh, kinetic collisions and height gradient.
 const IRON_RIM=Object.freeze([{x:PAN_X-.17,z:PAN_Z-.17,h:0},{x:PAN_X-.075,z:PAN_Z-.075,h:.062},{x:PAN_X-.025,z:PAN_Z-.025,h:.058},{x:PAN_X,z:PAN_Z,h:.040}].map(Object.freeze));
 // Both tools slide on the same working plane; treatment is projected onto their own footprint.
+const BRUSH_SPREAD=Object.freeze({width:1.30,depth:1.15});
 const TOOL_PLANE_Y=WELL.lip+Math.max(...IRON_RIM.map(b=>b.h))+.012;
 function toolTouchesPan(x,z,f){
  const ex=Math.abs(f.dz)*f.width+Math.abs(f.dx)*f.depth,ez=Math.abs(f.dx)*f.width+Math.abs(f.dz)*f.depth;
@@ -456,8 +457,8 @@ const sphereSamples=Array.from({length:contactCount},(_,i)=>{
  return [Math.cos(u)*s,Math.cos(v),Math.sin(u)*s];
 });
 // Keep doneness separate from slow, dry high-temperature scorching.
-const scorchPower=t=>t<70?0:Math.pow(clamp((t-69)/181,0,1),3.35);
-const SCORCH_DOSE=10.8;
+const scorchPower=t=>t<70?0:Math.pow(clamp((t-69)/181,0,1),3.25);
+const SCORCH_DOSE=10.1;
 function doughTick(p,dt){
  const mass=.66+p.batter*.88;
  const contactIndex=p.side, away=1-contactIndex;
@@ -476,8 +477,8 @@ function doughTick(p,dt){
  const warmRate=dt*.187*(.56+.44*(p.gel||0))*heatTint*(.17+.83*(1-wet));
  const burntFor=p.sustainedChar?.[contactIndex]||0;
  const goldCeiling=.60+.14*dryPower;
- const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/6.1));
- const rate=hasChar?dt*dryPower*.128:warmRate;
+ const darkCeiling=goldCeiling+(1-goldCeiling)*(1-Math.exp(-burntFor/5.75));
+ const rate=hasChar?dt*dryPower*.143:warmRate;
  const crustLimit=hasChar?darkCeiling:goldCeiling;
  if(!rate)return; // never darken away from iron, even if heat diffuses there
  const [nx,ny,nz]=rotateQ([0,-1,0],p.orientation||fromSpin(p.spin),true);
@@ -531,31 +532,40 @@ function heatTick(pan,level,dt,stable){
   p.roundness=approach(p.roundness||0,roundTarget,dt,1.18-.40*gel);
   p.form=approach(p.form||0,targetForm,dt,p.half?.69:(p.turns?1.35:2.4));
   const mass=.65+p.batter*.7;
+  const power=scorchPower(p.tempPlate);
+  const dose=p.burnDose??=[0,0],char=p.sustainedChar??=[0,0];
+  // Dry cooking time belongs to the whole piece and is never reset when it rolls.
+  if(power>0&&p.gel>.80&&cooked>=14){
+   const dryness=.52+.48*(1-(p.wetness??1));
+   p.overcookDose=(p.overcookDose||0)+dt*power*dryness*(stable?.82:1);
+  }
+  const mild=clamp((182-p.tempPlate)/31,0,1);
+  const excess=(p.overcookDose||0)>=8.6+5.2*mild&&cooked>=20;
+  let risking=false;
   for(let i=0;i<2;i++){
    const contact=i===p.side;
    const target=contact?p.tempPlate:ambient+(p.tempPlate-ambient)*(.25+.17*Math.min(p.batter,1));
    p.tempFace[i]=approach(p.tempFace[i],target,dt,(contact?2.05:8.5)*mass);
    const energy=Math.max(0,p.tempFace[i]-atHeat(55));
    const advance=dt*(energy/(atHeat(133)-atHeat(55)))**1.14*(contact?1:.35)*(stable&&p.heat[i]>10?.70:1);
-   const smoke=p.preChar??=[0,0], dose=p.burnDose??=[0,0], char=p.sustainedChar??=[0,0];
-   const power=scorchPower(p.tempPlate);
    if(p.heat[i]>=CHAR_HEAT){
     if(contact){p.heat[i]+=advance*power;char[i]+=dt*power;}
     continue;
    }
    if(contact&&power>0&&p.heat[i]>=9.6){
     dose[i]+=dt*power*(stable?.72:1);
-   }else dose[i]=Math.max(0,dose[i]-dt*(contact?.43:.80));
-   const atRisk=contact&&power>0&&dose[i]>=SCORCH_DOSE&&p.heat[i]+advance>=CHAR_HEAT;
+   }else if(power<.12)dose[i]=Math.max(0,dose[i]-dt*.12);
+   const atRisk=contact&&power>0&&((dose[i]>=SCORCH_DOSE+2.2*mild&&p.heat[i]+advance>=CHAR_HEAT)||excess);
    if(atRisk){
-    smoke[i]+=dt;
-    // Preserve the entire visible warning before char can accumulate.
-    p.heat[i]=smoke[i]+1e-8>=SMOKE_SECONDS?CHAR_HEAT:CHAR_HEAT-.0001;
-   }else{
-    smoke[i]=0;
-    p.heat[i]=Math.min(CHAR_HEAT-.0001,p.heat[i]+advance);
-   }
+    risking=true;
+    p.overcookWarning=Math.min(SMOKE_SECONDS,(p.overcookWarning||0)+dt);
+    if(p.overcookWarning+1e-8>=SMOKE_SECONDS){
+     p.overcookWarning=SMOKE_SECONDS;p.heat[i]=CHAR_HEAT;
+    }else p.heat[i]=Math.min(CHAR_HEAT-.0001,p.heat[i]+advance);
+   }else p.heat[i]=Math.min(CHAR_HEAT-.0001,p.heat[i]+advance);
   }
+  // A normal flip can pause warning accumulation, but cannot erase the warning already earned.
+  p.scorchWarning=Boolean(power>0&&(risking||excess)&&(p.overcookWarning||0)>0&&(p.overcookWarning||0)<SMOKE_SECONDS);
   doughTick(p,dt);
  }
 }
@@ -580,7 +590,7 @@ function step(pan,level,dt,stable=false){
   rem-=slice;
  }
 }
-function smoking(p){return Boolean(p.batter&&!p.served&&(p.preChar?.[p.side]||0)>0&&p.heat[p.side]<CHAR_HEAT);}
+function smoking(p){return Boolean(p.batter&&!p.served&&p.scorchWarning);}
 function canTurn(p){return Boolean(p&&!p.served&&p.batter>.18&&(p.turns>0||p.heat[p.side]>=1.7||(p.gel>=.23&&p.heat[p.side]>=.8)))}
 function turn360(p,dx,dz){
  if(!p||p.served||!canTurn(p)||!Number.isFinite(dx)||!Number.isFinite(dz)||Math.max(Math.abs(dx),Math.abs(dz))>64*TAU)return false;
@@ -954,7 +964,7 @@ function createPour(random=Math.random,onImpact){
  function brushAt(pan,x,z,dx=0,dz=1,foot=null){
   if(!Math.hypot(dx,dz))dz=1;
   if(foot)return oilStroke(x,z,foot.dx,foot.dz,foot.width,foot.depth,pan,foot,footLegal(pan,foot));
-  return oilStroke(x,z,dx,dz,.21,.105,pan);
+  return oilStroke(x,z,dx,dz,.21*BRUSH_SPREAD.width,.105*BRUSH_SPREAD.depth,pan);
  }
  return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film};
 }
@@ -1203,7 +1213,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
