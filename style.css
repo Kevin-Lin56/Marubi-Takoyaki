@@ -921,3 +921,16 @@ body:has(.stage[data-renderer=webgl]) .delivery-ghost{display:none}
 .icon-kitchen .stage:not(.webgl3d)[data-skin-tray]:not([data-skin-tray="0"]) #plate{background:repeating-linear-gradient(4deg,transparent 0 3px,#3019243b 4px 6px),linear-gradient(var(--skin-tray-trim),var(--skin-tray));border-color:var(--skin-tray-trim)}
 [data-tool=turn],#objectGhost[data-shape=needle]{--skin-fork-handle:var(--skin-skewer,#62351f);--skin-fork-trim:var(--skin-skewer-trim,#a56b3d)}
 [data-tool=transfer],#objectGhost[data-shape=transfer]{--skin-fork-handle:var(--skin-transfer,#62351f);--skin-fork-trim:var(--skin-transfer-trim,#a56b3d)}
+
+.skin-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.skin-filters select{min-height:40px}
+.skin-card strong .skin-rarity{display:inline-block;margin-inline-start:4px;padding:1px 4px;border:1px solid var(--line);border-radius:5px;color:var(--muted);font-size:.65rem;white-space:nowrap;vertical-align:1px}
+.skin-card[data-rarity=legendary]{border-color:#d0a661;background:linear-gradient(140deg,#ad7c2b29,var(--panel) 70%)}
+.skin-card[data-rarity=legendary] .skin-rarity{background:#f6d88e;border-color:#f6d88e;color:#36210b}
+.skin-card[data-rarity=legendary] .skin-swatch{box-shadow:inset 0 0 12px #ffe2a483,0 0 5px #c9974d45;border-color:#ffd784}
+.icon-kitchen .stage:not(.webgl3d) [data-trash] svg{overflow:visible}
+.icon-kitchen .stage:not(.webgl3d) .assembly .pan{isolation:isolate}
+.icon-kitchen .stage:not(.webgl3d)[data-skin-table]:not([data-skin-table="0"])::before{content:"";position:absolute;inset:33% 8% 7%;z-index:0;pointer-events:none;border-radius:22px;box-shadow:0 6px 14px #190f16, inset 0 0 0 2px var(--skin-table-trim);background:var(--skin-table-pattern)}
+.icon-kitchen .stage:not(.webgl3d)[data-finish-table="marble"]::before{background:linear-gradient(#ffffff20,transparent 60%),var(--skin-table-pattern)}
+body.icon-kitchen [data-stock] .stock-art{background:var(--skin-stock-pattern,transparent);border-radius:7px}
+body.icon-kitchen [data-stock] .stock-art::after{border-color:var(--skin-stock-trim,transparent)}

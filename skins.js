@@ -14,8 +14,30 @@ const groups=[
  ["transfer","裝盤叉","⋔",46,[["玫瑰柄","a34864","ffe0e6",3,.55],["鈷藍柄","344e8c","93c8fb",3,.55],["玉青柄","3b746e","a1f1dc",3,.55],["柑金柄","a36b31","ffde8c",3,.55],["莓紫柄","704583","f6c1ff",3,.55]]],
  ["brush","油刷","♜",40,[["杏木柄","986344","f6c58f",3,.56],["玫紅柄","903d59","f8bfd2",3,.55],["海水柄","366486","98d7ff",3,.55],["青草柄","386f56","abe6a6",3,.54],["芋紫柄","654584","dee0ff",3,.56]]]
 ];
+const PRICE_INCREASE=150;
+groups.push(
+ ["table","桌面","▱",119,[
+  ["霧白","c7c8ce","f5f8fc",6,.46,"solid"],["墨黑","24262e","3a3d48",6,.44,"solid"],["胭脂紅","8b293e","cb5967",0,.65,"solid"],["海鹽藍","3b729e","77bcdd",0,.57,"solid"],["鼠尾草綠","55815e","8ab880",9,.46,"solid"],["焦糖棕","956043","bb8860",3,.54,"solid"],["暮紫","63446e","9768a8",0,.62,"solid"],
+  ["曙光漸層","d07165","fee2a6",0,.71,"gradient"],["深海漸層","203c85","67e1da",0,.70,"gradient"],["葡萄冰漸層","613b9a","f39de9",0,.67,"gradient"],["琥珀森林漸層","3a5740","ffc05c",0,.72,"gradient"],["薄荷晨霧漸層","50a391","e7fcdf",0,.69,"gradient"],["星塵墨藍漸層","26305c","aaaaff",0,.70,"gradient"],["玫瑰銀漸層","8e5266","f9d5de",0,.76,"gradient"],
+  ["白玉大理石","c4c6cb","fef6e5",1,.80,"marble"],["孔雀綠大理石","1c4740","8be6b5",1,.83,"marble"],["夜墨大理石","262637","c8bbd5",1,.84,"marble"],["暖霞大理石","aa7068","ffcea9",1,.83,"marble"],["冰藍大理石","457593","d0f4ff",1,.82,"marble"],["蜜色大理石","976443","ffd396",1,.84,"marble"]]],
+ ["stock","食材盤","◫",69,[
+  ["青磁","437469","bff0c1",0,.70],["海藍","316b8e","aee5fa",0,.72],["櫻桃","8e4050","ffd3d6",0,.71],["岩灰","555b68","e2e8f0",2,.44],["奶茶","a78061","f8e1b9",0,.63],
+  ["藤紫","65467e","e3c0f1",0,.72],["杏橙","ba6b37","ffe19e",0,.68],["木莓","7c375c","ffabd1",0,.67],["青檸","638646","dff59d",0,.64],["深墨","303e47","9bc1cd",8,.51]]]
+);
+const prestige=[
+ ["流金曜夜","221c2a","ffce69",5,.94],
+ ["翡翠星河","09564e","bdffe6",1,.91],
+ ["紫晶鎏銀","41235d","dad5ff",7,.94],
+ ["緋羽玫金","831a46","ffd2a5",5,.95],
+ ["極光珍珠","344b8b","b3fff0",1,.93]
+];
 const catalog=Object.freeze(Object.fromEntries(groups.map(([key,name,icon,price,items])=>[key,Object.freeze({
- name,icon,items:Object.freeze(items.map(([name,base,accent,material,gloss],n)=>Object.freeze({id:n+1,name,price:price+n*7,base:rgb(base),accent:rgb(accent),hex:'#'+base,trim:'#'+accent,material,gloss})))
+ name,icon,items:Object.freeze([...items,...prestige.map(([title,b,c,m,g])=>[title,b,c,m,g,key==="table"?"marble":null])].map(([name,base,accent,material,gloss,finish],n)=>{
+  const legendary=n>=items.length;
+  // Existing prices move by exactly 150; new products use their base tier plus the same increase.
+  return Object.freeze({id:n+1,name,price:price+(legendary?240+(n-items.length)*30:n*7)+PRICE_INCREASE,
+   base:rgb(base),accent:rgb(accent),hex:'#'+base,trim:'#'+accent,material,gloss,finish,rarity:legendary?"legendary":"standard"});
+ }))
 })])));
 const keys=Object.freeze(Object.keys(catalog));
 const get=(key,id)=>Object.hasOwn(catalog,key)&&Number.isInteger(Number(id))&&Number(id)>0?catalog[key].items[Number(id)-1]??null:null;
@@ -43,6 +65,9 @@ function transact(wallet,key,id){
 const titleKey=k=>k[0].toUpperCase()+k.slice(1);
 function pattern(item){
  const c=item.hex,t=item.trim;
+ if(item.finish==="solid")return c;
+ if(item.finish==="gradient")return `linear-gradient(116deg,${c},${t})`;
+ if(item.finish==="marble")return `repeating-linear-gradient(134deg,${c} 0 15px,${t} 30px,${c} 38px 69px)`;
  switch(item.material){
   case 1:return `repeating-linear-gradient(137deg,${c} 0 19px,${t} 31px,${c} 37px 71px)`;
   case 2:return `repeating-linear-gradient(0deg,${c} 0 21px,${t} 22px 24px)`;
@@ -61,10 +86,10 @@ function apply(stage,profile){
   const id=profile.equipped[key],item=get(key,id);
   stage.dataset["skin"+titleKey(key)]=String(id||0);
   const style=stage.ownerDocument.documentElement.style;
-  if(item){style.setProperty("--skin-"+key,item.hex);style.setProperty("--skin-"+key+"-trim",item.trim);if(key==="floor"||key==="screen")style.setProperty("--skin-"+key+"-pattern",pattern(item));}
-  else{style.removeProperty("--skin-"+key);style.removeProperty("--skin-"+key+"-trim");style.removeProperty("--skin-"+key+"-pattern");}
+  if(item){style.setProperty("--skin-"+key,item.hex);style.setProperty("--skin-"+key+"-trim",item.trim);stage.dataset["finish"+titleKey(key)]=item.finish||item.rarity;if(["floor","screen","table","stock"].includes(key))style.setProperty("--skin-"+key+"-pattern",pattern(item));}
+  else{style.removeProperty("--skin-"+key);style.removeProperty("--skin-"+key+"-trim");style.removeProperty("--skin-"+key+"-pattern");delete stage.dataset["finish"+titleKey(key)];}
  }
 }
-const api=Object.freeze({catalog,keys,get,normalize,transact,apply});
+const api=Object.freeze({catalog,keys,get,normalize,transact,apply,pattern,PRICE_INCREASE});
 root.MarubiSkins=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);

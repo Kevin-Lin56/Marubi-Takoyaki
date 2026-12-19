@@ -364,7 +364,7 @@ const steelShaft=lathe([[1,-.37],[1,.43],[.85,.5],[0,.5]],20);
 const peg=lathe([[0,-.5],[1,-.5],[1,.5],[0,.5]],24);
 const board=lathe([[0,-.5],[.95,-.5,1],[1,-.28,1],[1,.35,1],[.93,.5,1],[0,.5]],32,false);
 const V='attribute vec3 p; attribute vec3 n; attribute float liquidSet; varying float setHere; uniform mat4 vp,m; uniform vec2 roughForm,carryShift; varying vec3 N,W,L; void main(){  vec3 q=p; setHere=liquidSet; if(roughForm.x>0.){   float a=roughForm.y;   float wave=sin((p.x*5.2+p.z*3.3)*1.64+a)*cos(p.y*9.1-a)+.55*sin(p.x*16.3-p.y*8.9+p.z*11.8+a*1.7);   float hollows=pow(max(0.,sin(p.x*10.1+p.z*7.7+a)*cos(p.y*9.2-p.z*8.2+a*.6)),6.);q*=1.+roughForm.x*(wave*.103+sin(p.z*4.6+a)*.076-hollows*.102);   q.x+=roughForm.x*.105*(p.y+.2)*sin(a);   q.y+=roughForm.x*.069*(p.z-.17)*cos(a*1.3);  }  vec4 w=m*vec4(q,1.0); W=w.xyz; L=p; N=normalize(mat3(normalize(m[0].xyz),normalize(m[1].xyz),normalize(m[2].xyz)) * (n/vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))));gl_Position=vp*w;gl_Position.xy+=carryShift*gl_Position.w;}';
-const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts,oilTint; varying float setHere; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
+const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts,oilTint; varying float setHere; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood,lux; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
  float stoneNoise(vec2 p){
   vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(rand(vec3(i,4.)),rand(vec3(i+vec2(1.,0.),4.)),f.x),mix(rand(vec3(i+vec2(0.,1.),4.)),rand(vec3(i+1.,4.)),f.x),f.y);
@@ -416,7 +416,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float d=.62+.38*max(0.,dot(n,li)), k=clamp(decorPattern(uv,skin),.035,.98);
   float ground=floorView?1.-.34*exp(-dot(W.xz/vec2(5.8,3.1),W.xz/vec2(5.8,3.1))*1.24):1.;
   float glaze=pow(max(0.,dot(n,normalize(v+li))),mix(14.,42.,gloss));
-  gl_FragColor=vec4(mix(base,second,k)*d*ground+vec3(1.,.86,.69)*glaze*gloss*.37,1.);return;
+  gl_FragColor=vec4(mix(base,second,k)*d*ground+mix(vec3(1.,.86,.69),mix(second,vec3(1.),.66),lux)*glaze*gloss*(.37+.27*lux),1.);return;
  }
  if(kind==20.0){
   vec2 q=W.xz, tile=floor(q/2.8+.5);
@@ -431,6 +431,36 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float contact=exp(-dot(q/vec2(5.8,3.1),q/vec2(5.8,3.1))*1.24);
   float sheen=pow(max(0.,dot(normFloor,normalize(normalize(eye-W)+normalize(vec3(-.42,.9,.24))))),28.);
   gl_FragColor=vec4(marble*relief*(1.-contact*.44)*(1.-.19*smoothstep(.47,.496,nearEdge))+vec3(.16,.135,.10)*sheen,1.);return;
+ }
+ if(kind==27.0||kind==28.0||kind==29.0||kind==30.0){
+  vec3 n=normalize(N),v=normalize(eye-W),light=normalize(vec3(-.47,.91,.19));
+  bool tub=kind==30.;
+  vec2 uv=tub?L.xz*4.4:W.xz;
+  float diffuse=.59+.41*max(0.,dot(n,light));
+  float edge=pow(1.-max(0.,dot(n,v)),3.6);
+  float shine=pow(max(0.,dot(n,normalize(v+light))),mix(10.,48.,gloss));
+  float trim=0., tone=.0;
+  if(tub){
+   tone=.13+.46*decorPattern(uv,skin);
+   trim=smoothstep(.20,.51,L.y)*.82;
+  }else if(kind==27.){tone=.035; }
+  else if(kind==28.){tone=smoothstep(-9.2,9.2,W.x+.51*W.z)*.88; }
+  else {
+   float cloud=decorNoise(uv*.49)*.70+decorNoise(uv*1.46)*.30;
+   float v1=abs(sin((uv.x*.87+uv.y*.72)*1.76+cloud*7.9));
+   float vein=1.-smoothstep(.015,.165,v1);
+   float texture=decorPattern(uv*.66,skin);
+   tone=clamp(.08+.36*cloud+.48*vein+.17*texture,0.,.95);
+   if(lux>.5){
+    float inlay=abs(sin((uv.x*.41-uv.y*.73)*2.42+cloud*9.2));
+    float metal=(1.-smoothstep(.013,.042,inlay))*vein;
+    trim=.68*metal;
+   }
+  }
+  vec3 rimTint=mix(second,vec3(1.,.87,.70),lux*.45);
+  vec3 c=mix(mix(base,second,tone),rimTint,trim)*diffuse;
+  c+=mix(vec3(.74,.87,.92),rimTint,lux*.55)*gloss*(.28*shine+.091*edge+.24*lux*shine);
+  gl_FragColor=vec4(c,1.);return;
  }
  if(kind==9.0){
   float alpha=(1.0-smoothstep(.05,1.0,dot(L.xz,L.xz)))*gloss;
@@ -614,6 +644,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c=material*(.56+.34*shade+.19*heart-.13*ribs+.12*(paper-.5));
   c+=vec3(1.,.51,.18)*heart*.28;
  }
+ if(lux>.5){float patina=sin((L.x*5.1+L.y*4.0+L.z*3.2)*13.);float foil=pow(1.-max(dot(N1,view),0.),3.2);c+=mix(second,vec3(1.,.92,.73),.58)*(.29*sp+.067*foil+.019*patina)*gloss;}
  float sheen=kind==6.0?mix(1.12,.42,smoothstep(.08,.90,skin)):kind==10.0?.39:1.;
  if(kind<11.0)c+=vec3(1.0,.83,.60)*sp*gloss*.56*sheen;c+=vec3(.28,.52,.61)*max(dot(N1,rim),0.0)*gloss*.14; gl_FragColor=vec4(c,1.0);}`;
 function shader(gl,type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
@@ -629,7 +660,7 @@ function initialize(stage,wells,plate){
  const pr=gl.createProgram();gl.attachShader(pr,shader(gl,gl.VERTEX_SHADER,V));const deriv=gl.getExtension("OES_standard_derivatives");gl.attachShader(pr,shader(gl,gl.FRAGMENT_SHADER,(deriv?"#extension GL_OES_standard_derivatives : enable\n#define MARUBI_DERIV\n":"")+F));gl.linkProgram(pr);
  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
- const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
+ const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
  const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
@@ -668,12 +699,13 @@ function initialize(stage,wells,plate){
  }
   const maxRenderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
  canvas.dataset.nativeMSAA=String(Boolean(gl.getContextAttributes()?.antialias));
- let panFood=0;
+ let panFood=0, luxValue=-1;
  let last="",draws=0,spills=0,frames=0,proj=0,cam=0,w=0,h=0,current="";
- const skinKey={floor:"skinFloor",screen:"skinScreen",griddle:"skinGriddle",tray:"skinTray",bin:"skinBin",scraper:"skinScraper",skewer:"skinSkewer",transfer:"skinTransfer",brush:"skinBrush"};
+ const skinKey={floor:"skinFloor",screen:"skinScreen",griddle:"skinGriddle",tray:"skinTray",bin:"skinBin",scraper:"skinScraper",skewer:"skinSkewer",transfer:"skinTransfer",brush:"skinBrush",table:"skinTable",stock:"skinStock"};
  let skins={};
  const toned=(c,s)=>c.map(v=>v*s);
  const blend=(c,d,t)=>c.map((v,i)=>v+(d[i]-v)*t);
+ const luxe=skin=>skin?.rarity==="legendary";
  function draw(id,x,y,z,sx,sy,sz,col,g=.08,kind=0,ry=0,rz=0,extra=null){
   const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);const surface=id==="spillSurface",stride=surface?28:24;
    gl.vertexAttribPointer(pp,3,gl.FLOAT,false,stride,0);gl.vertexAttribPointer(nn,3,gl.FLOAT,false,stride,12);
@@ -686,6 +718,7 @@ function initialize(stage,wells,plate){
     hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
    }
    gl.uniform1f(loc.panFood,panFood);
+   const nextLux=extra?.lux?1:0;if(nextLux!==luxValue){gl.uniform1f(loc.lux,nextLux);luxValue=nextLux;}
    gl.uniformMatrix4fv(loc.m,false,M);gl.uniform3fv(loc.base,col);gl.uniform3fv(loc.second,extra?.second||col);gl.uniform1f(loc.duo,extra?.second?1:0);gl.uniform1f(loc.gloss,g);gl.uniform1f(loc.kind,kind);gl.uniform1f(loc.skin,extra?.skin||0);gl.uniform2f(loc.roughForm,extra?.rough||0,(extra?.seed||0)*26);gl.uniform1f(loc.thermal,Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))gl.uniform1f(loc.contactRow,extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
  }
  function convexOutline(points){
@@ -904,7 +937,7 @@ function initialize(stage,wells,plate){
   mentaiko:{body:[.96,.49,.44],cap:[.65,.12,.21],mark:[.97,.75,.63],mesh:"squeeze"}
  };
  function bottle(k,x,y,z,s,tilt=0,pose=null,part="all",flex=0){
-  const p=palette[k], group=pose||world(x,y,z,s,s,s,0,tilt), opt={group};
+  const p=palette[k], group=pose||world(x,y,z,s,s,s,0,tilt), opt={group,lux:k==="oil"&&luxe(skins.brush)};
   if(k==="oil"){
    const skin=skins.brush;
    if(part!=="contact"){
@@ -1026,7 +1059,7 @@ function initialize(stage,wells,plate){
   return !!p&&Math.hypot(p.x-bin.x,p.z-bin.z)<=bin.r;
  }
  function forkModel(group,part="all",double=false){
-  const opt={group},skin=skins[double?"transfer":"skewer"];
+  const skin=skins[double?"transfer":"skewer"], opt={group,lux:luxe(skin)};
   if(part!=="contact"){
   draw("peg",0,.44,0,.105,.80,.105,skin?.base||(double?[.13,.29,.25]:[.33,.155,.089]),skin?.gloss??.40,1,0,0,opt);
   draw("ball",0,.845,0,.105,.10,.105,skin?.accent||[.40,.21,.115],.38,1,0,0,opt);
@@ -1039,7 +1072,7 @@ function initialize(stage,wells,plate){
   }else draw(steel,0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
  }
  function scraperModel(group,part="all"){
-  const opt={group},skin=skins.scraper;
+  const skin=skins.scraper,opt={group,lux:luxe(skin)};
   if(part!=="body"){
   draw("softBox",-.29,.043,0,.67,.084,.49,skin?blend([.86,.90,.87],skin.accent,.50):[.86,.90,.87],.28,0,0,0,{...opt,second:skin?.accent||[1,.98,.91]});
   draw("softBox",-.55,.015,0,.23,.036,.47,skin?blend([.95,.96,.91],skin.accent,.46):[.95,.96,.91],.21,0,0,0,opt);
@@ -1050,8 +1083,9 @@ function initialize(stage,wells,plate){
   }
  }
  function foodTub(name,group){
-  draw("tub",0,0,0,.75,.51,.76,[.41,.58,.63],.91,16,0,0,{group,second:[.70,.85,.88]});
-  draw("board",0,-.174,0,.51,.031,.51,[.33,.50,.54],.64,16,0,0,{group});
+  const skin=skins.stock;
+  draw("tub",0,0,0,.75,.51,.76,skin?.base||[.41,.58,.63],skin?.gloss??.91,skin?30:16,0,0,{group,second:skin?.accent||[.70,.85,.88],skin:skin?.material,lux:luxe(skin)});
+  draw("board",0,-.174,0,.51,.031,.51,skin?toned(skin.base,.85):[.33,.50,.54],.64,16,0,0,skin?{group,second:skin.accent,lux:luxe(skin)}:{group});
   for(let j=0;j<(name==="octo"?7:16);j++){
    const a=j*2.39996,R=.10+Math.sqrt(j/(name==="octo"?6:15))*(name==="octo"?.32:.42);
    ingredient(name,Math.cos(a)*R,-.04+(j%3)*.035,Math.sin(a)*R,j,name==="octo"?.98:1.22,group);
@@ -1086,7 +1120,7 @@ function initialize(stage,wells,plate){
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
   }));
-  const {floor,screen,griddle,tray:traySkin}=skins;
+  const {floor,screen,griddle,tray:traySkin,table}=skins;
 
   const servingKey=effect?.key??effect?.k, servingSlot=effect?.slot??effect?.i;
   const servingAge=effect?now-effect.start:Infinity;
@@ -1114,7 +1148,7 @@ function initialize(stage,wells,plate){
   hitLayout=[w,h,angle,zoom].join(":");
   gl.viewport(0,0,vw,vh);gl.clearColor(.16,.09,.064,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
   draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
-  draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material});
+  draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material,lux:luxe(floor)});
   draw("box",0,3.15,-8.12,25,9,.40,screen?toned(screen.base,.54):[.102,.075,.153],.36,8,0,0,{second:screen?toned(screen.accent,.64):[.48,.20,.60]});
   const jewel=[[.105,.27,.33],[.24,.11,.36],[.105,.27,.24],[.31,.13,.28],[.105,.25,.34]];
   const reflection=[[.23,.68,.82],[.65,.40,.90],[.45,.79,.64],[.90,.49,.65],[.39,.58,.86]];
@@ -1122,7 +1156,7 @@ function initialize(stage,wells,plate){
   for(let i=0;i<5;i++){
    const x=(i-2)*4.15, face=screen?blend(screen.base,screen.accent,(i%2?.15:.05)+i*.033):jewel[i], trim=screen?.accent||reflection[i];
    draw("board",x,1.82,-7.74,1.99,3.0,.10,screen?toned(trim,.73):brass,.87,15,0,0,{second:screen?blend(trim,[1,1,1],.40):[.95,.72,.40]});
-   draw("board",x,1.82,-7.62,1.94,2.92,.06,face,screen?.gloss??.84,screen?26:8,0,0,{second:trim,skin:screen?.material});
+   draw("board",x,1.82,-7.62,1.94,2.92,.06,face,screen?.gloss??.84,screen?26:8,0,0,{second:trim,skin:screen?.material,lux:luxe(screen)});
    draw("box",x,-.29,-7.50,3.91,.027,.11,trim,.64);
    for(const dx of [-1,1]){
     draw("box",x+dx*1.99,1.66,-7.45,.12,5.63,.16,[.22,.105,.16],.52);
@@ -1154,9 +1188,11 @@ function initialize(stage,wells,plate){
    draw("ball",x+side*1.32,y+.59,z-.05,.12,.07,.12,[.84,.58,.30],.74,15);
    draw("ball",side*5.9,2.77,-5.85,.17,.34,.18,[1,.79,.47],.76,19,0,0,{second:[1,.89,.64]});
   }
-  draw("tableTop",0,-1.18,.05,9.13,.41,5.53,[.06,.14,.135],.67,7);
-  draw("tableTop",0,-1.057,.05,9.16,.044,5.57,[.72,.48,.23],.89,15);
-  draw("tableTop",0,-.97,.05,9.15,.09,5.55,[.08,.23,.18],.86,7);
+  const tableKind={solid:27,gradient:28,marble:29}[table?.finish]??27;
+  const tableFinish=table?{second:table.accent,skin:table.material,lux:luxe(table)}:null;
+  draw("tableTop",0,-1.18,.05,9.13,.41,5.53,table?toned(table.base,.67):[.06,.14,.135],table?.gloss??.67,table?tableKind:7,0,0,tableFinish);
+  draw("tableTop",0,-1.057,.05,9.16,.044,5.57,table?.accent||[.72,.48,.23],.89,15,0,0,table?{second:table.base,lux:luxe(table)}:null);
+  draw("tableTop",0,-.97,.05,9.15,.09,5.55,table?.base||[.08,.23,.18],table?.gloss??.86,table?tableKind:7,0,0,tableFinish);
   // Props keep the same physical worktop coordinates on the inset marble ledges.
   // Contact shadows fall on the same slab, without raised trim or harsh borders.
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -1173,7 +1209,7 @@ function initialize(stage,wells,plate){
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
   draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,griddle?toned(griddle.base,.56):[.20,.090,.10],.71,15);
-  draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,griddle?.base||[.55,.17,.21],griddle?.gloss??.87,15,0,0,{second:griddle?.accent||[.89,.37,.23]});
+  draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,griddle?.base||[.55,.17,.21],griddle?.gloss??.87,15,0,0,{second:griddle?.accent||[.89,.37,.23],lux:luxe(griddle)});
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
   draw("iron",0,0,0,1,1,1,griddle?blend([.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],griddle.accent,.42):[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   const F=window.Takoyaki.FASCIA;
@@ -1516,9 +1552,9 @@ for(let i=0;i<8;i++){
     stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
    }
   panFood=0;
-  draw("board",0,-.72,tray.midZ,tray.halfX,.15,tray.halfZ,traySkin?.base||[.53,.30,.16],traySkin?.gloss??.56,18);
+  draw("board",0,-.72,tray.midZ,tray.halfX,.15,tray.halfZ,traySkin?.base||[.53,.30,.16],traySkin?.gloss??.56,18,0,0,traySkin?{second:traySkin.accent,lux:luxe(traySkin)}:null);
   for(const s of [-1,1]){
-   draw("board",0,-.56,tray.midZ+s*(tray.halfZ-.058),tray.halfX,.19,.058,traySkin?.accent||[.84,.55,.28],.57,18);
+   draw("board",0,-.56,tray.midZ+s*(tray.halfZ-.058),tray.halfX,.19,.058,traySkin?.accent||[.84,.55,.28],.57,18,0,0,traySkin?{lux:luxe(traySkin)}:null);
    draw("board",s*(tray.halfX-.07),-.56,tray.midZ,.07,.19,tray.halfZ,traySkin?toned(traySkin.accent,.91):[.75,.49,.25],.54,18);
   }
   const toppingTargets=new Map();
@@ -1595,8 +1631,8 @@ for(let i=0;i<8;i++){
   }
   withHit("[data-trash]",()=>{
    const {x,y,z,r}=bin, skin=skins.bin;
-   draw("peg",x,-.52,z,.57,.58,.55,skin?.base||[.18,.30,.27],skin?.gloss??.59,1);
-   draw("peg",x,y-.045,z,.63,.13,.61,skin?.accent||[.48,.66,.59],.72,4);
+   draw("peg",x,-.52,z,.57,.58,.55,skin?.base||[.18,.30,.27],skin?.gloss??.59,1,0,0,skin?{second:skin.accent,lux:luxe(skin)}:null);
+   draw("peg",x,y-.045,z,.63,.13,.61,skin?.accent||[.48,.66,.59],.72,4,0,0,skin?{second:skin.accent,lux:luxe(skin)}:null);
    draw("peg",x,y+.027,z,r,.026,r,[.026,.043,.037],.15);
    for(let j=0;j<10;j++){
     const t=j*TAU/10;

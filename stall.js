@@ -277,7 +277,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const row=document.createElement("div"),name=document.createElement("strong"),description=document.createElement("small");
   row.dataset.recipe=id;name.textContent=r.name;description.textContent=dish(r);row.append(recipeIcon(id,r),name,description);return row;
  }));
- const shop=$("skinShop"),shopOpen=$("skinShopOpen"),category=$("skinCategory"),cards=$("skinCards"),shopStatus=$("skinShopStatus");
+ const shop=$("skinShop"),shopOpen=$("skinShopOpen"),category=$("skinCategory"),tier=$("skinTier"),cards=$("skinCards"),shopStatus=$("skinShopStatus");
  let previewing=false;
  const fmt=new Intl.NumberFormat("zh-TW"),coins=n=>"$"+fmt.format(n);
  const setDisplay=(id,value)=>{const n=$(id);if(n&&n.textContent!==value)n.textContent=value;};
@@ -287,14 +287,19 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  function renderShop(focusId=null){
   wallet();
   const key=category.value,group=skins.catalog[key],active=state.cosmetics.equipped[key],owned=state.cosmetics.owned[key];
-  cards.replaceChildren(...[{id:0,name:"原始外觀",price:0,hex:"#344044",trim:"#b1c1bd",material:key==="screen"?3:0},...group.items].map(item=>{
+  const filter=tier?.value??"all";
+  const items=(filter==="legendary"?[]:[{id:0,name:"原始外觀",price:0,hex:"#344044",trim:"#b1c1bd",material:key==="screen"?3:0}]).concat(group.items.filter(x=>filter==="all"||filter===x.rarity));
+  cards.replaceChildren(...items.map(item=>{
    const card=document.createElement("article"),swatch=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small"),act=button("");
    const isActive=active===item.id, has=item.id===0||owned.includes(item.id);
-   card.className="skin-card";card.dataset.skinId=String(item.id);card.dataset.equipped=String(isActive);card.dataset.owned=String(has);
+   card.className="skin-card";card.dataset.skinId=String(item.id);card.dataset.equipped=String(isActive);card.dataset.owned=String(has);card.dataset.rarity=item.rarity||"default";
    swatch.className="skin-swatch";swatch.dataset.material=String(item.material);swatch.dataset.sample=key;swatch.setAttribute("aria-hidden","true");
-   swatch.style.setProperty("--sw-base",item.hex);swatch.style.setProperty("--sw-accent",item.trim);
+   swatch.style.setProperty("--sw-base",item.hex);swatch.style.setProperty("--sw-accent",item.trim);if(item.finish)swatch.style.background=skins.pattern(item);
    const glyph=document.createElement("i");glyph.textContent=group.icon;swatch.append(glyph);
-   name.textContent=item.name;meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);
+   name.textContent=item.name;
+   const quality=item.rarity==="legendary"?"傳說級":({solid:"素色",gradient:"漸層",marble:"大理石"}[item.finish]||"");
+   if(quality){const tag=document.createElement("span");tag.className="skin-rarity";tag.textContent=quality;name.append(tag);}
+   meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);
    act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買並套用";
    act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
    act.onclick=()=>{
@@ -331,6 +336,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   category.value=skins.keys[0];
   skins.apply(stage,state.cosmetics);
   category.onchange=()=>{shopStatus.textContent="";renderShop();};
+  if(tier)tier.onchange=category.onchange;
   shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();shop.showModal();};
   $("skinShopClose").onclick=()=>shop.close();
   $("skinPreviewEnd").onclick=endPreview;
