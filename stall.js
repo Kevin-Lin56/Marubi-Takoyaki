@@ -281,8 +281,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    b.setAttribute("aria-pressed",o.id===selected);b.classList.toggle("urgent",o.left<o.max*.24);
   }
   if($("orderEmpty"))$("orderEmpty").hidden=!playing||state.orders.length>0;
-  // Sesame is supplied in either mode; exact customer recipes still apply.
-  $("stage").dataset.sesame="true";
+  // Keep the retired sesame dock hidden in both renderers.
+  $("stage").dataset.sesame="false";
   upgradeButtons.forEach(b=>{const k=b.dataset.upgrade,u=api.upgrades[k];b.textContent=u.name+(state.upgrades[k]?" ✓":" $"+u.cost);b.setAttribute("aria-label",b.textContent);b.disabled=state.active||state.upgrades[k]||state.money<u.cost;});
  }
  function switchMode(){

@@ -79,7 +79,6 @@ function propButton(k,name,parent,overlay=false){
  b.dataset.shape=(["nori","bonito","sesame"].includes(k)?"jar":["cheese","mentaiko"].includes(k)?"cup":"bottle");
  if(overlay)b.classList.add("floating-prop");
  b.onclick=()=>{if(k==="oil"||k==="batter")return;
-  if(k==="sesame"&&$("sesameOption").disabled)return;
   clearPickup();condiment.value=k;setTool("dress");setStatus("已選 "+name+"，點裝盤處的章魚燒加入。");};
  parent.append(b);propViews.push(b);
 }
@@ -87,12 +86,35 @@ for(const [key,label] of [["oil","抹油刷"],["batter","麵糊"]]){
  propButton(key,label,$("propButtons"),true);
 }
 for(const k of keys)propButton(k,labelFor[k],$("seasoningButtons"));
+const seasoningGlow=document.createElementNS("http://www.w3.org/2000/svg","svg");
+seasoningGlow.id="seasoningGlow";
+seasoningGlow.setAttribute("aria-hidden","true");
+seasoningGlow.setAttribute("viewBox","0 0 100 100");
+seasoningGlow.setAttribute("preserveAspectRatio","none");
+seasoningGlow.hidden=true;seasoningGlow.style.display="none";
+const seasoningHalo=document.createElementNS(seasoningGlow.namespaceURI,"polygon");
+seasoningGlow.append(seasoningHalo);stage.append(seasoningGlow);
+let glowKey="";
+function updateSeasoningGlow(){
+ const k=active==="dress"?condiment.value:null;
+ const hit=k&&stage.dataset.renderer==="webgl"?$("nearbyStock").querySelector('[data-prop="'+k+'"]:not([hidden])'):null;
+ const shape=hit?.style.clipPath,coords=shape?.match(/-?\d+(?:\.\d+)?%/g);
+ if(!hit||hit.disabled||!coords||coords.length<6){
+  if(glowKey){glowKey="";seasoningGlow.style.display="none";seasoningGlow.hidden=true;delete seasoningGlow.dataset.prop;}
+  return;
+ }
+ const {left,top}=hit.style,w=hit.style.getPropertyValue("--hot-w"),h=hit.style.getPropertyValue("--hot-h");
+ const token=[k,left,top,w,h,shape].join("|");if(token===glowKey)return;glowKey=token;
+ seasoningHalo.setAttribute("points",coords.map(x=>x.slice(0,-1)).join(" "));
+ Object.assign(seasoningGlow.style,{left,top,width:w,height:h,display:"block"});
+ seasoningGlow.hidden=false;seasoningGlow.dataset.prop=k;
+}
 function updateProps(){
  for(const b of propViews){const k=b.dataset.prop, dress=keys.includes(k);
   const pressed=(dress?active==="dress"&&condiment.value===k:active===k);
   if(b.getAttribute("aria-pressed")!==String(pressed))b.setAttribute("aria-pressed",pressed);
-  if(k==="sesame"){b.disabled=$("sesameOption").disabled;if(b.classList.contains("scene-prop"))b.hidden=b.disabled;}
  }
+ updateSeasoningGlow();
 }
 condiment.addEventListener("change",()=>setTool("dress"));
 const dials=[$("heatDial"),$("grillDial")];
@@ -844,7 +866,7 @@ function cancelSeason(){if(seasonPending){clearTimeout(seasonPending.timer);seas
 function seasonSlot(slot){
  if(paused||finished||active!=="dress"||drag||seasonPending)return;
  const p=pan.plated[slot],key=condiment.value;
- if(!p||!keys.includes(key)||key==="sesame"&&$("sesameOption").disabled)return;
+ if(!p||!keys.includes(key))return;
  effect={kind:"serve-spice",start:performance.now(),key,slot};
  let node;
  if(stage.dataset.renderer!=="webgl"){
@@ -1076,7 +1098,7 @@ document.addEventListener("click",e=>{
  if(suppress&&(e.detail>0||e.pointerType)&&suppress.source.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();suppress=null;}
 },true);
 for(const type of ["pointercancel","lostpointercapture"])document.addEventListener(type,e=>{if(drag?.pid===e.pointerId)endDrag(true);});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(drag||held)){endDrag(true);clearPickup();flow.stop();setStatus("已放下道具。");}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(drag||held||active==="dress")){endDrag(true);clearPickup();setTool("none");flow.stop();setStatus("已放下道具。");}});
 let needleGrip=null;
 const isNeedle=t=>t==="turn"||t==="half";
 const needleScale=()=>innerWidth<=600?.55:1;
@@ -1222,7 +1244,7 @@ function loop(now){
  if(now-paintAt>=115){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
  yaw+=Math.sign(angle-yaw)*Math.min(Math.abs(angle-yaw),Math.max(0.75,Math.abs(angle-yaw)*.2));
 
- if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
+ if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
  requestAnimationFrame(loop);
 }
 const orderObserver=new ResizeObserver(alignOrderCard);

@@ -832,3 +832,11 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .stage[data-delivery-target=true] .order-bubble{outline:2px solid #84e9b9;outline-offset:2px}
 
 .stage[data-delivery-trash=true] #nearbyStock [data-trash]{background:#ffcf812c;box-shadow:0 0 0 2px #ffc174bf;filter:drop-shadow(0 0 6px #f4a554aa)}
+
+/* Selection follows the condiment only; keep the game scene and click targets unchanged. */
+.icon-kitchen #seasoningButtons .shelf-prop[aria-pressed=true]:not(:disabled) .prop-art{
+ outline:1.5px solid #fff3a8;outline-offset:2px;border-radius:7px;
+ box-shadow:0 0 5px 2px #ffc33b99,0 0 12px #ffd8668c;
+}
+#seasoningGlow{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 2px #f9bd39) drop-shadow(0 0 5px #ffd86ab5)}
+#seasoningGlow polygon{fill:none;stroke:#fff3a8;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;paint-order:stroke}
