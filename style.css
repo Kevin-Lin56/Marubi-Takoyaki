@@ -644,3 +644,12 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
  .icon-kitchen .scene-ui .service-hud{position:relative;inset:auto;grid-column:1;grid-row:1;margin:0;min-width:0}
  .scene-ui .scene-action-stack{position:relative;inset:auto;grid-column:2;grid-row:1}
 }
+
+/* Each fascia item is clamped to its own slot, not the viewport. */
+.icon-kitchen #hotbar{left:25%;right:25%;width:auto}
+.icon-kitchen .scenic-readings :is(#heatAdvice,#thermalReading){max-width:var(--fascia-slot,unset);padding-inline:0;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.08}
+.icon-kitchen .scenic-readings #heatAdvice[data-edge=left]{transform:translate(0,-50%);text-align:left}
+.icon-kitchen .scenic-readings #thermalReading[data-edge=right]{transform:translate(-100%,-50%);text-align:right}
+.icon-kitchen .scenic-readings [data-compact=true] .front-name{display:block}
+.icon-kitchen .scenic-readings :is(#heatAdvice,#thermalReading)[data-compact=true]{font-size:clamp(.48rem,1.78vw,.63rem)}
+.icon-kitchen .scenic-readings .front-number{white-space:normal;font-variant-numeric:tabular-nums}

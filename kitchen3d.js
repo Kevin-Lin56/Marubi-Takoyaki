@@ -883,7 +883,7 @@ function initialize(stage,wells,plate){
   const phase=reduce.matches?0:now/170;
   for(let i=-2;i<=2;i++){
    const k=Math.abs(i), sway=Math.sin(phase+k*.85)*Math.sign(i),pulse=Math.sin(phase*1.19+k*.67);
-   const x=-.49+i*.39+sway*.037,y=-.321+(pulse+1)*.011,z=2.37;
+   const x=i*.60+sway*.037,y=-.321+(pulse+1)*.011,z=2.37;
    const tone=[.98,.31+.16*h,.075];
    draw("fireGlyph",x,y,z,.087+h*.012,.067+.064*h+.012*pulse,1,tone,.30,20,0,-sway*.26);
    draw("fireGlyph",x,y-.023,z+.003,.047,.035+.046*h,1,[1,.81,.30],.34,20,0,-sway*.22);
@@ -976,32 +976,29 @@ function initialize(stage,wells,plate){
   draw("board",0,-.75,PAN_CZ,4.52,.21,2.43,[.55,.17,.21],.87,15,0,0,{second:[.89,.37,.23]});
   const plateWarmth=Math.max(0,Math.min(1,(pan.reduce((v,p)=>v+p.tempPlate,0)/8-100)/150));
   draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
-  draw("board",-.49,-.285,2.24,2.22,.21,.10,[.17,.11,.10],.36);
-  draw("peg",1.02,-.415,2.43,.43,.14,.43,[.25,.21,.19],.65,0,Math.PI/2,Math.PI/2);
-  const stageHeat=stage.querySelector("#stageHeat");
+  const F=window.Takoyaki.FASCIA;
+  draw("board",0,-.285,2.24,F.fire,.21,.10,[.17,.11,.10],.36);
+  draw("peg",F.dial,F.rowY,F.rowZ,.40,.14,.40,[.25,.21,.19],.65,0,Math.PI/2,Math.PI/2);
+  const stageHeat=stage.querySelector("#stageHeat"),thermal=stage.querySelector("#thermalReading"),advice=stage.querySelector("#heatAdvice"),plated=stage.querySelector("#count");
+  const [lx,ly]=project(-F.edge,F.rowY,F.rowZ),[rx,ry]=project(F.edge,F.rowY,F.rowZ),[cx,cy]=project(F.dial,F.rowY,F.rowZ);
+  const [cl]=project(F.dial-.34,F.rowY,F.rowZ),[cr]=project(F.dial+.34,F.rowY,F.rowZ);
+  const L=window.Takoyaki.fasciaLayout(lx,rx,cx,Math.abs(cr-cl)*1.05);
+  const yAt=x=>ly+(ry-ly)*(x-lx)/Math.max(1,rx-lx);
   if(stageHeat){
-   const [u,v]=project(1.02,-.46,2.49), [l]=project(.59,-.46,2.49), [rr]=project(1.45,-.46,2.49);
-   const size=Math.max(32,Math.min(58,Math.abs(rr-l)*1.28));
-   stageHeat.style.setProperty("--grill-size",size+"px");
-   stageHeat.style.left=Math.max(size/2+3,Math.min(w-size/2-3,u))+"px";stageHeat.style.top=Math.max(size/2+3,Math.min(h-size/2-22,v))+"px";
-  }
-  const thermal=stage.querySelector("#thermalReading"), advice=stage.querySelector("#heatAdvice"), plated=stage.querySelector("#count");
-  function locateBadge(el,x,y,z,near=null,side=1,centerY=null){
-   if(!el)return;
-   const half=el.offsetWidth*.5+4, hh=el.offsetHeight*.5+4;
-   let [u,v]=project(x,y,z);
-   if(centerY!=null)v=centerY;
-   if(near)u=side>0?Math.max(u,near[0]+near[1]+half+3):Math.min(u,near[0]-near[1]-half-3);
-   u=Math.max(half,Math.min(w-half,u));v=Math.max(hh,Math.min(h-hh,v));
-   el.style.left=u+"px";el.style.top=v+"px";
-  }
-  if(stageHeat){
-   const dialEdge=[parseFloat(stageHeat.style.left),parseFloat(stageHeat.style.getPropertyValue("--grill-size"))*.5];
-   locateBadge(thermal,3.03,-.27,2.18,dialEdge,1);
-   locateBadge(advice,-3.02,-.27,2.18,dialEdge,-1);
+   stageHeat.style.setProperty("--grill-size",L.size+"px");
+   stageHeat.style.left=L.dial+"px";stageHeat.style.top=yAt(L.dial)+"px";
    stage.dataset.heatBadgePlacement="iron-fascia";
   }
-  locateBadge(plated,0,-.49,4.61);
+  for(const [node,x,space,align] of [[advice,L.start,L.adviceWidth,"left"],[thermal,L.end,L.thermalWidth,"right"]]){
+   if(!node)continue;
+   node.style.left=x+"px";node.style.top=yAt(x)+"px";
+   node.style.setProperty("--fascia-slot",space+"px");
+   node.dataset.edge=align;node.dataset.compact=String(space<(align==="left"?142:77));
+  }
+  if(plated){
+   const [x,y]=project(0,-.49,4.61);
+   plated.style.left=x+"px";plated.style.top=y+"px";
+  }
   fireBank(heat,now);
 
   const guests=Number(stage.dataset.guests)||0;

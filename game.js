@@ -380,6 +380,37 @@ const tintCanvas=document.createElement("canvas");
   }
   tint2d.restore();
  }
+ function fallbackFascia(){
+  if(stage.dataset.renderer==="webgl")return;
+  const p=$("wells").getBoundingClientRect(),r=stage.getBoundingClientRect();
+  if(p.width<10)return;
+  const left=p.left-r.left,right=p.right-r.left,span=right-left;
+  const L=window.Takoyaki.fasciaLayout(left,right,left+span*.76,span*.075);
+  const y=p.bottom-r.top+Math.min(18,Math.max(8,span*.028));
+  const dial=$("stageHeat");
+  dial.style.left=L.dial+"px";dial.style.top=y+"px";
+  dial.style.setProperty("--grill-size",L.size+"px");
+  for(const [el,x,space,limit] of [[$("heatAdvice"),L.start,L.adviceWidth,142],[$("thermalReading"),L.end,L.thermalWidth,77]]){
+   el.style.left=x+"px";el.style.top=y+"px";el.style.setProperty("--fascia-slot",space+"px");
+   el.dataset.compact=String(space<limit);
+  }
+ }
+ const overlapsBox=(a,b,gap=4)=>a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
+ function alignSceneNotices(){
+  const panel=stage.querySelector(".scene-notices"),box=stage.getBoundingClientRect(),r=panel.getBoundingClientRect();
+  if(!r.width||!r.height||!box.width)return;
+  const fixed=[...stage.querySelectorAll(".scene-action-stack,.service-hud,.order-ticket,.nearby-stock button:not([hidden]),.assembly,.plate,#stageHeat,#heatAdvice,#thermalReading")];
+  const rects=fixed.map(node=>node.getBoundingClientRect()).filter(b=>b.width>2&&b.height>2);
+  const left=box.right-r.width-9, right=left+r.width;
+  const topBase=box.width<=860?box.top+73:box.top+Math.min(250,Math.max(93,box.height*.30));
+  const afterControls=rects.slice(0,2).reduce((v,b)=>Math.max(v,b.bottom+5),box.top);
+  const initial=Math.max(afterControls,topBase), min=afterControls, max=box.bottom-r.height-6;
+  const collides=top=>rects.some(b=>overlapsBox({left,right,top,bottom:top+r.height},b));
+  const ys=[initial];
+  for(let step=12;step<=box.height;step+=12)ys.push(initial-step,initial+step);
+  const top=ys.find(y=>y>=min&&y<=max&&!collides(y));
+  panel.style.top=Math.round((top??Math.max(min,Math.min(initial,max)))-box.top)+"px";
+ }
  function paint(){
  updateProps();paintTint();
  pan.forEach((p,i)=>{const v=views[i],b=v.b;
@@ -399,7 +430,8 @@ const tintCanvas=document.createElement("canvas");
     if(v.plate.dataset.dress!==p.dress.join(",")){v.plate.dataset.dress=p.dress.join(",");v.plate.querySelectorAll(".dress").forEach(x=>x.remove());for(const d of p.dress){const mark=document.createElement("span");mark.className="dress "+d;v.plate.append(mark);}}
  }else if(v.plate.isConnected)v.plate.remove();
  });
- const board=Math.round(pan.reduce((v,p)=>v+p.tempPlate,0)/pan.length);$("panIndicator").textContent=board+"°C";$("heatPreheat").dataset.ready=String(board>=PREHEAT-5);$("thermalReading").textContent="鐵板 "+board+"°C";
+ const board=Math.round(pan.reduce((v,p)=>v+p.tempPlate,0)/pan.length);$("panIndicator").textContent=board+"°C";$("heatPreheat").dataset.ready=String(board>=PREHEAT-5);$("thermalValue").textContent=board+"°C";fallbackFascia();
+ alignSceneNotices();
  $("finish").disabled=!getCount()||finished||(stall?.playing()&&!stall.canServe());$("count").textContent="上盤 "+getCount()+" / 8";
 }
 const keyForFill=(t)=>t==="fill"?filling.value:"";
