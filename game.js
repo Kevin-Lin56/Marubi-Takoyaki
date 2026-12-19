@@ -1243,16 +1243,7 @@ $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPendin
  $("result").showModal();sfx(740);
 };
 $("again").onclick=()=>{$("result").close();restart()};$("closeResult").onclick=()=>$("result").close();
-const touchPower=matchMedia("(any-pointer: coarse)");
-const mobilePower=()=>touchPower.matches||/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
-let renderAt=-Infinity;
 function loop(now){
- requestAnimationFrame(loop);
- if(document.hidden)return;
- const low=mobilePower(),running=!paused&&!finished&&!$("resetDialog").open;
- document.documentElement.classList.toggle("mobile-power",low);stage.classList.toggle("mobile-power",low);
- // Limit simulation and projection separately. Order time remains elapsed wall time.
- if(low&&running&&now-last<1000/30-1)return;
  const elapsed=Math.max(0,(now-last)/1000), dt=Math.min(.1,elapsed);last=now;
  if(!paused&&!finished&&!document.hidden&&!$("resetDialog").open){
   stall.tick(elapsed);step(pan,heat,dt,stall.stableHeat());const pouring=carriedPour||Boolean(liquidTool(freeStroke?.t)&&freeStroke.pt)||liquidTool(down?.t)&&down.i!==-1;
@@ -1263,12 +1254,11 @@ function loop(now){
    if(p.orientation)p.visualOrientation=blendOrientation(p.visualOrientation||[0,0,0,1],p.orientation,Math.min(1,dt*18));
   }
  }
- if(now-paintAt>=(low?180:115)){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
+ if(now-paintAt>=115){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
  yaw+=Math.sign(angle-yaw)*Math.min(Math.abs(angle-yaw),Math.max(0.75,Math.abs(angle-yaw)*.2));
 
- const busy=Boolean(drag?.moved||deliveryDrag?.moved||down||freeStroke||handBottle||heat||effect||stage.dataset.guestReaction||solids.bodies.length);
- const fps=low?(running?(busy?30:15):8):60;
- if(kitchen&&now-renderAt>=1000/fps-1){renderAt=now;if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
+ if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;if(stage.dataset.renderer!=="webgl")$("renderLabel").textContent="相容模式";}
+ requestAnimationFrame(loop);
 }
 const orderObserver=new ResizeObserver(alignOrderCard);
 orderObserver.observe(stage);orderObserver.observe(stage.querySelector(".service-hud"));

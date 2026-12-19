@@ -841,8 +841,6 @@ body:has(.stage[data-renderer=webgl]) .delivery-ghost{display:none}
 #seasoningGlow{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 2px #f9bd39) drop-shadow(0 0 5px #ffd86ab5)}
 #seasoningGlow polygon{fill:none;stroke:#fff3a8;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;paint-order:stroke}
 
-/* Preserve the cooking scene on touch devices without continuously animating page decoration. */
-.mobile-power .theme-motion::before,.mobile-power .theme-motion::after{animation:none}
 .drag-lesson .drag-trash-label[hidden]{display:none}
 .icon-kitchen [data-stock][aria-pressed=true] .stock-art,
 .icon-kitchen .stage[data-selected-stock=octo] [data-ingredient=octo] .stock-art,
