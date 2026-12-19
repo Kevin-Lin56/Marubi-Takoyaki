@@ -284,6 +284,21 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  const wallet=()=>{
   setDisplay("shiftRevenue",coins(state.delta));setDisplay("totalAssets",coins(state.money));setDisplay("shopAssets",coins(state.money));
  };
+ function sizeShop(){
+  // Fit one uniformly scaled copy of the game frame into the viewport.
+  const cabinet=stage.closest(".shop-cabinet"),r=cabinet?.getBoundingClientRect();
+  if(!r?.width||!r.height)return;
+  const viewport=window.visualViewport;
+  const w=viewport?.width||window.innerWidth,h=viewport?.height||window.innerHeight;
+  const narrow=w<=680&&h>w, offset=narrow?0:Math.min(h*.025,20), inset=narrow?12:20;
+  const scale=Math.min(narrow?.95:.82,(w-inset)/r.width,(h-inset-2*offset)/r.height);
+  shop.style.setProperty("--shop-frame-w",Math.floor(r.width*scale)+"px");
+  shop.style.setProperty("--shop-frame-h",Math.floor(r.height*scale)+"px");
+  shop.style.setProperty("--shop-frame-offset",offset+"px");
+ }
+ function openShop(){
+  sizeShop();shop.showModal();
+ }
  function renderShop(focusId=null){
   wallet();
   const key=category.value,group=skins.catalog[key],active=state.cosmetics.equipped[key],owned=state.cosmetics.owned[key];
@@ -296,7 +311,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    swatch.className="skin-swatch";swatch.dataset.material=String(item.material);swatch.dataset.sample=key;swatch.setAttribute("aria-hidden","true");
    swatch.style.setProperty("--sw-base",item.hex);swatch.style.setProperty("--sw-accent",item.trim);if(item.finish)swatch.style.background=skins.pattern(item);
    const glyph=document.createElement("i");glyph.textContent=group.icon;swatch.append(glyph);
-   name.textContent=item.name;
+   const title=document.createElement("span");title.className="skin-item-name";title.textContent=item.name;name.append(title);
    const quality=item.rarity==="legendary"?"傳說級":({solid:"素色",gradient:"漸層",marble:"大理石"}[item.finish]||"");
    if(quality){const tag=document.createElement("span");tag.className="skin-rarity";tag.textContent=quality;name.append(tag);}
    meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);
@@ -328,17 +343,20 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(!previewing)return;
   previewing=false;skins.apply(stage,state.cosmetics);
   stage.closest(".shop-cabinet").inert=false;$("skinPreviewBar").hidden=true;
-  renderShop();shop.showModal();
+  renderShop();openShop();
  }
  // Existing upgrade entitlements remain recognized, but the retired upgrade panel can no longer sell them.
  if(shop?.showModal&&shopOpen&&category&&cards){
   for(const k of skins.keys){const option=document.createElement("option");option.value=k;option.textContent=skins.catalog[k].name;category.append(option);}
   category.value=skins.keys[0];
   skins.apply(stage,state.cosmetics);
-  category.onchange=()=>{shopStatus.textContent="";renderShop();};
+  category.onchange=()=>{shopStatus.textContent="";renderShop();$("skinScroll").scrollTop=0;};
   if(tier)tier.onchange=category.onchange;
-  shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();shop.showModal();};
+  shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();$("skinScroll").scrollTop=0;openShop();};
   $("skinShopClose").onclick=()=>shop.close();
+  const resizeShop=()=>{if(shop.open)sizeShop();};
+  window.addEventListener("resize",resizeShop,{passive:true});window.visualViewport?.addEventListener("resize",resizeShop,{passive:true});
+  const cabinet=stage.closest(".shop-cabinet");if(cabinet&&typeof ResizeObserver!=="undefined")new ResizeObserver(resizeShop).observe(cabinet);
   $("skinPreviewEnd").onclick=endPreview;
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&previewing){e.preventDefault();e.stopImmediatePropagation();endPreview();}},true);
  }

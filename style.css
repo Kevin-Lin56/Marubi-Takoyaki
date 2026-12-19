@@ -955,3 +955,44 @@ body.icon-kitchen [data-stock] .stock-art::after{border-color:var(--skin-stock-t
 @keyframes combo-sparks{from{opacity:0;transform:translate(0,0) scale(.45)}16%{opacity:1}to{opacity:0;transform:translate(var(--sx),var(--sy)) scale(.45)}}
 @keyframes combo-title{0%{opacity:0;scale:.84}18%,70%{opacity:1;scale:1}100%{opacity:0;scale:1}}
 @media(prefers-reduced-motion:reduce){.combo-fireworks>strong{animation:none}.combo-burst{display:none}}
+
+/* Scale the store window from the game frame; do not shrink the text or the game. */
+#skinShop{inset:0;width:var(--shop-frame-w,calc(100% - 20px));height:var(--shop-frame-h,calc(82dvh - 12px));max-width:calc(100% - 12px);max-height:calc(100dvh - 12px);margin:auto;transform:translateY(var(--shop-frame-offset,0px));overflow:hidden;border:1px solid color-mix(in srgb,var(--ink) 31%,var(--line));border-radius:clamp(12px,1.25vw,19px);box-shadow:0 20px 64px #070d17ae}
+#skinShop::backdrop{background:#080b15a8;backdrop-filter:blur(3px)}
+.skin-window{height:100%;min-height:0;padding:0;display:grid;grid-template-rows:auto minmax(0,1fr);--shop-pad:clamp(10px,1.42vw,24px)}
+.skin-head{display:grid;gap:clamp(6px,1dvh,10px);padding:clamp(9px,1.35dvh,16px) var(--shop-pad) 7px;border-bottom:1px solid var(--line)}
+.skin-window header{min-height:37px;column-gap:10px}
+.skin-window h2{line-height:1.12;font-size:clamp(1.22rem,2.1vw,1.75rem)}
+.skin-eyebrow{margin:0 0 3px;line-height:1.05}
+#skinShopClose{margin:0;min-height:36px;padding:4px 13px;display:grid;place-items:center;line-height:1.2;white-space:nowrap}
+.skin-wallet{margin:0;min-width:0;gap:5px 12px;flex-wrap:wrap;padding:6px 10px;min-height:31px;line-height:1.25}
+.skin-wallet strong{white-space:nowrap}
+#shopModeNotice{margin:0;line-height:1.3}
+.skin-filters{display:flex;align-items:flex-end;gap:8px 14px;min-width:0}
+.skin-category-label{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;min-width:0;white-space:nowrap;line-height:1.25}
+#skinShop .skin-filters select{width:clamp(90px,10vw,140px);max-width:100%;height:36px;min-height:36px;padding:4px 8px}
+#skinShopStatus{margin:0;min-height:0;line-height:1.3;overflow-wrap:anywhere}
+#skinShopStatus:empty{display:none}
+.skin-scroll{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:clamp(9px,1.15dvh,13px) var(--shop-pad) var(--shop-pad);touch-action:pan-y;outline-offset:-3px}
+.skin-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:clamp(8px,1.0vw,13px);align-items:stretch}
+.skin-card{grid-template-rows:clamp(55px,7.2dvh,76px) minmax(2.15rem,auto) auto auto;align-content:stretch;gap:5px;padding:8px}
+.skin-card .skin-swatch{height:100%;min-height:0}
+.skin-card strong{display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:2px 5px;min-width:0;line-height:1.23}
+.skin-item-name{min-width:0;overflow-wrap:anywhere}
+.skin-card strong .skin-rarity{margin:0;line-height:1.14}
+.skin-card small{line-height:1.2;font-variant-numeric:tabular-nums}
+.skin-card-actions{align-items:stretch;grid-template-columns:minmax(0,.68fr) minmax(0,1.32fr);margin-top:1px}
+.skin-card button{min-height:36px;height:100%;padding:4px 3px;text-align:center;line-height:1.14;white-space:normal;display:grid;place-items:center}
+@media(max-width:680px){
+ .skin-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,130px),1fr))}
+ .skin-category-label{grid-template-columns:1fr;gap:3px}
+ .skin-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #skinShop .skin-filters select{width:100%}
+}
+@media(max-height:430px){
+ .skin-head{gap:4px;padding-block:7px 5px}
+ .skin-eyebrow{display:none}
+ .skin-window header{min-height:29px}
+ #skinShopClose,#skinShop .skin-filters select{min-height:29px;height:29px}
+ .skin-wallet{min-height:25px;padding-block:4px}
+}
