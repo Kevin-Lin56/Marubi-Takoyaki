@@ -858,10 +858,64 @@ function seasonSlot(slot){
  seasonPending={node,timer:setTimeout(()=>{
   node?.remove();seasonPending=null;
   if(pan.plated[slot]!==p||finished){paint();return;}
-  setStatus(apply(p,"dress",key));paint();stall?.checkDelivery?.();
+  setStatus(apply(p,"dress",key));paint();
  },580)};
  paint();
 }
+let deliveryDrag=null, deliveryClick=null;
+function plateTrashTarget(e){
+ const target=document.elementFromPoint(e.clientX,e.clientY);
+ return !!target&&binTarget.contains(target);
+}
+function deliveryTarget(e,id){
+ const target=document.elementFromPoint(e.clientX,e.clientY);
+ if(!target||!stage.contains(target)||target.closest(".service-hud,.scene-action-stack,.guide-stack"))return false;
+ const card=stage.querySelector("#orderCards>.order-ticket");
+ if(Number(card?.dataset.order)!==id)return false;
+ return card.contains(target)||stage.dataset.renderer==="webgl"&&kitchen?.guestAt?.(e.clientX,e.clientY);
+}
+function dropDelivery(){
+ const d=deliveryDrag;if(!d)return;deliveryDrag=null;
+ d.mark?.remove();d.source.classList.remove("serving-picked");stage.removeAttribute("data-delivery-target");stage.removeAttribute("data-delivery-slot");stage.removeAttribute("data-delivery-trash");
+ if(d.source.hasPointerCapture(d.pid))d.source.releasePointerCapture(d.pid);
+ if(d.moved)deliveryClick={source:d.source,expires:performance.now()+450};
+}
+plate.addEventListener("pointerdown",e=>{
+ const b=e.target.closest(".serving"),i=Number(b?.dataset.i),food=pan.plated[i],id=stall?.playing()?stall.state.orders[0]?.id:null;
+ if(!b||!food||e.button!==0||!e.isPrimary||deliveryDrag||seasonPending||paused||finished)return;
+ deliveryDrag={pid:e.pointerId,source:b,i,food,id,x:e.clientX,y:e.clientY,moved:false,mark:null};
+ b.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove",e=>{
+ const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
+ if(!d.moved&&Math.hypot(d.x-e.clientX,d.y-e.clientY)<7)return;
+ if(!d.moved){
+  d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
+  const mark=document.createElement("span");mark.className="delivery-ghost";mark.setAttribute("aria-hidden","true");
+  const ball=document.createElement("i");ball.className="delivery-ball";mark.append(ball);
+  for(const dress of d.food.dress||[]){const garnish=document.createElement("i");garnish.className="dress "+dress;ball.append(garnish);}
+  document.body.append(mark);d.mark=mark;
+ }
+ const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);d.mark.style.left=e.clientX+"px";d.mark.style.top=e.clientY+"px";
+ stage.dataset.deliveryTarget=String(hit);stage.dataset.deliveryTrash=String(trash);e.preventDefault();
+},{passive:false});
+document.addEventListener("pointerup",e=>{
+ const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
+ if(!d.moved){dropDelivery();return;}
+ e.preventDefault();
+ const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);dropDelivery();
+ if(paused||finished||pan.plated[d.i]!==d.food)return;
+ if(trash){
+  pan.plated[d.i]=null;showDiscardFX([e.clientX,e.clientY]);sfx("discard");
+  setStatus("已從裝盤處丟棄 1 顆章魚燒。");paint();return;
+ }
+ if(!hit){setStatus("未放到客人或垃圾桶，章魚燒已放回裝盤處。");return;}
+ if(stall.deliverPiece(d.id,d.food))setStatus("已交付 1 顆章魚燒。");
+});
+for(const type of ["pointercancel","lostpointercapture"])document.addEventListener(type,e=>{if(deliveryDrag?.pid===e.pointerId)dropDelivery();});
+window.addEventListener("blur",dropDelivery);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&deliveryDrag)dropDelivery();});
+plate.addEventListener("click",e=>{if(deliveryClick?.expires>performance.now()&&deliveryClick.source.contains(e.target)){deliveryClick=null;e.stopImmediatePropagation();e.preventDefault();}},true);
 function utensilPoint(kind,x,y){
  if(stage.dataset.renderer==="webgl")return kitchen?.freeHandPose?.(kind,x,y,-1,true,pan)?.screen||[x,y];
  return window.Takoyaki.needleTip(x,y,needleScale(),1);
@@ -912,7 +966,6 @@ function handleUtensil(d,e,ending=false){
    setStatus(isTrash?"已丟棄章魚燒。空鍋孔請重新抹油。":"已放入裝盤處。空鍋孔請重新抹油。");
    if(isTrash)showDiscardFX(utensilPoint("transfer",x,y));
    sfx(isTrash?"discard":540);paint();
-   if(!isTrash)stall?.checkDelivery?.();
   }
  }else{
   const point=utensilPoint("transfer",x,y);
@@ -1143,7 +1196,7 @@ for(const evt of ["pointercancel","lostpointercapture"])stage.addEventListener(e
 function setPause(v){if(v){endScrub();clearPickup();stopNeedle();}paused=v;syncAudio();freeStroke=null;stall?.setPaused(v);if(v)sfx("pause");down=null;endDrag(true);$("pause").textContent=v?"繼續料理":"暫停";$("pause").setAttribute("aria-pressed",v);setStatus(v?"已暫停，火候保留。":"繼續料理，別忘了看兩面火候。");paint()}
 $("pause").onclick=()=>setPause(!paused);
 document.addEventListener("visibilitychange",()=>{clearPickup();down=null;freeStroke=null;endDrag(true);last=performance.now()});
-function restart(keepStatus=false){activeDiscardFX?.remove();activeDiscardFX=null;hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();cancelSeason();pan=initTray();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label","交付評分");paint();}
+function restart(keepStatus=false){dropDelivery();activeDiscardFX?.remove();activeDiscardFX=null;hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();cancelSeason();pan=initTray();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label","交付評分");paint();}
 stall=window.createStallUI({stored,persist,onReset:restart,getPan:()=>pan,getPlated:()=>pan.plated,onDelivered:items=>{for(let i=0;i<8;i++)if(items.includes(pan.plated[i]))pan.plated[i]=null;paint();},setStatus,sfx,button});
 $("reset").onclick=()=>{if(finished||!pan.some(p=>p.batter||p.oil)){restart();return} $("resetDialog").showModal();down=null;};
 $("cancelReset").onclick=()=>$("resetDialog").close();

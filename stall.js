@@ -153,7 +153,7 @@ function flavorV2(p){
  return null;
 }
 function matchV2(order,tray){
- if(!order||!Number.isFinite(order.left)||order.left<=0||!Array.isArray(order.flavors)||order.flavors.length!==order.qty||!Array.isArray(tray))return null;
+ if(!order||order.received?.length||!Number.isFinite(order.left)||order.left<=0||!Array.isArray(order.flavors)||order.flavors.length!==order.qty||!Array.isArray(tray))return null;
  const available=new Map(flavors.map(k=>[k,[]]));
  for(const p of new Set(tray)){const key=flavorV2(p);if(key)available.get(key).push(p)}
  const plates=[];
@@ -164,13 +164,32 @@ function deliverV2(s,id,tray,rng=Math.random){
  const order=s.orders[0];
  const plates=s.active&&order?.id===id?matchV2(order,tray):null;
  if(!plates)return null;
- const bill=order.flavors.reduce((sum,k)=>sum+v2Recipes[k].price,0),tip=(order.left/order.max>.45?12:5)+Math.min(s.combo,5)*3;
  for(const p of plates)p.delivered=true;
+ return finishV2(s,order,plates,rng);
+}
+function finishV2(s,order,plates,rng){
+ const bill=order.flavors.reduce((sum,k)=>sum+v2Recipes[k].price,0),tip=(order.left/order.max>.45?12:5)+Math.min(s.combo,5)*3;
  s.orders.shift();s.sold++;s.combo++;s.money+=bill+tip;s.delta+=bill+tip;
  activateFront(s,rng);
- return {order,plates,bill,tip,ok:true};
+ return {order,plates,bill,tip,ok:true,done:true,left:0};
 }
-const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2});
+function remainingV2(order){
+ if(!order)return [];
+ const left=[...order.flavors];
+ for(const k of order.received||[]){const j=left.indexOf(k);if(j>=0)left.splice(j,1);}
+ return left;
+}
+function deliverPieceV2(s,id,p,rng=Math.random){
+ const o=s.orders[0];if(!s.active||o?.id!==id||!(o.left>0))return {ok:false,reason:"inactive"};
+ const flavor=flavorV2(p);
+ if(!flavor)return {ok:false,reason:"unready"};
+ const left=remainingV2(o);
+ if(!left.includes(flavor))return {ok:false,reason:"flavor",flavor};
+ (o.received??=[]).push(flavor);p.delivered=true;
+ const n=left.length-1;
+ return n?{ok:true,done:false,order:o,plates:[p],flavor,left:n}:finishV2(s,o,[p],rng);
+}
+const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2,remaining:remainingV2,deliverPiece:deliverPieceV2});
 const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
 
@@ -179,7 +198,7 @@ const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftD
 root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered,setStatus,sfx,button}){
  const api=root.MarubiStall,V=api.v2,$=id=>document.getElementById(id),tray=getPlated||(()=>getPan().filter(p=>p.served));
  let saved={};try{saved=JSON.parse(stored("counter","{}"))}catch{}
- const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false,checking=false;
+ const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false;const orderFields=new WeakMap();
  const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day}));
  const note=text=>{$("stallNotice").textContent=text};
  function clock(){
@@ -208,7 +227,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
  const flavorsText=o=>{
-  const counts={};for(const k of o.flavors)counts[k]=(counts[k]||0)+1;
+  const counts={};for(const k of V.remaining(o))counts[k]=(counts[k]||0)+1;
   return Object.entries(counts).map(([k,n])=>V.recipes[k].name+" × "+n).join("、");
  };
  // Original small vector icons based on the pictured seaweed sheets and creamy mustard.
@@ -245,16 +264,19 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
     customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar,o.accessory));avatar.setAttribute("aria-hidden","true");
-    bubble.className="order-bubble";title.textContent="數量："+o.qty+" 顆";parts.textContent="口味："+desc;
+    bubble.className="order-bubble";title.textContent="剩餘數量："+V.remaining(o).length+" 顆";parts.textContent="剩餘口味："+desc;orderFields.set(b,[title,parts]);
     b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+parts.textContent);
     const dishIcon=document.createElement("i");dishIcon.className="order-food";dishIcon.setAttribute("aria-hidden","true");dishIcon.textContent=r.icon;
     meter.max=o.max;meter.setAttribute("aria-label",o.customer+"的剩餘時間");time.className="patience";
     bubble.append(dishIcon,title,parts);b.append(bubble,avatar,customer,meter,time);
-    b.onclick=()=>{selected=o.id;note(o.customer+"：做 "+o.qty+" 顆，"+desc+"。配方可查料理手冊。");paint();checkDelivery()};return b
+    b.onclick=()=>{if(!o.left)return;selected=o.id;note(o.customer+"還要 "+V.remaining(o).length+" 顆，"+flavorsText(o)+"。把木盤上的章魚燒拖給客人。");paint()};return b
    }));
   }
   for(const b of $("orderCards").children){
    const o=state.orders.find(o=>o.id===Number(b.dataset.order));
+   const [title,parts]=orderFields.get(b),remaining=V.remaining(o),count="剩餘數量："+remaining.length+" 顆",desc="剩餘口味："+flavorsText(o);
+   if(title.textContent!==count||parts.textContent!==desc){title.textContent=count;parts.textContent=desc;b.setAttribute("aria-label",o.customer+"，"+count+"，"+desc);}
+   b.dataset.remaining=String(remaining.length);
    b.querySelector("progress").value=o.left;b.querySelector(".patience").textContent=Math.ceil(o.left)+" 秒";
    b.setAttribute("aria-pressed",o.id===selected);b.classList.toggle("urgent",o.left<o.max*.24);
   }
@@ -272,25 +294,26 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  }
  $("stallStart").onclick=switchMode;
  if($("freePlay"))$("freePlay").onclick=()=>mode==="shift"&&switchMode();
- function checkDelivery(){
-  if(mode!=="shift"||paused||checking)return false;
-  checking=true;
-  try{
-   const o=state.orders[0],r=o&&V.deliver(state,o.id,tray());
-   if(!r)return false;
-   onDelivered?.(r.plates,r);save();
-   note(o.customer+"的訂單已交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);
-   paint();return true;
-  }finally{checking=false;}
+ function deliverPiece(id,food){
+  if(mode!=="shift"||paused||!food||!tray().includes(food))return false;
+  const r=V.deliverPiece(state,id,food);
+  if(!r.ok){
+   note(r.reason==="flavor"?"這個口味不在此客人的剩餘訂單中，章魚燒已放回裝盤處。":r.reason==="unready"?"這顆尚未煎熟、燒焦，或章魚與調味不符合配方，已放回裝盤處。":"這位客人已離開，章魚燒已放回裝盤處。");
+   sfx(210);return false;
+  }
+  onDelivered?.(r.plates,r);
+  if(r.done){save();note(r.order.customer+"的訂單全數交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);}
+  else{note("已交付 "+V.recipes[r.flavor].name+" 1 顆；"+r.order.customer+"還要 "+r.left+" 顆。");sfx(540);}
+  paint();return true;
  }
  function tick(dt){
   if(!state.active||paused)return;
   const orders=state.seq;elapsed+=dt;const ev=V.tick(state,dt);
   if(state.seq>orders)sfx("order");
   if(ev.length){note(ev.map(o=>o.customer).join("、")+"逾時離開了。");sfx(200)}
-  if(elapsed>.12||ev.length){elapsed=0;checkDelivery();paint()}
+  if(elapsed>.12||ev.length){elapsed=0;paint()}
  }
  paint();
- return {paint,tick,submit:()=>mode==="shift",switchMode,checkDelivery,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
+ return {paint,tick,submit:()=>mode==="shift",switchMode,deliverPiece,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
 };
 })(globalThis);
