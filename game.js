@@ -377,7 +377,11 @@ const tintCanvas=document.createElement("canvas");
   if(tintState===flow.state&&tintRevision===stamp)return;
   tintState=flow.state;tintRevision=stamp;
   const im=tint2d.createImageData(tintCanvas.width,tintCanvas.height);
-  for(let i=0;i<tintState.oilMask.length;i++){const k=i*4;im.data[k]=240;im.data[k+1]=190;im.data[k+2]=52;im.data[k+3]=Math.round(tintState.oilMask[i]*.57);}
+  for(let i=0;i<tintState.oilMask.length;i++){
+   const k=i*4,x=i%tintCanvas.width,y=Math.floor(i/tintCanvas.width);
+   const r=((x*.59-y*.83+19)%37+37)%37,shine=Math.exp(-((r-17)**2)*.38),wet=tintState.oilMask[i];
+   im.data[k]=240+15*shine;im.data[k+1]=185+58*shine;im.data[k+2]=52+135*shine;im.data[k+3]=Math.round(wet*(.57+.24*shine));
+  }
   tint2d.putImageData(im,0,0);
   const {PAN_X,PAN_Z,PAN_FRONT,spillRibbon}=window.Takoyaki;
   const ux=tintCanvas.width/(2*PAN_X),uz=tintCanvas.height/(2*PAN_Z);
@@ -409,7 +413,7 @@ const tintCanvas=document.createElement("canvas");
  function alignSceneNotices(){
   const panel=stage.querySelector(".scene-notices"),box=stage.getBoundingClientRect(),r=panel.getBoundingClientRect();
   if(!r.width||!r.height||!box.width)return;
-  const fixed=[...stage.querySelectorAll(".scene-action-stack,.service-hud,.order-ticket,.nearby-stock button:not([hidden]),.assembly,.plate,#stageHeat,#heatAdvice,#thermalReading")];
+  const fixed=[...stage.querySelectorAll(".scene-action-stack,.service-hud,.flavor-guide summary,.order-ticket,.nearby-stock button:not([hidden]),.assembly,.plate,#stageHeat,#heatAdvice,#thermalReading")];
   const rects=fixed.map(node=>node.getBoundingClientRect()).filter(b=>b.width>2&&b.height>2);
   const left=box.right-r.width-9, right=left+r.width;
   const topBase=box.width<=860?box.top+73:box.top+Math.min(250,Math.max(93,box.height*.30));
@@ -463,7 +467,7 @@ let scrub=null;
   if(stage.dataset.renderer==="webgl"){
    const pose=kitchen?.freeHandPose?.("clean",x,y,1,true,pan);
    const node=document.elementFromPoint(...(pose?.screen||[x,y]));
-   return pose?.contact&&node?.closest("#stage")&&!node.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack")?{...pose.tip,foot:pose.foot}:null;
+   return pose?.contact&&node?.closest("#stage")&&!node.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.flavor-guide")?{...pose.tip,foot:pose.foot}:null;
   }
   return fallbackHead("clean",x,y);
  }
@@ -660,7 +664,7 @@ document.addEventListener("pointerdown",e=>{
  lastPointer={x:e.clientX,y:e.clientY};
  if(held&&!e.target.closest(sources)&&!paused&&!finished){
   const {el,point}=dropTarget(e.clientX,e.clientY,held);
-  const operate=e.target.closest("#stage")&&!e.target.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack");
+  const operate=e.target.closest("#stage")&&!e.target.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.flavor-guide");
   if(panTool(held.kind)&&operate&&(containerTool(held.kind)||e.pointerType==="mouse")){
    if(e.button!==0||!e.isPrimary)return;
    if(e.pointerType==="mouse")mouseMaterial=e.pointerId;
@@ -742,7 +746,7 @@ function dropTarget(x,y,spec){
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true,pan):null;
   if(stage.dataset.renderer==="webgl"){
    if(!pose?.contact)return {el:null,point:null};
-   const at=document.elementFromPoint(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack");
+   const at=document.elementFromPoint(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.flavor-guide");
    const tip=pose.tip;
    return {el:null,point:!blocked?{...tip,foot:pose.foot}:null};
   }
@@ -754,7 +758,7 @@ function dropTarget(x,y,spec){
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.(heldKind(spec),x,y,true):null;
   if(pose){
    const [u,v]=pose.screen, surface=document.elementFromPoint(u,v);
-   if(surface?.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack"))return {el:null,point:null};
+   if(surface?.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.flavor-guide"))return {el:null,point:null};
    const {x,z}=pose.tip;
    const i=panLanding(x,z).i;
    if(i>=0)return {el:null,point:{x,z,outlet:pose.tip}};
@@ -1102,8 +1106,8 @@ $("reset").addEventListener("click",()=>opsDialog.close(),true);
 
 })();
 
-const guideDialog=document.getElementById("infoDialog");
-document.getElementById("infoOpen").addEventListener("click",()=>{if(!guideDialog.open)guideDialog.showModal();});
-guideDialog.addEventListener("click",e=>{if(e.target===guideDialog){const r=guideDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)guideDialog.close();}});
+const flavorGuide=document.getElementById("flavorGuide");
+document.addEventListener("pointerdown",e=>{if(flavorGuide.open&&!flavorGuide.contains(e.target))flavorGuide.open=false;},true);
+flavorGuide.addEventListener("keydown",e=>{if(e.key==="Escape"&&flavorGuide.open){flavorGuide.open=false;flavorGuide.querySelector("summary").focus();e.stopPropagation();}});
 document.getElementById("prepPanel").addEventListener("keydown",e=>{if(e.key==="Escape")e.currentTarget.open=false;});
 

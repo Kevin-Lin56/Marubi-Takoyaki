@@ -82,7 +82,7 @@ function spawnV2(s,rng=Math.random){
   details.push(choose(flavors.filter(k=>k!==first),rng));
   while(details.length<qty)details.push(choose(flavors,rng));
  }
- const o={id:i+1,avatar:i%names.length,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:durations[qty]};
+ const o={id:i+1,avatar:i%names.length,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:s.orders.length?null:durations[qty]};
  s.orders.push(o);return o;
 }
 function startV2(s,rng=Math.random){
@@ -96,14 +96,21 @@ function stopV2(s){
  if(!s.active)return false;
  s.active=false;s.orders=[];s.remaining=0;s.ended="rest";return true;
 }
+function activateFront(s,rng){
+ if(!s.orders.length){spawnV2(s,rng);s.wait=arrival;}
+ const head=s.orders[0];if(head.left===null)head.left=head.max;
+ s.remaining=head.left;
+}
 function tickV2(s,dt,rng=Math.random){
  if(!s.active||!Number.isFinite(dt)||dt<=0)return [];
- const expired=[];
- for(const o of s.orders){o.left=Math.max(0,o.left-dt);if(o.left===0)expired.push(o)}
- if(expired.length){s.orders=s.orders.filter(o=>o.left>0);s.missed+=expired.length;s.combo=0}
+ const expired=[],head=s.orders[0];
+ if(head){
+  head.left=Math.max(0,head.left-dt);
+  if(head.left===0){expired.push(s.orders.shift());s.missed++;s.combo=0;}
+ }
  s.wait-=dt;
- if(s.orders.length<3&&(s.wait<=0||!s.orders.length)){spawnV2(s,rng);s.wait=arrival}
- s.remaining=Math.min(...s.orders.map(o=>o.left));
+ activateFront(s,rng);
+ if(s.orders.length<3&&s.wait<=0){spawnV2(s,rng);s.wait=arrival;}
  return expired;
 }
 function flavorV2(p){
@@ -115,7 +122,7 @@ function flavorV2(p){
  return null;
 }
 function matchV2(order,tray){
- if(!order||order.left<=0||!Array.isArray(order.flavors)||order.flavors.length!==order.qty||!Array.isArray(tray))return null;
+ if(!order||!Number.isFinite(order.left)||order.left<=0||!Array.isArray(order.flavors)||order.flavors.length!==order.qty||!Array.isArray(tray))return null;
  const available=new Map(flavors.map(k=>[k,[]]));
  for(const p of new Set(tray)){const key=flavorV2(p);if(key)available.get(key).push(p)}
  const plates=[];
@@ -123,13 +130,13 @@ function matchV2(order,tray){
  return plates;
 }
 function deliverV2(s,id,tray,rng=Math.random){
- const order=s.orders.find(o=>o.id===id);
- const plates=s.active?matchV2(order,tray):null;
+ const order=s.orders[0];
+ const plates=s.active&&order?.id===id?matchV2(order,tray):null;
  if(!plates)return null;
  const bill=order.flavors.reduce((sum,k)=>sum+v2Recipes[k].price,0),tip=(order.left/order.max>.45?12:5)+Math.min(s.combo,5)*3;
  for(const p of plates)p.delivered=true;
- s.orders=s.orders.filter(o=>o!==order);s.sold++;s.combo++;s.money+=bill+tip;s.delta+=bill+tip;
- tickV2(s,.001,rng);
+ s.orders.shift();s.sold++;s.combo++;s.money+=bill+tip;s.delta+=bill+tip;
+ activateFront(s,rng);
  return {order,plates,bill,tip,ok:true};
 }
 const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2});
@@ -145,12 +152,12 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day}));
  const note=text=>{$("stallNotice").textContent=text};
  function clock(){
-  const playing=mode==="shift",soon=playing?[...state.orders].sort((a,b)=>a.left-b.left)[0]:null,seconds=soon?Math.ceil(soon.left):0;
+  const playing=mode==="shift",soon=playing?state.orders[0]:null,seconds=soon?Math.ceil(soon.left):0;
   const stateText=playing?(paused?"營業暫停":"營業中"):"休息中";
   const timeText=playing?(String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")):"不限時";
   $("shiftState").textContent=stateText;$("shiftClock").textContent=timeText;
   const meter=$("shiftMeter");meter.dataset.live=String(Boolean(soon));meter.dataset.urgent=String(Boolean(soon&&soon.left<=30));
-  meter.setAttribute("aria-label","最早到期客人剩餘時間");meter.setAttribute("aria-valuemax",String(soon?.max??150));
+  meter.setAttribute("aria-label","正在點餐的客人剩餘時間");meter.setAttribute("aria-valuemax",String(soon?.max??150));
   meter.setAttribute("aria-valuenow",String(seconds));meter.setAttribute("aria-valuetext",stateText+" "+timeText);
   $("shiftFill").style.transform="scaleX("+(soon?Math.max(0,soon.left/soon.max):1)+")";
  }
@@ -165,14 +172,18 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  const upgradeButtons=Object.keys(api.upgrades).map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
  function paint(){
   const playing=mode==="shift";$("stallLive").hidden=!playing;clock();
-  $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.lantern=String(state.upgrades.decor);
+  $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
   const toggle=$("stallStart");toggle.disabled=false;toggle.textContent=playing?"休息中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
   if($("freePlay"))$("freePlay").hidden=true;
   if($("stallStats"))$("stallStats").textContent="營收 $"+state.money+" · 連擊 "+state.combo+" · 完成 "+state.sold+" · 逾時 "+state.missed;
-  if(!state.orders.some(o=>o.id===selected))selected=state.orders[0]?.id??0;
+  selected=state.orders[0]?.id??0;
   const next=state.orders.map(o=>o.id).join(",");
   if(next!==key){
-   key=next;$("orderCards").replaceChildren(...state.orders.map(o=>{
+   key=next;
+   $("queueLine")?.replaceChildren(...state.orders.slice(1).map((o,i)=>{
+    const guest=document.createElement("span");guest.className="queued-guest";guest.dataset.queuePlace=String(i+1);guest.setAttribute("role","img");guest.setAttribute("aria-label",o.customer+"，排隊第 "+(i+1)+" 位，尚未開始計時");guest.textContent=o.icon;return guest;
+   }));
+   $("orderCards").replaceChildren(...state.orders.slice(0,1).map(o=>{
     const b=button(""),r=V.recipes[o.flavor],desc=flavorsText(o);
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
@@ -203,7 +214,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(!window.confirm("確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。")))return false;
   if(playing){V.stop(state);mode="rest"}else{V.start(state);mode="shift";}
   selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
-  note(playing?"休息中，不計時。裝盤後可交付評分。":"客人到囉！依數量和口味裝好後會自動交付。");paint();return true;
+  note(playing?"休息中，不計時。裝盤後可交付評分。":"客人依序從左側排隊，只有正中央正在點餐。");paint();return true;
  }
  $("stallStart").onclick=switchMode;
  if($("freePlay"))$("freePlay").onclick=()=>mode==="shift"&&switchMode();
@@ -211,16 +222,11 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(mode!=="shift"||paused||checking)return false;
   checking=true;
   try{
-   const candidates=[...state.orders].sort((a,b)=>(Number(b.id===selected)-Number(a.id===selected))||a.left-b.left);
-   let delivered=false;
-   for(const o of candidates){
-    const r=V.deliver(state,o.id,tray());
-    if(!r)continue;
-    onDelivered?.(r.plates,r);save();delivered=true;
-    note(o.customer+"的訂單已交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);
-   }
-   if(delivered)paint();
-   return delivered;
+   const o=state.orders[0],r=o&&V.deliver(state,o.id,tray());
+   if(!r)return false;
+   onDelivered?.(r.plates,r);save();
+   note(o.customer+"的訂單已交付！結帳 $"+r.bill+"，小費 $"+r.tip+"。");sfx(740);
+   paint();return true;
   }finally{checking=false;}
  }
  function tick(dt){
