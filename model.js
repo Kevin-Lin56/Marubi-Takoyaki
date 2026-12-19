@@ -48,6 +48,31 @@ function slopeAt(pan,x,z,foot=0,lift=0){
  const strength=9.5/(1+gx*gx+gz*gz);
  return {h:h+lift,ax:-gx*strength,az:-gz*strength,hit};
 }
+// Contact samples use the same world-space footprint as the visible tool head.
+function toolSurface(pan,x,z){
+ const hit=panLanding(x,z);if(hit.i<0)return null;
+ const p=pan?.[hit.i];
+ const floor=hit.inside?wellFloor(hit.r):WELL.lip+rimSurface(x,z).h;
+ if(!hit.inside||!p||p.served||!p.batter)return floor;
+ const [a,b]=position(hit.i),skinned=(p.gel||0)>.16||p.turns||p.lifted;
+ const liquid=wellBatterSurface(p);
+ return Math.max(floor,liquid&&hit.r<=liquid.radius?liquid.y:-Infinity,skinned?(doughSurface(p,x-a,z-b)?.y??-Infinity):-Infinity);
+}
+function footMetric(x,z,cx,cz,f){
+ const dx=x-cx,dz=z-cz;
+ if(!f)return Math.hypot(dx,dz)/SCRAPER_RADIUS;
+ const across=(dx*f.dz-dz*f.dx)/f.width,along=(dx*f.dx+dz*f.dz)/f.depth;
+ return f.blade?Math.max(Math.abs(across),Math.abs(along)):Math.hypot(across,along);
+}
+function contactSupport(pan,x,z,foot){
+ let h=null;
+ for(const u of [-.80,0,.80])for(const v of [-.75,0,.75]){
+  if(!foot.blade&&u*u+v*v>=1)continue;
+  const dx=foot.dz*u*foot.width+foot.dx*v*foot.depth,dz=-foot.dx*u*foot.width+foot.dz*v*foot.depth;
+  const sample=toolSurface(pan,x+dx,z+dz);if(sample!=null)h=Math.max(h??-Infinity,sample);
+ }
+ return h;
+}
 function wellFloor(r){return WELL.lip-WELL.depth*Math.sqrt(Math.max(0,1-(r/WELL.radius)**2));}
 function wellFill(fraction){
  const f=clamp(fraction,0,1);let a=0,b=1;
@@ -638,14 +663,14 @@ function createPour(random=Math.random,onImpact){
   if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.40);
   return true;
  }
- function strokeMask(x,z,r,erased){
-  if(!panContains(x,z))return false;
+ function strokeMask(x,z,r,erased,foot=null,legal=null){
+  if(!foot&&!panContains(x,z))return false;
   let changed=false, value=erased?255:0;
   const l=Math.max(0,Math.floor((x-r+PAN_X)/WIPE_DX)), right=Math.min(WIPE_W-1,Math.floor((x+r+PAN_X)/WIPE_DX));
   const top=Math.max(0,Math.floor((z-r-PAN_FRONT)/WIPE_DZ)), bottom=Math.min(WIPE_H-1,Math.floor((z+r-PAN_FRONT)/WIPE_DZ));
   for(let j=top;j<=bottom;j++)for(let i=l;i<=right;i++){
    const a=(i+.5)*WIPE_DX-PAN_X,b=(j+.5)*WIPE_DZ+PAN_FRONT,k=j*WIPE_W+i;
-   if((a-x)**2+(b-z)**2<=r*r&&state.wipe[k]!==value){state.wipe[k]=value;changed=true;}
+   if((foot?footMetric(a,b,x,z,foot)<=1:(a-x)**2+(b-z)**2<=r*r)&&(!legal||legal(a,b))&&state.wipe[k]!==value){state.wipe[k]=value;changed=true;}
   }
   if(changed)state.wipeRevision++;
   return changed;
@@ -654,9 +679,9 @@ function createPour(random=Math.random,onImpact){
   const i=clamp(Math.floor((x+PAN_X)/WIPE_DX),0,WIPE_W-1),j=clamp(Math.floor((z-PAN_FRONT)/WIPE_DZ),0,WIPE_H-1);
   return Boolean(state.wipe[j*WIPE_W+i]);
  }
- function eraseAt(x,z){
-  const wet=oilStroke(x,z,0,1,SCRAPER_RADIUS,SCRAPER_RADIUS,null);
-  return strokeMask(x,z,SCRAPER_RADIUS,true)||wet;
+ function eraseAt(x,z,foot=null,legal=null){
+  const wet=oilStroke(x,z,foot?.dx??0,foot?.dz??1,foot?.width??SCRAPER_RADIUS,foot?.depth??SCRAPER_RADIUS,null,foot,legal);
+  return strokeMask(x,z,foot?Math.hypot(foot.width,foot.depth):SCRAPER_RADIUS,true,foot,legal)||wet;
  }
  function rewet(x,z,r=.18){if(state.wipeRevision)strokeMask(x,z,r,false);}
  const MAX_DROPLETS=1200, BATTER_FILMS=900;
@@ -881,16 +906,16 @@ function createPour(random=Math.random,onImpact){
   for(const {food} of dry)food.impactCooldown=Math.max(0,(food.impactCooldown||0)-d);
  }
  // Brush strokes are a tint on the iron only: no liquid entities, volume or collision shape.
- function oilStroke(x,z,dx,dz,rx,rz,pan){
-  if(!panContains(x,z))return false;
-  const r=Math.max(rx,rz),len=Math.hypot(dx,dz)||1,c=dx/len,s=dz/len;
+ function oilStroke(x,z,dx,dz,rx,rz,pan,foot=null,legal=null){
+  if(!foot&&!panContains(x,z))return false;
+  const r=foot?.blade?Math.hypot(rx,rz):Math.max(rx,rz),len=Math.hypot(dx,dz)||1,c=dx/len,s=dz/len;
   const left=Math.max(0,Math.floor((x-r+PAN_X)/OIL_DX)),right=Math.min(OIL_W-1,Math.floor((x+r+PAN_X)/OIL_DX));
   const top=Math.max(0,Math.floor((z-r-PAN_FRONT)/OIL_DZ)),bottom=Math.min(OIL_H-1,Math.floor((z+r-PAN_FRONT)/OIL_DZ));
   let touched=false,changed=false;
   for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
    const px=(i+.5)*OIL_DX-PAN_X,pz=(j+.5)*OIL_DZ+PAN_FRONT,u=px-x,v=pz-z;
-   const d=((u*s-v*c)/rx)**2+((u*c+v*s)/rz)**2;
-   if(d>=1||!panContains(px,pz))continue;
+   const d=foot?footMetric(px,pz,x,z,foot)**2:((u*s-v*c)/rx)**2+((u*c+v*s)/rz)**2;
+   if(d>=1||!panContains(px,pz)||legal&&!legal(px,pz))continue;
    const k=j*OIL_W+i;
    if(pan){
     const hit=panLanding(px,pz),p=pan[hit.i];if(hit.inside&&(!p||p.batter||p.served))continue;
@@ -906,7 +931,7 @@ function createPour(random=Math.random,onImpact){
  }
  function brushAt(pan,x,z,dx=0,dz=1,foot=null){
   if(!Math.hypot(dx,dz))dz=1;
-  if(foot)return oilStroke(x,z,foot.dx,foot.dz,foot.width,foot.depth,pan);
+  if(foot)return oilStroke(x,z,foot.dx,foot.dz,foot.width,foot.depth,pan,foot,footLegal(pan,foot));
   return oilStroke(x,z,dx,dz,.21,.105,pan);
  }
  return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film};
@@ -1076,19 +1101,23 @@ function createBodies(random=Math.random,onImpact){
  return {bodies,surface,add,sprinkle,sprinkleAt,step,get contacts(){return contactEffects}};
 }
 // Local stroke: liquid is masked per sample, loose material is removed only by direct contact.
-function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
- const at=panLanding(x,z);if(at.i<0)return false;
+function footLegal(pan,foot){
+ if(!Number.isFinite(foot?.y))return null;
+ return (x,z)=>{const h=toolSurface(pan,x,z);return h!=null&&Math.abs(foot.y-h)<(foot.blade?.079:.105);};
+}
+function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
+ const at=panLanding(x,z), legal=footLegal(pan,foot);if(!foot&&at.i<0||foot&&contactSupport(pan,x,z,foot)==null)return false;
  const len=Math.hypot(dx,dz);
- let changed=flow.eraseAt(x,z);
- const near=a=>Math.hypot(a.x-x,a.z-z)<=SCRAPER_RADIUS;
+ let changed=flow.eraseAt(x,z,foot,legal);
+ const near=a=>footMetric(a.x,a.z,x,z,foot)<=1&&(!legal||legal(a.x,a.z));
  const remove=(list,match)=>{for(let j=list.length-1;j>=0;j--)if(match(list[j])){list.splice(j,1);changed=true;}};
  for(let i=0;i<pan.length;i++){
   const p=pan[i];if(p.served)continue;
   const [a,b]=position(i), distance=Math.hypot(x-a,z-b);
   if(distance>1.42)continue;
   // A formed takoyaki is a discrete solid: scoop it only with a direct center pass.
-  const whole=p.batter>0&&distance<=.19&&(p.turns||p.half||p.gel>.42);
-  if(!whole&&p.batter>0&&distance<.89&&len>.0001){
+  const whole=p.batter>0&&(foot?near({x:a,z:b}):distance<=.19)&&(p.turns||p.half||p.gel>.42);
+  if(!whole&&p.batter>0&&distance<.89&&len>.0001&&(!legal||legal(x,z))){
    const wetFactor=(1-clamp(p.gel||0,0,1))**2;
    const overlap=clamp((.89-distance)/.45,0,1);
    const removed=Math.min(p.batter,.245*len*overlap*wetFactor);
@@ -1103,17 +1132,17 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
   }
   if(whole){
    const fresh=newPan()[0];
-   fresh.tempPlate=p.tempPlate;fresh.contactRevision=(p.contactRevision||0)+1;
+   fresh.tempPlate=p.tempPlate;sharedIron.set(fresh,pan);fresh.contactRevision=(p.contactRevision||0)+1;
    fresh.overflow=p.overflow;fresh.spillVector=p.spillVector;fresh.spillReach=p.spillReach;fresh.spillLanes=p.spillLanes;fresh.filmBrown=p.filmBrown;fresh.bridges=p.bridges;
    pan[i]=fresh;changed=true;continue;
   }
   remove(p.scatter,item=>!item.anchor&&near({x:a+item.dx,z:b+item.dz}));
   for(const key of Object.keys(p.fill))if(!p.scatter.some(item=>item.key===key)&&p.batter<=0)delete p.fill[key];
-  if(p.oil&&!p.batter&&distance<=.19){p.oil=false;p.oilFilm=0;changed=true;}
+  if(p.oil&&!p.batter&&(foot?near({x:a,z:b}):distance<=.19)){p.oil=false;p.oilFilm=0;changed=true;}
  }
  if(len>.0001){
   // Liquid in the blade's path piles up at the front, rather than blinking out.
-  const ux=dx/len,uz=dz/len,fx=x+ux*(SCRAPER_RADIUS+.085),fz=z+uz*(SCRAPER_RADIUS+.085);
+  const ux=dx/len,uz=dz/len,fx=x+ux*((foot?Math.min(.22,foot.depth+.04):SCRAPER_RADIUS+.085)),fz=z+uz*((foot?Math.min(.22,foot.depth+.04):SCRAPER_RADIUS+.085));
   if(panContains(fx,fz)){
    const hit=panLanding(fx,fz);
    for(const q of flow.state.spots){
@@ -1138,7 +1167,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
   // A moving blade clears its sweep; a narrow band of debris in front is pushed.
   for(const q of [...solids.surface,...flow.state.spots]){
    const a=q.x-x,b=q.z-z,r=Math.hypot(a,b);
-   if(r<=SCRAPER_RADIUS||r>SCRAPER_RADIUS+.135||a*ux+b*uz<.14||q.well)continue;
+   if(foot||r<=SCRAPER_RADIUS||r>SCRAPER_RADIUS+.135||a*ux+b*uz<.14||q.well)continue;
    const gel=q.gel||0, shove=(.24+.42*clamp(len/.10,0,1))*(1-gel)**2;
    if(!q.landed){q.vx=clamp((q.vx||0)+ux*shove,-1.20,1.20);q.vz=clamp((q.vz||0)+uz*shove,-1.20,1.20);}
   }
@@ -1146,12 +1175,12 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0){
  remove(solids.surface,near);
  remove(solids.bodies,a=>a.y<=.36&&near(a));
  // Keep large spots as sources so only the erased part of the film disappears.
- remove(flow.state.spots,a=>Math.hypot(a.x-x,a.z-z)+(a.size??.04)*(a.k==="oil"?1.9:1.2)<SCRAPER_RADIUS*.88);
+ remove(flow.state.spots,a=>near(a)&&(foot?(a.size??.04)<foot.depth*.7:Math.hypot(a.x-x,a.z-z)+(a.size??.04)*(a.k==="oil"?1.9:1.2)<SCRAPER_RADIUS*.88));
  remove(flow.state.rings,near);
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
