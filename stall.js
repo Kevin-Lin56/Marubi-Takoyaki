@@ -1,6 +1,7 @@
 
 "use strict";
 (function(root){
+const skins=root.MarubiSkins||(typeof module!=="undefined"?require("./skins.js"):null);
 const recipes=Object.freeze({
  classic:{name:"原味",icon:"🍡",toppings:["sauce","mayo","bonito"],price:35},
  sea:{name:"海苔",icon:"🌿",toppings:["sauce","nori"],price:40},
@@ -44,7 +45,7 @@ const upgrades={stove:{name:"穩火爐具",cost:100},stock:{name:"白芝麻備�
 const maxOrders=6, shiftDuration=300;const veg=["cabbage","onion","scallion"];
 function init(profile={}){
  const money=Number(profile?.money);
- return {money:Number.isFinite(money)?Math.max(0,Math.min(1e9,Math.floor(money))):0, upgrades:Object.fromEntries(Object.keys(upgrades).map(k=>[k,profile?.upgrades?.[k]===true])), day:Math.max(0,Math.min(99999,Math.floor(Number(profile?.day)||0))), orders:[],prep:Object.fromEntries(veg.map(k=>[k,0])), cuts:Object.fromEntries(veg.map(k=>[k,0])),active:false,remaining:shiftDuration,ended:"",seq:0,wait:0,combo:0,sold:0,missed:0,complaints:0,delta:0};
+ return {cosmetics:skins.normalize(profile?.cosmetics),money:Number.isFinite(money)?Math.max(0,Math.min(1e9,Math.floor(money))):0, upgrades:Object.fromEntries(Object.keys(upgrades).map(k=>[k,profile?.upgrades?.[k]===true])), day:Math.max(0,Math.min(99999,Math.floor(Number(profile?.day)||0))), orders:[],prep:Object.fromEntries(veg.map(k=>[k,0])), cuts:Object.fromEntries(veg.map(k=>[k,0])),active:false,remaining:shiftDuration,ended:"",seq:0,wait:0,combo:0,sold:0,missed:0,complaints:0,delta:0};
 }
 function spawn(s){
  const i=s.seq++, ids=Object.keys(recipes), flavor=ids[(i+Math.max(s.day-1,0))%ids.length];
@@ -196,7 +197,7 @@ const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftD
 "use strict";
 (function(root){
 root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered,setStatus,sfx,button}){
- const api=root.MarubiStall,V=api.v2,$=id=>document.getElementById(id),tray=getPlated||(()=>getPan().filter(p=>p.served));
+ const api=root.MarubiStall,skins=root.MarubiSkins||(typeof module!=="undefined"?require("./skins.js"):null),V=api.v2,$=id=>document.getElementById(id),tray=getPlated||(()=>getPan().filter(p=>p.served));
  let saved={};try{saved=JSON.parse(stored("counter","{}"))}catch{}
  const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false;const orderFields=new WeakMap(), stage=$("stage");
  let reactionTimer=0, reactedAvatar=null;
@@ -223,7 +224,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   }
   reactionTimer=setTimeout(clearReaction,1450);
  }
- const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day}));
+ const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day,cosmetics:state.cosmetics}));
  const note=text=>{$("stallNotice").textContent=text};
  function clock(){
   const playing=mode==="shift",soon=playing?state.orders[0]:null,seconds=soon?Math.ceil(soon.left):0;
@@ -276,9 +277,67 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const row=document.createElement("div"),name=document.createElement("strong"),description=document.createElement("small");
   row.dataset.recipe=id;name.textContent=r.name;description.textContent=dish(r);row.append(recipeIcon(id,r),name,description);return row;
  }));
- const upgradeButtons=Object.keys(api.upgrades).filter(k=>k!=="stock").map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
+ const shop=$("skinShop"),shopOpen=$("skinShopOpen"),category=$("skinCategory"),cards=$("skinCards"),shopStatus=$("skinShopStatus");
+ let previewing=false;
+ const fmt=new Intl.NumberFormat("zh-TW"),coins=n=>"$"+fmt.format(n);
+ const setDisplay=(id,value)=>{const n=$(id);if(n&&n.textContent!==value)n.textContent=value;};
+ const wallet=()=>{
+  setDisplay("shiftRevenue",coins(state.delta));setDisplay("totalAssets",coins(state.money));setDisplay("shopAssets",coins(state.money));
+ };
+ function renderShop(focusId=null){
+  wallet();
+  const key=category.value,group=skins.catalog[key],active=state.cosmetics.equipped[key],owned=state.cosmetics.owned[key];
+  cards.replaceChildren(...[{id:0,name:"原始外觀",price:0,hex:"#344044",trim:"#b1c1bd",material:key==="screen"?3:0},...group.items].map(item=>{
+   const card=document.createElement("article"),swatch=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small"),act=button("");
+   const isActive=active===item.id, has=item.id===0||owned.includes(item.id);
+   card.className="skin-card";card.dataset.skinId=String(item.id);card.dataset.equipped=String(isActive);card.dataset.owned=String(has);
+   swatch.className="skin-swatch";swatch.dataset.material=String(item.material);swatch.dataset.sample=key;swatch.setAttribute("aria-hidden","true");
+   swatch.style.setProperty("--sw-base",item.hex);swatch.style.setProperty("--sw-accent",item.trim);
+   const glyph=document.createElement("i");glyph.textContent=group.icon;swatch.append(glyph);
+   name.textContent=item.name;meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);
+   act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買並套用";
+   act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
+   act.onclick=()=>{
+    const result=skins.transact(state,key,item.id);
+    if(!result.ok){shopStatus.textContent="總資產不足，還差 "+coins(item.price-state.money)+"。沒有扣款。";return;}
+    skins.apply(stage,state.cosmetics);save();
+    shopStatus.textContent=result.paid?"已花費 "+coins(result.paid)+" 購買並套用「"+item.name+"」。":"已套用「"+item.name+"」。";
+    renderShop(item.id);
+   };
+   const demo=button("試看");demo.type="button";demo.dataset.skinPreview=String(item.id);demo.disabled=isActive;
+   demo.setAttribute("aria-label","試看"+item.name);
+   demo.onclick=()=>showPreview(key,item);
+   const actions=document.createElement("div");actions.className="skin-card-actions";actions.append(demo,act);
+   card.append(swatch,name,meta,actions);return card;
+  }));
+  if(focusId!==null)category.focus();
+ }
+ function showPreview(key,item){
+  if(previewing)return;
+  previewing=true;
+  const bar=$("skinPreviewBar");$("skinPreviewName").textContent="試看："+item.name+"（未扣款）";
+  skins.apply(stage,{equipped:{...state.cosmetics.equipped,[key]:item.id}});
+  bar.hidden=false;shop.close();stage.closest(".shop-cabinet").inert=true;$("skinPreviewEnd").focus();
+ }
+ function endPreview(){
+  if(!previewing)return;
+  previewing=false;skins.apply(stage,state.cosmetics);
+  stage.closest(".shop-cabinet").inert=false;$("skinPreviewBar").hidden=true;
+  renderShop();shop.showModal();
+ }
+ // Existing upgrade entitlements remain recognized, but the retired upgrade panel can no longer sell them.
+ if(shop?.showModal&&shopOpen&&category&&cards){
+  for(const k of skins.keys){const option=document.createElement("option");option.value=k;option.textContent=skins.catalog[k].name;category.append(option);}
+  category.value=skins.keys[0];
+  skins.apply(stage,state.cosmetics);
+  category.onchange=()=>{shopStatus.textContent="";renderShop();};
+  shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();shop.showModal();};
+  $("skinShopClose").onclick=()=>shop.close();
+  $("skinPreviewEnd").onclick=endPreview;
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&previewing){e.preventDefault();e.stopImmediatePropagation();endPreview();}},true);
+ }
  function paint(){
-  const playing=mode==="shift";$("stallLive").hidden=!playing;clock();
+  const playing=mode==="shift";$("stallLive").hidden=!playing;clock();wallet();
   $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.guestAcc=playing?state.orders.map(o=>o.accessory).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
   const toggle=$("stallStart");toggle.disabled=false;toggle.textContent=playing?"休息中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
   if($("freePlay"))$("freePlay").hidden=true;
@@ -314,7 +373,6 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if($("orderEmpty"))$("orderEmpty").hidden=!playing||state.orders.length>0;
   // Keep the retired sesame dock hidden in both renderers.
   $("stage").dataset.sesame="false";
-  upgradeButtons.forEach(b=>{const k=b.dataset.upgrade,u=api.upgrades[k];b.textContent=u.name+(state.upgrades[k]?" ✓":" $"+u.cost);b.setAttribute("aria-label",b.textContent);b.disabled=state.active||state.upgrades[k]||state.money<u.cost;});
  }
  function switchMode(){
   const playing=mode==="shift",target=playing?"休息中":"開始營業";
