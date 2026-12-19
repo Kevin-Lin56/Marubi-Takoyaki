@@ -541,6 +541,16 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c=material*(.60+.38*shade+.33*(grain-.50)+.15*(warp-.5)-.11*pore);
   c+=vec3(.89,.61,.37)*(.27*sp+.036)*gloss;
  }
+ if(kind==23.0){
+  float soft=clamp(dot(N1,normalize(vec3(-.38,.66,.64))),0.,1.);
+  float broad=pow(max(dot(N1,normalize(normalize(vec3(-.48,.66,.58))+view)),0.),8.);
+  float rimSkin=pow(1.-max(dot(N1,view),0.),2.);
+  c=base*(.72+.27*soft)+mix(base,vec3(1.,.77,.63),.39)*(.102*broad+.051*rimSkin);
+ }
+ if(kind==24.0){
+  float satin=.62+.33*shade+.055*max(dot(N1,rim),0.);
+  c=material*satin+mix(material,vec3(.91,.81,.74),.23)*(.10*sp+.036*gloss);
+ }
  if(kind==22.0){c=base*(.81+.24*smoothstep(-.72,.93,L.y))+base*.24*sp;}
  if(kind==21.0){
   float kiln=stoneNoise(W.xz*12.+W.y*9.),f=pow(1.-max(0.,dot(N1,view)),3.);
@@ -574,7 +584,7 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
@@ -892,7 +902,7 @@ function initialize(stage,wells,plate){
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
- const tray=window.Takoyaki.TRAY, bin={x:-5.42,z:4.00,r:.51,y:-.05};
+ const tray=window.Takoyaki.TRAY, bin={x:-6.42,z:5.02,r:.51,y:-.05};
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
@@ -1015,7 +1025,7 @@ function initialize(stage,wells,plate){
   let dist=(zoom?14.3:16.1)*Math.max(1.0,(w<560?1.92:w<820?1.78:1.56)/aspect);
   const silhouettes=[[-8.40,-.92,3.05],[-8.40,-.37,3.05],[-8.55,-.21,-.91],[8.64,-.92,1.70],[8.64,-.35,1.70],[8.64,.69,.50],
    [7.92,.46,-4.52],[-7.92,.46,-4.52],[-6.46,-.87,4.78],[6.46,-.87,4.78],[-3.85,-.62,4.76],[3.85,-.62,4.76],
-   [7.76,-.92,4.61],[7.53,.91,4.25],[8.95,-.84,-1.81]];
+   [-7.02,-.88,5.51],[7.76,-.92,4.61],[7.53,.91,4.25],[8.95,-.84,-1.81]];
   for(let attempt=0;attempt<15;attempt++){
    cam=[Math.sin(deg)*dist*.68,dist*.60,Math.cos(deg)*dist*.78];
    proj=mult(projection(aspect),look(cam,[0,.47,.43]));
@@ -1117,37 +1127,114 @@ function initialize(stage,wells,plate){
   const guests=Number(stage.dataset.guests)||0;
   const orderButtons=stage.querySelectorAll(".order-ticket"), guestQueue=stage.dataset.guestQueue?.split(",").map(Number);
   for(let i=0;i<guests;i++){
-   const button=i===0?orderButtons[0]:null,gx=-i*3.12,z=-5.38,person=Math.max(0,(guestQueue?.[i]??(Number(button?.dataset.customer)||i))%6);
-   const coat=[[.96,.38,.36],[.19,.69,.60],[.31,.52,.87],[.85,.53,.23],[.57,.37,.77],[.43,.68,.35]][person];
-   const skin=[[1,.69,.50],[.77,.50,.32],[.94,.64,.44],[.63,.38,.26],[.91,.62,.46],[.82,.53,.38]][person];
-   const hair=[[.31,.16,.11],[.16,.13,.12],[.49,.24,.14],[.18,.13,.12],[.24,.14,.14],[.58,.32,.22]][person];
-   const dark=coat.map(v=>v*.69), light=coat.map(v=>Math.min(1,v*1.18+.12));
-   draw("ball",gx,-.47,z,.83,.95,.57,coat,.43,16,0,0,{second:light});
-   draw("ball",gx,-.20,z+.42,.49,.59,.16,light,.30,16,0,0,{second:coat});
-   draw("ball",gx,.19,z+.18,.25,.21,.26,skin,.32);
-   draw("ball",gx,.87,z+.034,.71,.67,.61,skin,.40,17,0,0,{second:skin.map(v=>Math.min(1,v*1.08+.05))});
-   draw("ball",gx,1.19,z-.14,.712,.485,.59,hair,.55,16,0,0,{second:hair.map(v=>v+.086)});
-   for(let tuft=0;tuft<5;tuft++){
-    let dx=(tuft-2)*.177;
-    draw("ball",gx+dx,1.27-.054*Math.abs(tuft-2),z+.37,.148,.25,.21,hair,.42,16,0,-.28+tuft*.11,{second:hair.map(v=>v+.093)});
+   const button=i===0?orderButtons[0]:null,gx=-i*3.12,z=-5.38,person=Math.max(0,(guestQueue?.[i]??(Number(button?.dataset.customer)||i))%10);
+   const model=window.MarubiStall?.guestStyle(person);
+   if(model){
+    const hex=n=>[1,3,5].map(k=>parseInt(n.slice(k,k+2),16)/255), mix=(a,b,w)=>a.map((v,k)=>v+(b[k]-v)*w);
+    const coat=hex(model.body),a=hex(model.accent), dark=hex(model.trim), skin=hex(model.skin), hair=hex(model.hair);
+    const seam=mix(coat,[.04,.04,.078],.30),trim=mix(a,[1,.87,.72],.19), hairLight=mix(hair,[.64,.38,.33],.26);
+    const egg=(x,y,d,sx,sy,sz,c,g=.24,k=0,rz=0,opt)=>draw("guestOval",gx+x,y,z+d,sx,sy,sz,c,g,k,0,rz,opt);
+    const skinPart=(x,y,d,sx,sy,sz,c=skin)=>egg(x,y,d,sx,sy,sz,c,.28,23);
+    const knit=(x,y,d,sx,sy,sz,c=coat,rz=0)=>egg(x,y,d,sx,sy,sz,c,.22,24,rz);
+    knit(0,-.49,.04,.76,.89,.49);
+    skinPart(0,.21,.17,.24,.23,.23);
+    for(const side of [-1,1]){
+     knit(side*.66,-.31,.27,.27,.64,.32,model.i===2?a:coat,-side*.23);
+     knit(side*.72,-.55,.49,.20,.18,.15,model.i===2?dark:seam);
+     skinPart(side*.71,-.58,.62,.155,.148,.132);
+    }
+    const band=(x,y,d,sx,sy,c,rz=0)=>egg(x,y,d,sx,sy,.047,c,.22,24,rz);
+    const notch=(x,y,rz,c=a)=>band(x,y,.487,.142,.058,c,rz);
+    const button=(x,y,c=trim)=>egg(x,y,.537,.027,.027,.017,c,.35);
+    switch(model.i){
+     case 0:
+     case 6:
+      knit(0,-.34,.455,.28,.62,.125,a);
+      for(const sign of [-1,1]){
+       notch(sign*.27,-.055,sign*.66);band(sign*.28,-.38,.50,.126,.027,trim);
+       band(sign*.18,-.48,.51,.023,.415,seam,sign*.065);
+      }for(const y of [-.2,-.37,-.53])button(0,y,seam);break;
+     case 1:
+      knit(0,.09,.22,.42,.29,.30,dark);knit(0,-.49,.48,.28,.19,.08,seam);
+      for(const sign of [-1,1])band(sign*.135,-.19,.56,.014,.207,a,sign*.1);
+      break;
+     case 2:
+      knit(0,-.034,.25,.42,.082,.26,dark);band(0,-.48,.501,.021,.46,a);
+      for(const sign of [-1,1]){band(sign*.40,-.48,.46,.12,.03,a,sign*.31);band(sign*.67,-.53,.56,.107,.021,a);}
+      for(const y of [-.22,-.4,-.58])button(.065,y);break;
+     case 3:
+      for(let j=0;j<4;j++)band(0,-.22-j*.145,.493,.49-j*.035,.031,j%2?a:dark,.025);break;
+     case 4:
+      for(const sign of [-1,1])notch(sign*.13,.08,sign*.68);
+      band(0,-.28,.523,.065,.32,dark,-.07);egg(0,-.019,.53,.068,.069,.037,dark);break;
+     case 5:
+      knit(0,-.62,.48,.36,.32,.103,dark);
+      for(const sign of [-1,1]){band(sign*.23,-.22,.51,.066,.29,dark,-sign*.14);button(sign*.23,-.42);}
+      band(0,-.56,.570,.17,.041,a);break;
+     case 7:
+      for(const sign of [-1,1]){notch(sign*.23,-.019,sign*.62,a);band(sign*.27,-.049,.526,.14,.024,dark,sign*.62);}
+      egg(0,-.18,.543,.09,.074,.037,a);notch(-.056,-.29,.74,a);notch(.056,-.29,-.74,a);break;
+     case 8:
+      knit(0,.105,.245,.32,.155,.25,a);
+      for(let j=0;j<5;j++)band((j-2)*.155,-.41,.496,.021,.29,mix(coat,a,.30),.04);break;
+     case 9:
+      knit(0,.054,.235,.30,.12,.27,dark);
+      band(0,-.42,.537,.029,.455,dark);
+      for(const sign of [-1,1]){band(sign*.41,-.32,.47,.143,.036,a,sign*.26);band(sign*.33,-.47,.491,.097,.025,a,sign*.66);}
+      button(.055,-.17,trim);break;
+    }
+    const faceY=.89,faceZ=.075,fx=.674,fy=.653,fz=.604;
+    skinPart(0,faceY,faceZ,fx,fy,fz);
+    const surface=(x,y)=>faceZ+fz*Math.sqrt(Math.max(.02,1-(x/fx)**2-((y-faceY)/fy)**2));
+    const pigment=mix(skin,[1,.22,.34],.34), line=[.27,.11,.16], iris=mix(hair,[.13,.082,.12],.48);
+    const path=(coords,c,width=.019,offset=.010)=>{
+     for(let j=2;j<coords.length;j+=2){
+      const x=(coords[j-2]+coords[j])/2,y=(coords[j-1]+coords[j+1])/2,dx=coords[j]-coords[j-2],dy=coords[j+1]-coords[j-1];
+      egg(x,y,surface(x,y)+offset,Math.hypot(dx,dy)*.57+width,width,.025,c,.22,0,Math.atan2(dy,dx));
+     }
+    };
+    const e=model.face;
+    for(const sign of [-1,1]){
+     skinPart(sign*.65,.84,.045,.124,.172,.148);
+     skinPart(sign*.721,.845,.158,.05,.085,.049,pigment);
+     const x=sign*.236, ey=.902+(sign===1?e.tilt*.35:0), height=sign<0?e.left:e.right;
+     const browY=ey+.154+(model.i===2?.043:0)+(model.i===6&&sign===1?.046:0);
+     path([x-.077,browY-.015-sign*e.tilt,x,browY+.015,x+.077,browY-.014+sign*e.tilt],hair,.017,.015);
+     if(height){
+      egg(x,ey,surface(x,ey)+.006,.082,.077*height,.037,[.998,.923,.857],.17);
+      const look=x+(model.i===6?.018:model.i===8?-.016:0);
+      egg(look,ey,surface(x,ey)+.041,.054,.066*height,.018,iris,.40);
+      egg(look-.015,ey+.027*height,surface(x,ey)+.056,.014,.017,.009,[1,.97,.92],.1);
+      egg(look+.017,ey-.026*height,surface(x,ey)+.053,.007,.009,.008,[.87,.70,.61],.1);
+     }else path([x-.074,ey-.013,x,ey+.033,x+.074,ey-.013],line,.016,.015);
+     const cx=sign*.392,cy=.766;
+     // Flush satin highlights rather than raised seams or rough food textures.
+     egg(cx,cy,surface(cx,cy)-.019,.092,.048,.026,pigment,.11,23,sign*.16);
+    }
+    skinPart(0,.799,surface(0,.799)+.008,.058,.048,.042,mix(skin,pigment,.15));
+    if(e.mouth.length===2){
+     const my=faceY-.255,[sx,sy]=e.mouth;
+     egg(0,my,surface(0,my)+.010,sx,sy,.037,line,.25);
+     egg(0,my-sy*.49,surface(0,my)+.042,sx*.60,.025,.012,[.86,.31,.38],.26);
+     if(e.teeth)egg(0,my+sy*.42,surface(0,my)+.043,sx*.72,.018,.013,[1,.91,.80],.16);
+    }else path(e.mouth.map((v,k)=>k%2?v+faceY:v),line,.019,.016);
+    egg(0,1.206,-.112,.683,.489,.594,hair,.48,24,0,{second:hairLight});
+    const sidePart=model.i%3===0?-.18:model.i%3===1?.13:.022;
+    for(let j=0;j<4;j++){
+     const dx=(j-1.5)*.17+sidePart;
+     egg(dx,1.328-.056*Math.abs(dx/.4),.353,.192,.218-Math.abs(dx)*.059,.183,mix(hair,hairLight,j*.15),.40,24,-.54+sidePart+j*.13);
+    }
+    if(model.i===0||model.i===7){
+     egg(model.i===0?-.29:.29,1.47,-.17,.22,.204,.224,hairLight,.38,24);
+     egg(model.i===0?-.31:.31,1.43,.02,.135,.087,.08,a,.41,24,.19);
+    }else if(model.i===2||model.i===9){
+     egg(-.055,1.51,-.115,.56,.19,.49,coat,.32,24,-.08);
+     egg(.19,1.389,.39,.445,.056,.27,dark,.32,24,.04);
+    }else if(model.i===4||model.i===6||model.i===8){
+     const sign=model.i===6?-1:1;
+     egg(sign*.414,1.269,.429,.099,.036,.021,trim,.53,0,sign*.46);
+    }
    }
-   for(const y of [-.25,-.47])draw("ball",gx,y,z+.568,.055,.052,.035,dark,.41);
-   for(const dx of [-1,1]){
-    draw("ball",gx+dx*.66,.84,z+.057,.16,.23,.18,skin,.31);
-    draw("ball",gx+dx*.745,.83,z+.168,.091,.12,.055,[.86,.43,.39],.19);
-    draw("ball",gx+dx*.27,.945,z+.58,.094,.033,.045,hair,.32,0,0,dx*.15);
-    draw("ball",gx+dx*.25,.858,z+.581,.081,.110,.062,[.136,.078,.073],.34);
-    draw("ball",gx+dx*.25-.024,.895,z+.635,.027,.031,.015,[1,.94,.86],.46);
-    draw("ball",gx+dx*.265,.815,z+.634,.014,.015,.009,[.95,.69,.60],.30);
-    draw("ball",gx+dx*.39,.728,z+.535,.108,.061,.036,[1,.49,.52],.24);
-    draw("ball",gx+dx*.75,-.24,z+.43,.24,.26,.29,coat,.34,16,0,dx*.19,{second:light});
-    draw("ball",gx+dx*.78,-.10,z+.67,.16,.16,.17,skin,.29);
-   }
-   draw("ball",gx,.71,z+.57,.079,.081,.068,skin,.28);
-   draw("ball",gx,.602,z+.59,.133,.059,.045,[.34,.10,.105],.35);
-   draw("ball",gx,.580,z+.625,.073,.022,.015,[.95,.35,.43],.33);
-   if(person%2===0){draw("ball",gx,1.43,z-.06,.57,.23,.51,coat,.55);draw("ball",gx+.17,1.33,z+.36,.46,.06,.40,coat,.47);}
-   else draw("ball",gx-.25,1.50,z-.17,.23,.24,.22,hair,.39);
    if(button){
     const qp=project(gx,1.93,z), bw=Math.min(184,(w-16)*.46);
     button.style.setProperty("--bx",Math.min(w-bw/2-5,Math.max(bw/2+5,qp[0]))+"px");

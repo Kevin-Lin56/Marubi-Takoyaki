@@ -489,7 +489,6 @@ let scrub=null;
 function perform(i,t=active){
  if(finished||paused||t!=="fill")return;
  const p=pan[i],key=filling.value;if(!p||p.served)return;
- if(stall.playing()&&!stall.useVeg(p,key))return;
  const before=p.fill[key]||0,msg=apply(p,"fill",key);
  if((p.fill[key]||0)>before){solids.sprinkle(i,key);sfx("ingredient:"+key);}
  setStatus(msg);paint();
@@ -796,8 +795,7 @@ function freeApplication(spec,point){
  if(kind==="batter"){flow.aimAt(x,z);setStatus("麵糊落在你指定的鍋面位置。");return true;}
  if(kind==="oil")return brushBetween(null,point);
  if(kind==="fill"){
-  const key=value||filling.value, amount=stall.useFreeVeg(key)?1:0;
-  if(!amount)return false;
+  const key=value||filling.value;
   solids.sprinkleAt(x,z,key,1);sfx("ingredient:"+key);setStatus("已加料，碎片會停在落下的位置。");return true;
  }
  if(kind==="dress"){
@@ -1149,8 +1147,8 @@ function openOps(){
  if(opsDialog.open)return;
  clearPickup();
  const layout=$("stationRight");
- if(!opsBody.contains($("prepPanel"))){
-  opsBody.append($("prepPanel"),$("reset"),layout.querySelector(".dial-panel"));
+ if(!opsBody.contains($("reset"))){
+  opsBody.append($("reset"),layout.querySelector(".dial-panel"));
  }
  opsDialog.showModal();
 }
@@ -1162,5 +1160,4 @@ $("reset").addEventListener("click",()=>opsDialog.close(),true);
 const flavorGuide=document.getElementById("flavorGuide");
 document.addEventListener("pointerdown",e=>{if(flavorGuide.open&&!flavorGuide.contains(e.target))flavorGuide.open=false;},true);
 flavorGuide.addEventListener("keydown",e=>{if(e.key==="Escape"&&flavorGuide.open){flavorGuide.open=false;flavorGuide.querySelector("summary").focus();e.stopPropagation();}});
-document.getElementById("prepPanel").addEventListener("keydown",e=>{if(e.key==="Escape")e.currentTarget.open=false;});
 

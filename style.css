@@ -791,3 +791,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .drag-lesson path:is(.drag-track,.drag-arrow){fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .drag-lesson .drag-track{stroke-dasharray:5 6}
 .drag-lesson span{position:absolute;transform:translateX(-50%);border-radius:10px;padding:.4em .65em;white-space:nowrap;background:#161a17;color:#fff4c2;border:1px solid #ffc982aa;font-size:clamp(12px,2.8vw,15px);font-weight:650}
+
+.icon-kitchen #queueLine .queued-guest svg{display:block;width:clamp(27px,5vw,60px);height:auto}
+.icon-kitchen .order-ticket .guest-avatar svg{display:block;width:clamp(28px,4.8vw,51px);height:auto}
+.icon-kitchen .stage:not(.webgl3d) [data-trash]{left:7%;bottom:5%}

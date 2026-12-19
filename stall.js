@@ -9,6 +9,32 @@ const recipes=Object.freeze({
  roe:{name:"明太子",icon:"🟠",toppings:["mayo","mentaiko"],price:52}
 });
 const names=["小葵","阿岳","小夏","佩佩","阿哲","小羽"], icons=["👩🏻","👨🏻","🧑🏻","👩🏽","👨🏽","🧑🏽"];
+// The roster is presentation-only. It uses no random draws, so order odds stay unchanged.
+const faces=Object.freeze([
+ ["微笑",1,1,0,[-.13,-.228,0,-.275,.13,-.228]],
+ ["開懷大笑",0,0,0,[.16,.085],true],
+ ["驚訝",1.4,1.4,0,[.075,.106]],
+ ["眨眼",0,1.06,0,[-.095,-.25,.025,-.279,.15,-.207]],
+ ["害羞",.52,.52,-.027,[-.085,-.232,0,-.26,.085,-.232]],
+ ["期待",1.26,1.15,.021,[.114,.061],true],
+ ["思考",.71,1.05,.046,[-.12,-.24,-.01,-.235,.10,-.248]],
+ ["困惑",1,.72,-.038,[-.11,-.26,0,-.223,.09,-.255,.14,-.24]],
+ ["得意",.61,.73,.037,[-.14,-.247,0,-.248,.15,-.197]],
+ ["瞇眼燦笑",0,0,.024,[-.17,-.214,0,-.287,.17,-.214]]
+].map(([name,left,right,tilt,mouth,teeth=false])=>Object.freeze({name,left,right,tilt,mouth:Object.freeze(mouth),teeth})));
+const outfits=Object.freeze([
+ ["牛仔外套","#3f739b","#f7dbac","#172b44","#ffe1b9","#362b35"],
+ ["連帽上衣","#179c94","#91ead9","#143c46","#bd784f","#261f35"],
+ ["棒球夾克","#b54d50","#f2d7a7","#582a41","#f9c695","#50302a"],
+ ["條紋毛衣","#7c59ac","#f1cced","#3c3662","#8f543f","#272235"],
+ ["襯衫領帶","#b3d4e9","#f7f1e6","#405379","#edac8c","#452734"],
+ ["工裝吊帶","#8e9d57","#f1ae62","#424b33","#d28e66","#6a3d34"],
+ ["學院開襟衫","#4c6093","#e4c79b","#252d52","#ffd5af","#904d36"],
+ ["水手領上衣","#e2d5bd","#294772","#263551","#965c47","#2e293b"],
+ ["高領針織","#b96586","#f3c78f","#643a52","#eaaa83","#51372d"],
+ ["運動外套","#397d66","#d4e19c","#233e42","#ce8861","#302738"]
+].map(([name,body,accent,trim,skin,hair],i)=>Object.freeze({name,body,accent,trim,skin,hair,i,face:faces[i]})));
+const guestStyle=i=>outfits[((Math.trunc(i)||0)%outfits.length+outfits.length)%outfits.length];
 const upgrades={stove:{name:"穩火爐具",cost:100},stock:{name:"白芝麻備料",cost:75},decor:{name:"暖光燈籠",cost:85}};
 const maxOrders=6, shiftDuration=300;const veg=["cabbage","onion","scallion"];
 function init(profile={}){
@@ -82,7 +108,7 @@ function spawnV2(s,rng=Math.random){
   details.push(choose(flavors.filter(k=>k!==first),rng));
   while(details.length<qty)details.push(choose(flavors,rng));
  }
- const o={id:i+1,avatar:i%names.length,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:s.orders.length?null:durations[qty]};
+ const o={id:i+1,avatar:i%outfits.length,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:s.orders.length?null:durations[qty]};
  s.orders.push(o);return o;
 }
 function startV2(s,rng=Math.random){
@@ -140,7 +166,7 @@ function deliverV2(s,id,tray,rng=Math.random){
  return {order,plates,bill,tip,ok:true};
 }
 const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2});
-const api={recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+const api={guestStyle,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
 
 "use strict";
@@ -162,6 +188,15 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   $("shiftFill").style.transform="scaleX("+(soon?Math.max(0,soon.left/soon.max):1)+")";
  }
  const labels={octo:"章魚",sauce:"章魚燒醬",mayo:"美乃滋",bonito:"柴魚片",nori:"海苔粉",mustard:"蜂蜜芥末醬",cheese:"起司醬",mentaiko:"明太子醬",sesame:"白芝麻",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥"};
+ function portrait(i){
+  const f=api.guestStyle(i),e=f.face;
+  const eye=(x,h)=>h?'<ellipse cx="'+x+'" cy="24" rx="2.6" ry="'+(2.8*h)+'" fill="#332234"/><circle cx="'+(x-.7)+'" cy="22.8" r=".65" fill="#fff"/>':'<path d="M'+(x-3)+' 25q3-4 6 0" fill="none" stroke="#332234" stroke-width="1.9" stroke-linecap="round"/>';
+  const mouth=e.mouth.length===2?'<ellipse cx="24" cy="31" rx="'+(e.mouth[0]*24)+'" ry="'+(e.mouth[1]*24)+'" fill="#703342"/>' : '<polyline points="'+e.mouth.reduce((a,n,k)=>k%2?[...a,[(24+e.mouth[k-1]*28).toFixed(1),(24-n*28).toFixed(1)].join(",")]:a,[]).join(" ")+'" fill="none" stroke="#793341" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>';
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 48 49");svg.setAttribute("aria-hidden","true");
+  svg.innerHTML='<path d="M4 46q2-12 13-12h14q11 0 13 12z" fill="'+f.body+'"/><path d="'+(i%2?'M11 38h26v4H11z':'M20 37l4 6 4-6 4 9H16z')+'" fill="'+f.accent+'"/><ellipse cx="24" cy="21" rx="15" ry="16" fill="'+f.hair+'"/><circle cx="10" cy="26" r="4" fill="'+f.skin+'"/><circle cx="38" cy="26" r="4" fill="'+f.skin+'"/><ellipse cx="24" cy="24" rx="14" ry="14" fill="'+f.skin+'"/><path d="M10 22C9 5 30 4 37 17c-8 0-11-4-16-4-3 5-8 7-11 9" fill="'+f.hair+'"/><ellipse cx="15" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/><ellipse cx="33" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/>'+eye(18,e.left)+eye(30,e.right)+mouth;
+  return svg;
+ }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
  const flavorsText=o=>{
   const counts={};for(const k of o.flavors)counts[k]=(counts[k]||0)+1;
@@ -182,8 +217,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const row=document.createElement("div"),name=document.createElement("strong"),description=document.createElement("small");
   row.dataset.recipe=id;name.textContent=r.name;description.textContent=dish(r);row.append(recipeIcon(id,r),name,description);return row;
  }));
- const vegButtons=api.veg.map(k=>{const b=button("");b.dataset.prep=k;b.onclick=()=>{const n=api.cut(state,k);if(n){note(labels[k]+"切好了，已備妥 "+n+" 份。");sfx(510)}else{note("正在切"+labels[k]+"，再按 "+(3-state.cuts[k])+" 下。");sfx(275)}paint()};$("prepButtons")?.append(b);return b});
- const upgradeButtons=Object.keys(api.upgrades).map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
+ const upgradeButtons=Object.keys(api.upgrades).filter(k=>k!=="stock").map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
  function paint(){
   const playing=mode==="shift";$("stallLive").hidden=!playing;clock();
   $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
@@ -195,13 +229,13 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(next!==key){
    key=next;
    $("queueLine")?.replaceChildren(...state.orders.slice(1).map((o,i)=>{
-    const guest=document.createElement("span");guest.className="queued-guest";guest.dataset.queuePlace=String(i+1);guest.setAttribute("role","img");guest.setAttribute("aria-label",o.customer+"，排隊第 "+(i+1)+" 位，尚未開始計時");guest.textContent=o.icon;return guest;
+    const guest=document.createElement("span");guest.className="queued-guest";guest.dataset.queuePlace=String(i+1);guest.setAttribute("role","img");guest.setAttribute("aria-label",o.customer+"，排隊第 "+(i+1)+" 位，尚未開始計時");guest.dataset.avatar=String(o.avatar);guest.append(portrait(o.avatar));return guest;
    }));
    $("orderCards").replaceChildren(...state.orders.slice(0,1).map(o=>{
     const b=button(""),r=V.recipes[o.flavor],desc=flavorsText(o);
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
-    customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.textContent=o.icon;avatar.setAttribute("aria-hidden","true");
+    customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar));avatar.setAttribute("aria-hidden","true");
     bubble.className="order-bubble";title.textContent="數量："+o.qty+" 顆";parts.textContent="口味："+desc;
     b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+parts.textContent);
     const dishIcon=document.createElement("i");dishIcon.className="order-food";dishIcon.setAttribute("aria-hidden","true");dishIcon.textContent=r.icon;
@@ -216,11 +250,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    b.setAttribute("aria-pressed",o.id===selected);b.classList.toggle("urgent",o.left<o.max*.24);
   }
   if($("orderEmpty"))$("orderEmpty").hidden=!playing||state.orders.length>0;
-  // Exact recipes don't accept unlockable sesame as an extra customer topping.
-  const sesame=state.upgrades.stock&&!playing;$("stage").dataset.sesame=String(sesame);
-  if($("sesameOption")){$("sesameOption").hidden=!sesame;$("sesameOption").disabled=!sesame;}
-  vegButtons.forEach(b=>{const k=b.dataset.prep;b.setAttribute("aria-label","切"+labels[k]+" "+state.cuts[k]+"/3，備料 "+state.prep[k]);if(!b.firstChild){const icon=document.createElement("span"),name=document.createElement("span");icon.textContent=({cabbage:"🥬",onion:"🧅",scallion:"🌱"})[k];name.textContent="切"+labels[k];name.className="side-name";b.append(icon,name);}
-   b.dataset.progress=String(state.prep[k]);b.disabled=!state.active;});
+  // Sesame is supplied in either mode; exact customer recipes still apply.
+  $("stage").dataset.sesame="true";
   upgradeButtons.forEach(b=>{const k=b.dataset.upgrade,u=api.upgrades[k];b.textContent=u.name+(state.upgrades[k]?" ✓":" $"+u.cost);b.setAttribute("aria-label",b.textContent);b.disabled=state.active||state.upgrades[k]||state.money<u.cost;});
  }
  function switchMode(){
@@ -250,13 +281,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(ev.length){note(ev.map(o=>o.customer).join("、")+"逾時離開了。");sfx(200)}
   if(elapsed>.12||ev.length){elapsed=0;checkDelivery();paint()}
  }
- function useFreeVeg(k){
-  if(mode!=="shift"||!api.veg.includes(k))return true;
-  if(!state.prep[k]){setStatus("備料不足，請先切"+labels[k]+"。");return false}
-  state.prep[k]--;paint();return true;
- }
- function useVeg(p,k){return !p.batter||p.served||useFreeVeg(k);}
  paint();
- return {paint,tick,submit:()=>mode==="shift",switchMode,checkDelivery,useVeg,useFreeVeg,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
+ return {paint,tick,submit:()=>mode==="shift",switchMode,checkDelivery,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
 };
 })(globalThis);
