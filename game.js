@@ -416,6 +416,20 @@ const tintCanvas=document.createElement("canvas");
   }
  }
  const overlapsBox=(a,b,gap=4)=>a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
+ let orderAnchor="";
+ function alignOrderCard(){
+  const card=stage.querySelector("#orderCards>.order-ticket"),timer=stage.querySelector(".service-hud");
+  if(!card||!timer){orderAnchor="";return;}
+  const area=stage.getBoundingClientRect(),bar=timer.getBoundingClientRect(),ticket=card.getBoundingClientRect();
+  // Keep the projection centered over the guest, but reserve the real timer height first.
+  const floor=Math.ceil(bar.bottom-area.top+8), h=Math.ceil(ticket.height);
+  const fallbackOffset=Math.max(0,Math.ceil(bar.bottom+8-(ticket.top-(parseFloat(card.style.getPropertyValue("--order-fallback-offset"))||0))));
+  const key=[card.dataset.order,floor,h,fallbackOffset,stage.dataset.renderer].join("/");
+  if(key===orderAnchor)return;
+  orderAnchor=key;card.style.setProperty("--order-floor",floor+"px");
+  card.style.setProperty("--order-height",h+"px");
+  card.style.setProperty("--order-fallback-offset",fallbackOffset+"px");
+ }
  function alignSceneNotices(){
   const panel=stage.querySelector(".scene-notices"),box=stage.getBoundingClientRect(),r=panel.getBoundingClientRect();
   if(!r.width||!r.height||!box.width)return;
@@ -456,7 +470,7 @@ const tintCanvas=document.createElement("canvas");
  if(v.plate.dataset.dress!==recipe){v.plate.dataset.dress=recipe;v.plate.querySelectorAll(".dress").forEach(x=>x.remove());for(const d of food?.dress||[]){const mark=document.createElement("span");mark.className="dress "+d;v.plate.append(mark);}}
  });
  const board=Math.round(pan.reduce((v,p)=>v+p.tempPlate,0)/pan.length);$("panIndicator").textContent=board+"°C";$("heatPreheat").dataset.ready=String(board>=PREHEAT-5);$("thermalValue").textContent=board+"°C";fallbackFascia();
- alignSceneNotices();
+ alignOrderCard();alignSceneNotices();
  $("finish").disabled=!getCount()||finished||!!stall?.playing()||!!seasonPending;$("count").textContent="裝盤 "+getCount()+" / 8";
 }
 const keyForFill=(t)=>t==="fill"?filling.value:"";

@@ -795,3 +795,8 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen #queueLine .queued-guest svg{display:block;width:clamp(27px,5vw,60px);height:auto}
 .icon-kitchen .order-ticket .guest-avatar svg{display:block;width:clamp(28px,4.8vw,51px);height:auto}
 .icon-kitchen .stage:not(.webgl3d) [data-trash]{left:7%;bottom:5%}
+
+/* Order messages are the foremost game-scene layer; the layer outside the card stays click-through. */
+.icon-kitchen .workbench .stage #stallLive{z-index:40}
+.icon-kitchen .workbench .webgl3d #orderCards>.order-ticket{--order-half:min(92px,23%);left:clamp(calc(var(--order-half) + 6px),var(--bx,50%),calc(100% - var(--order-half) - 6px));top:clamp(calc(var(--order-floor,36px) + var(--order-height,66px)),var(--by,95px),calc(100% - 8px))}
+.icon-kitchen .workbench .stage:not(.webgl3d) #orderCards>.order-ticket{position:relative;top:var(--order-fallback-offset,0px)}
