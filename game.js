@@ -898,7 +898,7 @@ function deliveryTarget(e,id){
 }
 function dropDelivery(){
  const d=deliveryDrag;if(!d)return;deliveryDrag=null;
- d.mark?.remove();d.source.classList.remove("serving-picked");stage.removeAttribute("data-delivery-target");stage.removeAttribute("data-delivery-slot");stage.removeAttribute("data-delivery-trash");
+ d.mark?.remove();d.source.classList.remove("serving-picked");stage.removeAttribute("data-delivery-target");stage.removeAttribute("data-delivery-slot");stage.removeAttribute("data-delivery-trash");stage.removeAttribute("data-delivery-x");stage.removeAttribute("data-delivery-y");
  if(d.source.hasPointerCapture(d.pid))d.source.releasePointerCapture(d.pid);
  if(d.moved)deliveryClick={source:d.source,expires:performance.now()+450};
 }
@@ -914,11 +914,13 @@ document.addEventListener("pointermove",e=>{
  if(!d.moved){
   d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
   const mark=document.createElement("span");mark.className="delivery-ghost";mark.setAttribute("aria-hidden","true");
-  const ball=document.createElement("i");ball.className="delivery-ball";mark.append(ball);
-  for(const dress of d.food.dress||[]){const garnish=document.createElement("i");garnish.className="dress "+dress;ball.append(garnish);}
+  const source=d.source.getBoundingClientRect(),art=document.createElement("span");
+  art.className="delivery-art serving";art.append(...Array.from(d.source.children,c=>c.cloneNode(true)));
+  mark.style.width=source.width+"px";mark.style.height=source.height+"px";mark.append(art);
   document.body.append(mark);d.mark=mark;
  }
  const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);d.mark.style.left=e.clientX+"px";d.mark.style.top=e.clientY+"px";
+ stage.dataset.deliveryX=String(e.clientX);stage.dataset.deliveryY=String(e.clientY);
  stage.dataset.deliveryTarget=String(hit);stage.dataset.deliveryTrash=String(trash);e.preventDefault();
 },{passive:false});
 document.addEventListener("pointerup",e=>{
