@@ -416,7 +416,7 @@ let scrub=null;
   if(stage.dataset.renderer==="webgl"){
    const pose=kitchen?.freeHandPose?.("clean",x,y,1,true,pan);
    const node=document.elementFromPoint(...(pose?.screen||[x,y]));
-   return pose?.contact&&node?.closest("#stage")&&!node.closest(".stage-heat,.order-ticket,.nearby-stock button")?{...pose.tip,foot:pose.foot}:null;
+   return pose?.contact&&node?.closest("#stage")&&!node.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack")?{...pose.tip,foot:pose.foot}:null;
   }
   return fallbackHead("clean",x,y);
  }
@@ -430,7 +430,7 @@ let scrub=null;
  }
  const endScrub=()=>{scrub=null;$("scrapeArea").hidden=true;if(active==="clean"){ghost.hidden=true;if(handBottle?.kind==="clean")handBottle={...handBottle,inside:false,visible:false};}};
  stage.addEventListener("pointerdown",e=>{
-  if(active!=="clean"||paused||finished||scrub||e.button!==0||!e.isPrimary||e.target.closest(".serving,.stage-heat,button[data-tool]"))return;
+  if(active!=="clean"||paused||finished||scrub||e.button!==0||!e.isPrimary||e.target.closest(".serving,.stage-heat,.scene-action-stack,button[data-tool]"))return;
   const pt=scraperPoint(e.clientX,e.clientY);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
   e.preventDefault();e.stopImmediatePropagation();flow.stop();
   scrub={pid:e.pointerId,last:null};stage.setPointerCapture(e.pointerId);showScraper(e.clientX,e.clientY,pt,!!pt);scrubAt(pt);
@@ -642,7 +642,7 @@ document.addEventListener("pointerdown",e=>{
  lastPointer={x:e.clientX,y:e.clientY};
  if(held&&!e.target.closest(sources)&&!paused&&!finished){
   const {el,point}=dropTarget(e.clientX,e.clientY,held);
-  const operate=e.target.closest("#stage")&&!e.target.closest(".stage-heat,.order-ticket,.nearby-stock button");
+  const operate=e.target.closest("#stage")&&!e.target.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack");
   if(panTool(held.kind)&&operate&&(containerTool(held.kind)||e.pointerType==="mouse")){
    if(e.button!==0||!e.isPrimary)return;
    if(e.pointerType==="mouse")mouseMaterial=e.pointerId;
@@ -698,7 +698,7 @@ function describe(b){
  return null;
 }
 function panPoint(x,y,source){
- if(source?.closest(".scene-rail,.stock-hotspots,.dial-panel,.guest-layer,.stage-heat"))return null;
+ if(source?.closest(".scene-rail,.stock-hotspots,.dial-panel,.guest-layer,.stage-heat,.scene-ui"))return null;
  if(!source?.closest("#stage"))return null;
  if(kitchen&&stage.dataset.renderer==="webgl")return kitchen.panAt(x,y);
  const b=$("wells").getBoundingClientRect();if(x<b.left||x>b.right||y<b.top||y>b.bottom)return null;
@@ -721,7 +721,7 @@ function dropTarget(x,y,spec){
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true,pan):null;
   if(stage.dataset.renderer==="webgl"){
    if(!pose?.contact)return {el:null,point:null};
-   const at=document.elementFromPoint(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button");
+   const at=document.elementFromPoint(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack");
    const tip=pose.tip;
    return {el:null,point:!blocked?{...tip,foot:pose.foot}:null};
   }
@@ -733,7 +733,7 @@ function dropTarget(x,y,spec){
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.(heldKind(spec),x,y,true):null;
   if(pose){
    const [u,v]=pose.screen, surface=document.elementFromPoint(u,v);
-   if(surface?.closest(".stage-heat,.order-ticket,.nearby-stock button"))return {el:null,point:null};
+   if(surface?.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack"))return {el:null,point:null};
    const {x,z}=pose.tip;
    const i=panLanding(x,z).i;
    if(i>=0)return {el:null,point:{x,z,outlet:pose.tip}};
@@ -908,7 +908,7 @@ function needleStroke(e,ending=false){
 }
 document.addEventListener("pointerdown",e=>{
  const dock=e.target.closest('#tools button[data-tool="turn"], .scene-fork');
- if(e.target.closest(".stage-heat")||e.button!==0||!e.isPrimary||paused||finished||needleGrip||(!dock&&(!isNeedle(active)||!e.target.closest("#stage")||e.target.closest(".order-ticket,.serving"))))return;
+ if(e.target.closest(".stage-heat,.scene-action-stack")||e.button!==0||!e.isPrimary||paused||finished||needleGrip||(!dock&&(!isNeedle(active)||!e.target.closest("#stage")||e.target.closest(".order-ticket,.serving"))))return;
  // On a compact screen the handle may be over a prop even though only its tip touches dough.
  if(!dock&&e.target.closest(".nearby-stock button")&&!needleHit(...needlePoint(e.clientX,e.clientY)))return;
  if(dock){clearPickup();setTool(dock.dataset.tool,Number(dock.dataset.facing));}
@@ -922,7 +922,7 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("pointermove",e=>{
  if(!isNeedle(active)||paused||finished||!e.isPrimary)return;
  if(needleGrip){if(needleGrip.id!==e.pointerId)return;needleStroke(e);e.stopImmediatePropagation();}
- else if(e.pointerType==="mouse"&&e.target.closest("#stage")&&!e.target.closest(".order-ticket,.serving,.stage-heat")&&(!e.target.closest(".nearby-stock button")||needleHit(...needlePoint(e.clientX,e.clientY))))needleVisual(e.clientX,e.clientY);
+ else if(e.pointerType==="mouse"&&e.target.closest("#stage")&&!e.target.closest(".order-ticket,.serving,.stage-heat,.scene-action-stack")&&(!e.target.closest(".nearby-stock button")||needleHit(...needlePoint(e.clientX,e.clientY))))needleVisual(e.clientX,e.clientY);
  else if(e.pointerType==="mouse"&&handBottle?.kind==="fork")needleVisual(e.clientX,e.clientY,false);
 },true);
 document.addEventListener("pointerup",e=>{if(needleGrip?.id!==e.pointerId)return;const grip=needleGrip;needleStroke(e,true);needleGrip=null;if(!grip.start&&grip.travel<4&&availableSurface(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY)))deselect();else needleVisual(e.clientX,e.clientY,false);e.preventDefault();e.stopImmediatePropagation();},true);
@@ -969,7 +969,7 @@ document.addEventListener("pointercancel",e=>{if(down?.pid===e.pointerId)down=nu
 window.addEventListener("blur",()=>{down=null;freeStroke=null;});
 wells.addEventListener("click",e=>{const el=e.target.closest(".well:not(:disabled)");if(el&&e.detail===0&&!isNeedle(active))perform(Number(el.dataset.i),active,active==="batter" ? .43 : .51)});
 stage.addEventListener("pointerdown",e=>{
- if(down||drag||freeStroke||paused||finished||!panTool(active)||e.button!==0||e.target.closest(".well,.serving")||e.target.closest(sources))return;
+ if(down||drag||freeStroke||paused||finished||!panTool(active)||e.button!==0||e.target.closest(".well,.serving,.scene-action-stack")||e.target.closest(sources))return;
  const pt=active==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,e.target);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
  freeStroke={pid:e.pointerId,t:active,pt};stage.setPointerCapture(e.pointerId);e.preventDefault();
  if(pt)strokeAt(freeStroke,pt,true);

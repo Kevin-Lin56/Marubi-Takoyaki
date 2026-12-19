@@ -607,3 +607,34 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 @keyframes marubi-flame-right{from{transform:skewX(13deg) scaleY(.78)}to{transform:skewX(-12deg) scaleY(1.1)}}
 @keyframes marubi-flame-middle{from{transform:scaleY(.82)}to{transform:scaleY(1.10)}}
 @media(prefers-reduced-motion:reduce){.icon-kitchen #hotbar i{animation:none}}
+
+/* Stage HUD follows the markup; no separate top or bottom bars consume scene height. */
+.icon-kitchen .app{grid-template-rows:auto minmax(0,1fr)}
+.icon-kitchen .scene{grid-template-rows:minmax(0,1fr)}
+.scene-ui{position:absolute;inset:0;pointer-events:none;z-index:10;isolation:isolate}
+.icon-kitchen .scene-ui .service-hud{position:absolute;top:9px;left:12px;right:clamp(170px,16%,245px);display:grid;inline-size:auto;max-inline-size:none;grid-template-columns:auto minmax(0,1fr);gap:8px;margin:0;padding:5px 7px;background:#161926d9;color:#fff3d6;border:1px solid #e9be7a3d;border-radius:10px}
+.scene-ui .service-hud .shift-meter{min-width:0}
+.scene-action-stack{position:absolute;top:9px;right:10px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.scene-session{display:flex;align-items:center;justify-content:flex-end;gap:3px}
+.scene-session>.stall-actions{display:flex;flex-wrap:nowrap;gap:3px}
+.scene-action-stack button{pointer-events:auto}
+.icon-kitchen .scene-action-stack :is(button,#pause,#stallStart,#freePlay){min-height:30px;padding:3px 6px;font-size:clamp(.65rem,1vw,.80rem);line-height:1.15;white-space:nowrap}
+.icon-kitchen .scene-action-stack .scene-command{justify-content:flex-end;gap:3px}
+.scene-notices{position:absolute;top:clamp(93px,30%,250px);right:10px;width:min(13vw,192px);min-width:138px;display:grid;gap:4px;color:#fff1d9;font-size:clamp(.71rem,.85vw,.85rem);line-height:1.38;overflow-wrap:anywhere}
+.icon-kitchen .scene-notices :is(#status,#stallNotice){display:block;min-height:0;margin:0;padding:5px 7px;border:1px solid #e9be7a36;border-radius:7px;background:#161926e6;text-shadow:0 1px 1px #000;color:inherit;font:inherit}
+@media(max-width:860px){
+ .icon-kitchen .scene-ui .service-hud{inset:6px 7px auto;gap:5px}
+ .scene-action-stack{top:36px;right:7px;flex-direction:row;gap:6px;flex-wrap:wrap;justify-content:flex-end;left:7px}
+ .scene-notices{top:70px;right:7px;width:min(60%,220px);min-width:0;gap:2px;font-size:.67rem;line-height:1.27}
+ .icon-kitchen .scene-notices :is(#status,#stallNotice){padding:3px 5px}
+ .icon-kitchen .scene-action-stack :is(button,#pause,#stallStart,#freePlay){padding:2px 4px;min-height:27px}
+}
+@media(max-width:400px){
+ .icon-kitchen .scene-action-stack :is(#stallStart,#freePlay)::after{content:none}
+ .scene-action-stack{gap:5px}
+ .scene-notices{width:min(65%,190px)}
+}
+
+.icon-kitchen .top .brand .mark{display:inline-flex;align-items:center;justify-content:center;flex:none;width:clamp(22px,3.1vw,40px);height:clamp(22px,3.1vw,40px);border:0;overflow:visible;margin:0}
+.icon-kitchen .top .brand .mark img{display:block;object-fit:contain;width:100%;height:100%;filter:drop-shadow(0 1px 2px #04060c66);pointer-events:none}
+@media(max-width:360px){.icon-kitchen .top .brand .mark{width:19px;height:19px}}
