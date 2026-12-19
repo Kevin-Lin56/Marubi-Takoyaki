@@ -35,6 +35,11 @@ const outfits=Object.freeze([
  ["運動外套","#397d66","#d4e19c","#233e42","#ce8861","#302738"]
 ].map(([name,body,accent,trim,skin,hair],i)=>Object.freeze({name,body,accent,trim,skin,hair,i,face:faces[i]})));
 const guestStyle=i=>outfits[((Math.trunc(i)||0)%outfits.length+outfits.length)%outfits.length];
+// One seed per guest, stored with the order so queue position never changes accessories.
+function guestAccessories(seed){
+ const n=(Number(seed)||0)>>>0;
+ return {head:n%5,neck:(n>>>5)%4,wrist:(n>>>11)%4,extra:(n>>>17)%4,tone:(n>>>23)%3};
+}
 const upgrades={stove:{name:"穩火爐具",cost:100},stock:{name:"白芝麻備料",cost:75},decor:{name:"暖光燈籠",cost:85}};
 const maxOrders=6, shiftDuration=300;const veg=["cabbage","onion","scallion"];
 function init(profile={}){
@@ -96,7 +101,7 @@ const v2Recipes=Object.freeze(Object.fromEntries(Object.entries({
  cheese:{...recipes.cheese,toppings:["cheese","mayo","bonito"]},
  roe:{...recipes.roe,toppings:["mentaiko","mayo","bonito"]}
 }).map(([k,r])=>[k,Object.freeze({...r,toppings:Object.freeze([...r.toppings])})])));
-const durations=Object.freeze({2:90,4:120,6:150});
+const durations=Object.freeze({2:120,4:150,6:180});
 const quantities=[2,4,6],flavors=Object.keys(v2Recipes),arrival=32;
 const choose=(a,rng)=>a[Math.max(0,Math.min(a.length-1,Math.floor(rng()*a.length)||0))];
 function spawnV2(s,rng=Math.random){
@@ -108,7 +113,7 @@ function spawnV2(s,rng=Math.random){
   details.push(choose(flavors.filter(k=>k!==first),rng));
   while(details.length<qty)details.push(choose(flavors,rng));
  }
- const o={id:i+1,avatar:i%outfits.length,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:s.orders.length?null:durations[qty]};
+ const o={id:i+1,avatar:i%outfits.length,accessory:Math.floor(Math.random()*0x80000000)+1,customer:names[i%names.length],icon:icons[i%icons.length],flavor:first,flavors:details,qty,max:durations[qty],left:s.orders.length?null:durations[qty]};
  s.orders.push(o);return o;
 }
 function startV2(s,rng=Math.random){
@@ -166,7 +171,7 @@ function deliverV2(s,id,tray,rng=Math.random){
  return {order,plates,bill,tip,ok:true};
 }
 const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2});
-const api={guestStyle,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
 
 "use strict";
@@ -183,18 +188,22 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const timeText=playing?(String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")):"不限時";
   $("shiftState").textContent=stateText;$("shiftClock").textContent=timeText;
   const meter=$("shiftMeter");meter.dataset.live=String(Boolean(soon));meter.dataset.urgent=String(Boolean(soon&&soon.left<=30));
-  meter.setAttribute("aria-label","正在點餐的客人剩餘時間");meter.setAttribute("aria-valuemax",String(soon?.max??150));
+  meter.setAttribute("aria-label","正在點餐的客人剩餘時間");meter.setAttribute("aria-valuemax",String(soon?.max??180));
   meter.setAttribute("aria-valuenow",String(seconds));meter.setAttribute("aria-valuetext",stateText+" "+timeText);
   $("shiftFill").style.transform="scaleX("+(soon?Math.max(0,soon.left/soon.max):1)+")";
  }
  const labels={octo:"章魚",sauce:"章魚燒醬",mayo:"美乃滋",bonito:"柴魚片",nori:"海苔粉",mustard:"蜂蜜芥末醬",cheese:"起司醬",mentaiko:"明太子醬",sesame:"白芝麻",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥"};
- function portrait(i){
-  const f=api.guestStyle(i),e=f.face;
+ function portrait(i,seed){
+  const f=api.guestStyle(i),e=f.face,jew=api.guestAccessories(seed),metal=["#f8d28d","#d8e7f3","#eeacaa"][jew.tone];
   const eye=(x,h)=>h?'<ellipse cx="'+x+'" cy="24" rx="2.6" ry="'+(2.8*h)+'" fill="#332234"/><circle cx="'+(x-.7)+'" cy="22.8" r=".65" fill="#fff"/>':'<path d="M'+(x-3)+' 25q3-4 6 0" fill="none" stroke="#332234" stroke-width="1.9" stroke-linecap="round"/>';
   const mouth=e.mouth.length===2?'<ellipse cx="24" cy="31" rx="'+(e.mouth[0]*24)+'" ry="'+(e.mouth[1]*24)+'" fill="#703342"/>' : '<polyline points="'+e.mouth.reduce((a,n,k)=>k%2?[...a,[(24+e.mouth[k-1]*28).toFixed(1),(24-n*28).toFixed(1)].join(",")]:a,[]).join(" ")+'" fill="none" stroke="#793341" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/>';
+  const heads=["",'<path d="M11 16q12-12 26-2" stroke="'+metal+'" stroke-width="2.4" fill="none"/>','<path d="M32 14l8-3m-7 5l8-3" stroke="'+metal+'" stroke-width="1.5"/>','<path d="M33 14l-4-4 1 8 8-3-3-4z" fill="'+metal+'"/>','<path d="M29 12l2-4 3 2 3-1-1 5-4 2z" fill="'+metal+'"/>'];
+  const neck=jew.neck?'<path d="M18 37q6 7 12 0" fill="none" stroke="'+metal+'" stroke-width="1.2"/><circle cx="24" cy="41" r="'+(jew.neck===2?2:1.3)+'" fill="'+metal+'"/>':"";
+  const wrist=jew.wrist?'<path d="M36 43h4m-26 0h-3" stroke="'+metal+'" stroke-width="'+(jew.wrist===2?2.5:1.2)+'" stroke-linecap="round"/>':"";
+  const extra=jew.extra===1?'<path d="M13 22h9v5h-9zm13 0h9v5h-9zm-4 1h4" stroke="'+metal+'" stroke-width="1.1" fill="none"/>':jew.extra===2?'<circle cx="10" cy="28" r="1.3" fill="'+metal+'"/><circle cx="38" cy="28" r="1.3" fill="'+metal+'"/>':jew.extra===3?'<path d="M31 39l1 4 4-2-3-3z" fill="'+metal+'"/>':"";
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
   svg.setAttribute("viewBox","0 0 48 49");svg.setAttribute("aria-hidden","true");
-  svg.innerHTML='<path d="M4 46q2-12 13-12h14q11 0 13 12z" fill="'+f.body+'"/><path d="'+(i%2?'M11 38h26v4H11z':'M20 37l4 6 4-6 4 9H16z')+'" fill="'+f.accent+'"/><ellipse cx="24" cy="21" rx="15" ry="16" fill="'+f.hair+'"/><circle cx="10" cy="26" r="4" fill="'+f.skin+'"/><circle cx="38" cy="26" r="4" fill="'+f.skin+'"/><ellipse cx="24" cy="24" rx="14" ry="14" fill="'+f.skin+'"/><path d="M10 22C9 5 30 4 37 17c-8 0-11-4-16-4-3 5-8 7-11 9" fill="'+f.hair+'"/><ellipse cx="15" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/><ellipse cx="33" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/>'+eye(18,e.left)+eye(30,e.right)+mouth;
+  svg.innerHTML='<path d="M4 46q2-12 13-12h14q11 0 13 12z" fill="'+f.body+'"/><path d="'+(i%2?'M11 38h26v4H11z':'M20 37l4 6 4-6 4 9H16z')+'" fill="'+f.accent+'"/><ellipse cx="24" cy="21" rx="15" ry="16" fill="'+f.hair+'"/><circle cx="10" cy="26" r="4" fill="'+f.skin+'"/><circle cx="38" cy="26" r="4" fill="'+f.skin+'"/><ellipse cx="24" cy="24" rx="14" ry="14" fill="'+f.skin+'"/><path d="M10 22C9 5 30 4 37 17c-8 0-11-4-16-4-3 5-8 7-11 9" fill="'+f.hair+'"/><ellipse cx="15" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/><ellipse cx="33" cy="29" rx="2.5" ry="1.5" fill="#f47a87" opacity=".56"/>'+eye(18,e.left)+eye(30,e.right)+mouth+heads[jew.head]+neck+wrist+extra;
   return svg;
  }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
@@ -220,7 +229,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  const upgradeButtons=Object.keys(api.upgrades).filter(k=>k!=="stock").map(k=>{const b=button("");b.dataset.upgrade=k;b.onclick=()=>{if(api.buy(state,k)){save();note("已升級："+api.upgrades[k].name);paint()}};$("upgradeButtons")?.append(b);return b});
  function paint(){
   const playing=mode==="shift";$("stallLive").hidden=!playing;clock();
-  $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
+  $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.guestAcc=playing?state.orders.map(o=>o.accessory).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
   const toggle=$("stallStart");toggle.disabled=false;toggle.textContent=playing?"休息中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
   if($("freePlay"))$("freePlay").hidden=true;
   if($("stallStats"))$("stallStats").textContent="營收 $"+state.money+" · 連擊 "+state.combo+" · 完成 "+state.sold+" · 逾時 "+state.missed;
@@ -229,13 +238,13 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(next!==key){
    key=next;
    $("queueLine")?.replaceChildren(...state.orders.slice(1).map((o,i)=>{
-    const guest=document.createElement("span");guest.className="queued-guest";guest.dataset.queuePlace=String(i+1);guest.setAttribute("role","img");guest.setAttribute("aria-label",o.customer+"，排隊第 "+(i+1)+" 位，尚未開始計時");guest.dataset.avatar=String(o.avatar);guest.append(portrait(o.avatar));return guest;
+    const guest=document.createElement("span");guest.className="queued-guest";guest.dataset.queuePlace=String(i+1);guest.setAttribute("role","img");guest.setAttribute("aria-label",o.customer+"，排隊第 "+(i+1)+" 位，尚未開始計時");guest.dataset.avatar=String(o.avatar);guest.append(portrait(o.avatar,o.accessory));return guest;
    }));
    $("orderCards").replaceChildren(...state.orders.slice(0,1).map(o=>{
     const b=button(""),r=V.recipes[o.flavor],desc=flavorsText(o);
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
-    customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar));avatar.setAttribute("aria-hidden","true");
+    customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar,o.accessory));avatar.setAttribute("aria-hidden","true");
     bubble.className="order-bubble";title.textContent="數量："+o.qty+" 顆";parts.textContent="口味："+desc;
     b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+parts.textContent);
     const dishIcon=document.createElement("i");dishIcon.className="order-food";dishIcon.setAttribute("aria-hidden","true");dishIcon.textContent=r.icon;

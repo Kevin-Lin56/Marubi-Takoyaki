@@ -1006,7 +1006,7 @@ function initialize(stage,wells,plate){
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
-  const key=JSON.stringify([r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
 
   const servingKey=effect?.key??effect?.k, servingSlot=effect?.slot??effect?.i;
@@ -1125,7 +1125,7 @@ function initialize(stage,wells,plate){
   fireBank(heat,now);
 
   const guests=Number(stage.dataset.guests)||0;
-  const orderButtons=stage.querySelectorAll(".order-ticket"), guestQueue=stage.dataset.guestQueue?.split(",").map(Number);
+  const orderButtons=stage.querySelectorAll(".order-ticket"), guestQueue=stage.dataset.guestQueue?.split(",").map(Number),guestAcc=stage.dataset.guestAcc?.split(",").map(Number);
   for(let i=0;i<guests;i++){
    const button=i===0?orderButtons[0]:null,gx=-i*3.12,z=-5.38,person=Math.max(0,(guestQueue?.[i]??(Number(button?.dataset.customer)||i))%10);
    const model=window.MarubiStall?.guestStyle(person);
@@ -1234,11 +1234,54 @@ function initialize(stage,wells,plate){
      const sign=model.i===6?-1:1;
      egg(sign*.414,1.269,.429,.099,.036,.021,trim,.53,0,sign*.46);
     }
+    const jewel=window.MarubiStall.guestAccessories(guestAcc?.[i]),metal=[[.99,.76,.35],[.78,.88,.94],[.95,.65,.64]][jewel.tone],gem=mix(a,[.98,.73,.91],.33);
+    const bead=(x,y,d,s,c=metal)=>egg(x,y,d,s,s,s*.70,c,.83,0);
+    if(jewel.head===1){
+     const cap=model.i===2||model.i===9;
+     for(let j=-4;j<=4;j++){const k=j/4;egg(k*.47,(cap?1.56:1.45)-.106*k*k,.287+(.13-k*k*.15),.075,.023,.025,metal,.75,0,-k*.32);}
+    }else if(jewel.head===2){
+     for(const y of [1.314,1.361])egg(.374,y,.456,.151,.019,.025,metal,.88,0,.36);
+    }else if(jewel.head===3){
+     egg(-.42,1.383,.454,.13,.066,.045,gem,.56,0,.48);
+     egg(-.54,1.443,.427,.10,.052,.040,gem,.56,0,-.56);bead(-.48,1.404,.482,.048);
+    }else if(jewel.head===4){
+     for(let j=0;j<5;j++){const d=j*TAU/5;egg(-.38+.063*Math.cos(d),1.35+.057*Math.sin(d),.478,.043,.043,.027,gem,.39);}
+     bead(-.38,1.35,.513,.035);
+    }
+    if(jewel.neck){
+     for(let j=-4;j<=4;j++){const k=j/4;bead(k*.229,.041+.146*k*k,.509-.070*k*k,jewel.neck===3?.027:.018);}
+     if(jewel.neck<=2)egg(0,.007,.532,.055,.070,.024,jewel.neck===1?metal:gem,.88);
+    }
+    if(jewel.wrist){
+     const x=jewel.wrist===3?-.72:.72;
+     egg(x,-.464,.633,.157,.035,.091,metal,.72,0,Math.sign(x)*.11);
+     if(jewel.wrist===2){egg(x,-.453,.720,.075,.068,.028,dark,.61);egg(x,-.45,.740,.047,.045,.015,gem,.85);}
+    }
+    if(jewel.extra===1){
+     for(const side of [-1,1]){
+      const x=side*.236;
+      for(let j=0;j<8;j++){
+       const theta=j*TAU/8;
+       const phi=(j+1)*TAU/8;
+       path([x+.105*Math.cos(theta),.907+.092*Math.sin(theta),x+.105*Math.cos(phi),.907+.092*Math.sin(phi)],dark,.012,.067);
+      }
+     }
+     path([-.134,.923,.134,.923],dark,.012,.069);
+    }else if(jewel.extra===2){
+     for(const side of [-1,1]){bead(side*.687,.762,.210,.036);bead(side*.678,.719,.218,.025,gem);}
+    }else if(jewel.extra===3){
+     egg(.295,-.268,.509,.062,.078,.030,metal,.74,0,-.24);bead(.295,-.266,.542,.034,gem);
+    }
    }
    if(button){
-    const qp=project(gx,1.93,z), bw=Math.min(184,(w-16)*.46);
+    const qp=project(gx,1.67,z), bw=Math.min(184,(w-16)*.46);
+    const cap=person===2||person===9;
+    const bun=person===0||person===7;
+    const top=Math.min(project(gx,1.695,z-.11)[1],
+      project(gx+(bun?(person===0?-.29:.29):-.055),cap?1.70:bun?1.674:1.66,z-.115)[1]);
     button.style.setProperty("--bx",Math.min(w-bw/2-5,Math.max(bw/2+5,qp[0]))+"px");
-    button.style.setProperty("--by",Math.max(button.offsetHeight+8,qp[1]-2)+"px");
+    // --by is the desired bottom edge; the top-edge safety clamp lives in CSS.
+    button.style.setProperty("--by",(top-6)+"px");
    }
   }
   if(stage.dataset.lantern==="true"){for(const x of [-4,4])draw("ball",x,1.45,-5.70,.32,.42,.32,[1,.48,.19],.72,19);}
