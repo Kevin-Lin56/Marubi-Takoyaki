@@ -672,3 +672,41 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
   repeating-linear-gradient(136deg,#8e8380 0,#3a414a 25px,#a3a09c 37px,#504953 40px,#737782 93px);
  box-shadow:inset 0 -8px 15px #120e17b8;
 }
+
+/* v2 kitchen: actual physical tool drag, independent tray slots and a recessed-free dial. */
+.icon-kitchen .scene-ui [hidden],.icon-kitchen .stage-items [hidden]{display:none!important}
+.icon-kitchen .stage-heat .grill-dial{border:1px solid #e6bd88;box-shadow:inset 0 1px 4px #fff9ce80;outline-offset:3px}
+.icon-kitchen #hotbar i{height:calc(30% + 58% * var(--fire,.5));width:clamp(4px,calc(.5vw + .55vw * var(--fire,.5)),13px)}
+.icon-kitchen .scene-action-stack{gap:7px}
+.icon-kitchen .scene-session,.icon-kitchen .scene-command{gap:6px}
+.icon-kitchen .scene-notices{gap:7px}
+.icon-kitchen .stage:not(.webgl3d) .serving[data-occupied=false]{background:#46221142;box-shadow:inset 0 2px 5px #2c130970;border:1px solid #f9cf8b68}
+.icon-kitchen .webgl3d .serving[data-occupied=false]:hover{outline-color:#ffeb97b3}
+.icon-kitchen .workbench :is(.scene-fork,.shelf-prop,[data-scene-clean],#tools button){touch-action:none}
+.icon-kitchen #objectGhost[data-shape=needle] .transfer-needle{display:none}
+.icon-kitchen #objectGhost[data-shape=transfer]{width:0;height:0;padding:0;transform:none;overflow:visible}
+.icon-kitchen #objectGhost[data-shape=transfer]::before,.icon-kitchen #objectGhost[data-shape=transfer]::after{display:none}
+.icon-kitchen #objectGhost[data-shape=transfer] .transfer-needle{display:block;position:absolute;left:-13px;top:-41px;width:80px;height:56px;transform-origin:13px 41px;transform:scale(var(--needle-scale,1))}
+.icon-kitchen #objectGhost[data-shape=transfer].carrying::after{content:"";display:block;position:absolute;top:calc(-44px * var(--needle-scale));left:calc(48px * var(--needle-scale));width:calc(25px * var(--needle-scale));height:calc(25px * var(--needle-scale));border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffdf95,#bc632d 67%,#602510)}
+.season-shake{position:absolute;pointer-events:none;z-index:8;display:grid;justify-items:center;transform:translate(-50%,-70%);height:61px;width:54px}
+.season-shake .prop-art{width:45px;height:48px;align-self:start;animation:marubi-season .56s ease-out both}
+.season-stream{position:absolute;top:32px;left:50%;width:5px;height:21px;border-radius:50%;animation:marubi-fall .11s .16s alternate 4 both}
+.season-stream.grain{width:3px;height:4px;box-shadow:-5px 5px 0 currentColor,3px 7px 0 currentColor,-2px 14px 0 currentColor;color:#d6a37b}
+@keyframes marubi-season{0%{transform:translateY(-12px) rotate(0)}24%{transform:translate(-8px,-9px) rotate(-143deg)}44%,72%{transform:translate(-6px,-12px) rotate(-155deg)}58%,86%{transform:translate(-7px,-5px) rotate(-141deg)}100%{transform:translateY(-10px) rotate(0)}}
+@keyframes marubi-fall{from{opacity:.35;transform:translateY(-2px) scaleY(.42)}to{opacity:1;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.season-shake .prop-art{animation:none;transform:translate(-6px,-5px) rotate(-145deg)}.season-stream{animation:none}}
+/* Order wording must stay visible in the icon-first theme. */
+.icon-kitchen .workbench .order-bubble{background:#fff1d4;color:#381f1a;border:1px solid #d8985b;border-radius:9px;padding:4px 7px;box-shadow:0 3px 6px #150e1166}
+.icon-kitchen .order-bubble>strong,.icon-kitchen .order-bubble>span{display:block;line-height:1.16;padding:0;white-space:normal;overflow-wrap:anywhere}
+.icon-kitchen .order-bubble>strong{font-size:clamp(.67rem,1vw,.92rem)}
+.icon-kitchen .order-bubble>span{font-size:clamp(.61rem,.85vw,.77rem)}
+.icon-kitchen .order-ticket>.patience{display:block;padding:0 4px;border-radius:4px;background:#201523de;color:#fff1ce;justify-self:center;text-align:center}
+.icon-kitchen .order-ticket.urgent>.patience{color:#ffb292}
+.icon-kitchen .order-bubble>.order-food{display:none}
+.icon-kitchen #stationLeft #tools button[data-tool=transfer] .toolname{display:block;color:#fff3d8;white-space:nowrap;font-size:clamp(.6rem,1vw,.79rem)}
+/* On narrow screens place the timer and controls in distinct measured rows. */
+@media(max-width:860px){
+ .scene-ui{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;align-content:start;gap:7px;padding:6px 7px}
+ .icon-kitchen .scene-ui .service-hud{position:relative;inset:auto;grid-row:1;grid-column:1;inline-size:100%;margin:0;box-sizing:border-box}
+ .scene-ui .scene-action-stack{position:relative;inset:auto;grid-row:2;grid-column:1;justify-content:flex-end;justify-self:stretch;align-items:center}
+}

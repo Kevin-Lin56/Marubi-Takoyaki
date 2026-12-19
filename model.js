@@ -288,6 +288,26 @@ function rotateBy(p,axis,angle){
 }
 const sharedIron=new WeakMap();
 const newPan=()=>{const pan=Array.from({length:8},()=>({oil:false,oilFilm:0,gel:0,form:0,roundness:0,shapeWork:0,refilled:0,freshCoat:0,seam:0,closing:0,scatter:[],batter:0,overflow:0,side:0,heat:[0,0],tempPlate:ambient,tempFace:[ambient,ambient],localFace:[ambient,ambient],turns:0,early:0,spin:[0,0],fill:{},served:false,dress:[],dressCount:{},seed:Math.random()}));for(const well of pan)sharedIron.set(well,pan);return pan;};
+// Tray positions have their own state. A fork carries a single formed piece while the
+// source is held in reserve; cancel restores it and depositing resets only that well.
+function liftForTray(pan,i){
+ const p=pan[i];
+ if(pan.carried||!p||p.served||!canTurn(p)||!(p.turns||p.lifted&&p.gel>=.70))return false;
+ p.served=true;pan.carried=p;pan.carriedFrom=i;return true;
+}
+function cancelTrayLift(pan){
+ if(!pan.carried)return false;
+ pan.carried.served=false;pan.carried=null;pan.carriedFrom=-1;return true;
+}
+function placeOnTray(pan,slot){
+ if(!Number.isInteger(slot)||slot<0||slot>=8||!pan.carried||!pan.plated||pan.plated[slot])return -1;
+ const i=pan.carriedFrom,original=pan[i],fresh=newPan()[0];
+ fresh.tempPlate=original.tempPlate;
+ for(const k of ["tempFace","localFace"])fresh[k]=[fresh.tempPlate,fresh.tempPlate];
+ pan.plated[slot]=pan.carried;pan[i]=fresh;sharedIron.set(fresh,pan);
+ pan.carried=null;pan.carriedFrom=-1;return i;
+}
+
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
 function doughPose(p){
  const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=fill/1.05,roundness=p.roundness||0;
@@ -532,12 +552,12 @@ function heatTick(pan,level,dt,stable){
   p.roundness=approach(p.roundness||0,roundTarget,dt,1.18-.40*gel);
   p.form=approach(p.form||0,targetForm,dt,p.half?.69:(p.turns?1.35:2.4));
   const mass=.65+p.batter*.7;
-  const power=scorchPower(p.tempPlate);
+  const dryIron=p.oil?1:1.42, power=scorchPower(p.tempPlate);
   const dose=p.burnDose??=[0,0],char=p.sustainedChar??=[0,0];
   // Dry cooking time belongs to the whole piece and is never reset when it rolls.
   if(power>0&&p.gel>.80&&cooked>=14){
    const dryness=.52+.48*(1-(p.wetness??1));
-   p.overcookDose=(p.overcookDose||0)+dt*power*dryness*(stable?.82:1);
+   p.overcookDose=(p.overcookDose||0)+dt*power*dryness*dryIron*(stable?.82:1);
   }
   const mild=clamp((182-p.tempPlate)/31,0,1);
   const excess=(p.overcookDose||0)>=8.6+5.2*mild&&cooked>=20;
@@ -553,7 +573,7 @@ function heatTick(pan,level,dt,stable){
     continue;
    }
    if(contact&&power>0&&p.heat[i]>=9.6){
-    dose[i]+=dt*power*(stable?.72:1);
+    dose[i]+=dt*power*dryIron*(stable?.72:1);
    }else if(power<.12)dose[i]=Math.max(0,dose[i]-dt*.12);
    const atRisk=contact&&power>0&&((dose[i]>=SCORCH_DOSE+2.2*mild&&p.heat[i]+advance>=CHAR_HEAT)||excess);
    if(atRisk){
@@ -966,7 +986,16 @@ function createPour(random=Math.random,onImpact){
   if(foot)return oilStroke(x,z,foot.dx,foot.dz,foot.width,foot.depth,pan,foot,footLegal(pan,foot));
   return oilStroke(x,z,dx,dz,.21*BRUSH_SPREAD.width,.105*BRUSH_SPREAD.depth,pan);
  }
- return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film};
+ function clearWellOil(i){
+  const [x,z]=position(i);let dirty=false;
+  for(let j=Math.max(0,Math.floor((z-.94-PAN_FRONT)/OIL_DZ));j<Math.min(OIL_H,Math.ceil((z+.94-PAN_FRONT)/OIL_DZ));j++)
+  for(let k=Math.max(0,Math.floor((x-.94+PAN_X)/OIL_DX));k<Math.min(OIL_W,Math.ceil((x+.94+PAN_X)/OIL_DX));k++){
+   const xx=(k+.5)*OIL_DX-PAN_X, zz=(j+.5)*OIL_DZ+PAN_FRONT, index=j*OIL_W+k;
+   if(Math.hypot(xx-x,zz-z)<.94&&state.oilMask[index]){state.oilMask[index]=0;dirty=true;}
+  }
+  if(dirty)state.oilRevision++;
+ }
+ return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film,clearWellOil};
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
 function growPile(target,added){
@@ -1213,7 +1242,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,cancelTrayLift,placeOnTray,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

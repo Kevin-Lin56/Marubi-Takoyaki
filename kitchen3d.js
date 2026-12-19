@@ -347,6 +347,13 @@ function ironPlate(){
 }
 const flask=lathe([[0,-.52],[.77,-.52],[.93,-.45],[.96,-.32],[.96,.20],[.87,.32],[.49,.49],[.34,.54],[.34,.63],[0,.63]],32);
 const squeeze=lathe([[0,-.56],[.83,-.56],[.95,-.49],[1,-.25],[1,.24],[.91,.44],[.64,.53],[.35,.57],[.0,.57]],32);
+const cheeseTube=lathe([[0,-.56],[.87,-.56],[.93,-.43],[1,-.19],[.98,.21],[.75,.43],[.33,.57],[0,.57]],28);
+const foldedFlake=(()=>{
+ const m=mesh();
+ const v=(i,k)=>{const t=i/8,x=(t-.5)*1.55;return [x,.37*Math.cos(t*TAU)+.17*t,k*(.38+.13*Math.sin(t*Math.PI))+.22*Math.sin(t*5)]};
+ for(let i=0;i<8;i++){const a=v(i,-1),b=v(i,1),c=v(i+1,1),d=v(i+1,-1);m.quad(a,b,c,d);m.quad(d,c,b,a);}
+ return m.a;
+})();
 const spiceJar=lathe([[0,-.50],[.88,-.50],[1,-.43],[1,.42],[.93,.49],[0,.49]],28);
 const halfShell=lathe([[0,-.14],[.81,-.14],[.98,-.04],[.98,.05],[.90,.28],[.72,.50],[.49,.68],[.24,.77],[0,.80]],40);
 const ring=lathe([[.77,-.12],[1,-.12],[1,.12],[.80,.12],[.77,-.12]],16);
@@ -396,7 +403,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   vec3 dir=normalize(L);
   float u=atan(dir.z,dir.x)/6.2831853+.5;
   float v=acos(clamp(dir.y,-1.,1.))/3.14159265;
-  float crust=texture2D(contacts,vec2(u,(contactRow*22.+clamp(v*22.,.5,21.5))/176.)).r;
+  float crust=texture2D(contacts,vec2(u,(contactRow*22.+clamp(v*22.,.5,21.5))/374.)).r;
   crust=clamp(crust+(tex-.49)*crust*.09,0.,1.);
   toastedCrust=crust;
   vec3 cream=vec3(1.,.91,.63), gold=vec3(1.,.64,.25), toast=vec3(.57,.29,.093), dark=vec3(.058,.038,.025);
@@ -524,7 +531,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   c=material*(.60+.38*shade+.33*(grain-.50)+.15*(warp-.5)-.11*pore);
   c+=vec3(.89,.61,.37)*(.27*sp+.036)*gloss;
  }
- if(kind==20.0){c=base*(.81+.24*smoothstep(-.72,.93,L.y))+base*.24*sp;}
+ if(kind==22.0){c=base*(.81+.24*smoothstep(-.72,.93,L.y))+base*.24*sp;}
  if(kind==21.0){
   float kiln=stoneNoise(W.xz*12.+W.y*9.),f=pow(1.-max(0.,dot(N1,view)),3.);
   float glaze=sin(L.y*38.+kiln*1.4)*.036;
@@ -557,7 +564,7 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","skin","panFood"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
- const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1)}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
@@ -566,11 +573,11 @@ function initialize(stage,wells,plate){
  ms.mayoStream=[gl.createBuffer(),0];
  ms.mayoCoat=[gl.createBuffer(),0];
  const mapW=window.Takoyaki.contactWidth,mapH=window.Takoyaki.contactHeight, mapTex=gl.createTexture();
- const mapBytes=new Uint8Array(mapW*mapH*8*4);let mapLast="";
+ const mapBytes=new Uint8Array(mapW*mapH*17*4);let mapLast="";
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.uniform1i(loc.contacts,0);
  for(const name of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.CLAMP_TO_EDGE);
  for(const name of ["TEXTURE_MIN_FILTER","TEXTURE_MAG_FILTER"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.LINEAR);
- gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,mapW,mapH*8,0,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,mapW,mapH*17,0,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
  const {OIL_W,OIL_H}=window.Takoyaki, tintTex=gl.createTexture(), clearTint=new Uint8Array(OIL_W*OIL_H);
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tintTex);gl.uniform1i(loc.oilTint,1);
  for(const name of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.CLAMP_TO_EDGE);
@@ -586,9 +593,10 @@ function initialize(stage,wells,plate){
   gl.activeTexture(gl.TEXTURE0);
  }
  function uploadMap(pan){
-  const token=pan.map(p=>p.seed+":"+(p.contactRevision||0)).join("|");if(token===mapLast)return;mapLast=token;
-  for(let i=0;i<8;i++){const map=pan[i].contactMap;for(let j=0;j<mapW*mapH;j++){const at=(i*mapW*mapH+j)*4;mapBytes[at]=Math.round((map?.[j]||0)*255);mapBytes[at+3]=255;}}
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mapW,mapH*8,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
+  const pieces=[...pan,...(pan.plated??Array(8).fill(null)),pan.carried??null];
+  const token=pieces.map(p=>p?p.seed+":"+(p.contactRevision||0):"-").join("|");if(token===mapLast)return;mapLast=token;
+  for(let i=0;i<17;i++){const map=pieces[i]?.contactMap;for(let j=0;j<mapW*mapH;j++){const at=(i*mapW*mapH+j)*4;mapBytes[at]=Math.round((map?.[j]||0)*255);mapBytes[at+3]=255;}}
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mapW,mapH*17,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
  }
   const maxRenderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
  canvas.dataset.nativeMSAA=String(Boolean(gl.getContextAttributes()?.antialias));
@@ -787,13 +795,13 @@ function initialize(stage,wells,plate){
   ms[id][1]=data.length/6;current="";
   draw(id,0,0,0,1,1,1,color,gloss);
  }
- function finish(keys,i,doses={},surface,dimensions){
+ function finish(keys,i,doses={},surface,dimensions,newRecipe=false){
   const [sx,sz]=dimensions;
   for(const key of keys){
    const c=dressColors[key];if(!c)continue;
    const extra=Math.log2(doses[key]||1),bulk=1+Math.min(1,extra*.19);
-   if(key==="mayo"||key==="sauce"||key==="mustard"){
-    const mayo=key==="mayo",shift=key==="sauce"?-.13:key==="mustard"?.20:.035;
+   if(key==="mayo"||key==="sauce"||key==="mustard"||newRecipe&&(key==="cheese"||key==="mentaiko")){
+    const mayo=key==="mayo",shift=key==="sauce"?-.13:key==="mustard"?.20:key==="cheese"?.25:key==="mentaiko"?-.22:.035;
     drawSauceTube("mayoCoat",t=>{
      const x=(2*t-1)*.78*sx,z=(Math.sin(t*TAU*(mayo?2.35:1.95)+(mayo?0:1.72))*.35+shift)*sz;
      const at=surface(x,z),r=(mayo?.021:.016)*bulk*(.87+.13*Math.cos(t*TAU*3))*Math.min(1,t*33,(1-t)*33);
@@ -802,7 +810,7 @@ function initialize(stage,wells,plate){
    }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){
     const a=j*2.4+i,reach=.20+.56*Math.sqrt((j+.5)/19),at=surface(Math.cos(a)*reach*sx,Math.sin(a)*reach*sz);
     const bead=key==="mentaiko"||key==="sesame",thin=key==="nori"||bead;
-    draw(bead?"ball":"chip",0,0,0,thin?.041:.075,.030,key==="cheese"?.069:.042,c,.18,0,j,.02,{group:immersion(at,.006)});
+    draw(bead?"ball":newRecipe&&key==="bonito"?"foldedFlake":"chip",0,0,0,thin?.041:.075,.030,key==="cheese"?.069:.042,c,.18,0,j,.02,{group:immersion(at,.006)});
    }
   }
  }
@@ -810,14 +818,14 @@ function initialize(stage,wells,plate){
  const palette={
   oil:{body:[.98,.72,.15],cap:[.19,.41,.29],mark:[.31,.65,.36],mesh:"flask"},
   batter:{body:[.97,.86,.58],cap:[.77,.27,.24],mark:[.97,.91,.69],mesh:"squeeze"},
-  sauce:{body:[.51,.20,.10],cap:[.64,.22,.16],mark:[.87,.53,.29],mesh:"squeeze"},
-  mayo:{body:[.99,.89,.65],cap:[.75,.14,.18],mark:[.98,.77,.45],mesh:"squeeze"},
+  sauce:{body:[.21,.074,.047],cap:[.91,.10,.06],mark:[.72,.06,.035],mesh:"flask"},
+  mayo:{body:[.99,.94,.76],cap:[.035,.21,.62],mark:[1,.73,.15],mesh:"squeeze"},
   mustard:{body:[.93,.57,.14],cap:[.32,.45,.25],mark:[.97,.87,.49],mesh:"squeeze"},
   nori:{body:[.28,.48,.23],cap:[.22,.59,.40],mark:[.55,.81,.53],mesh:"spiceJar"},
-  bonito:{body:[.69,.39,.24],cap:[.93,.59,.29],mark:[.95,.74,.56],mesh:"spiceJar"},
+  bonito:{body:[.79,.72,.60],cap:[.93,.59,.29],mark:[.12,.27,.36],mesh:"cup"},
   sesame:{body:[.78,.69,.56],cap:[.69,.57,.37],mark:[.97,.85,.66],mesh:"spiceJar"},
-  cheese:{body:[.94,.69,.28],cap:[.98,.73,.31],mark:[.98,.73,.31],mesh:"cup"},
-  mentaiko:{body:[.71,.36,.40],cap:[.94,.35,.35],mark:[.96,.52,.51],mesh:"cup"}
+  cheese:{body:[1,.69,.028],cap:[.86,.065,.055],mark:[1,.93,.46],mesh:"cheeseTube"},
+  mentaiko:{body:[.96,.49,.44],cap:[.65,.12,.21],mark:[.97,.75,.63],mesh:"squeeze"}
  };
  function bottle(k,x,y,z,s,tilt=0,pose=null,part="all"){
   const p=palette[k], group=pose||world(x,y,z,s,s,s,0,tilt), opt={group};
@@ -835,16 +843,37 @@ function initialize(stage,wells,plate){
    return;
   }
   if(part==="contact")return;
+  if(k==="bonito"){
+   draw("peg",0,-.36,0,.30,.08,.30,[.15,.30,.37],.74,21,0,0,{...opt,second:[.31,.46,.52]});
+   draw("cup",0,-.27,0,.56,.46,.56,p.body,.72,21,0,0,{...opt,second:[.87,.91,.88]});
+   draw("ring",0,.014,0,.543,.015,.543,p.mark,.59,21,0,0,{...opt,second:[.31,.52,.61]});
+   for(let j=0;j<21;j++){
+    const a=j*2.39996,r=.11+Math.sqrt(j/20)*.29;
+    const tone=[[.88,.60,.41],[.68,.37,.24],[.96,.75,.54],[.83,.52,.32]][j%4];
+    draw("foldedFlake",Math.cos(a)*r,.045+(j%6)*.032,Math.sin(a)*r,.145,.045,.133,tone,.20,17,a,.18*Math.sin(a),opt);
+   }return;
+  }
   if(p.mesh==="cup"){
    draw("cup",0,-.22,0,.50,.63,.45,p.body,.63,16,0,0,opt);
    for(let j=0;j<9;j++){const a=j*2.4,r=.12+j%3*.078;draw(k==="cheese"?"chip":"drop",Math.cos(a)*r,-.13+(j%3)*.026,Math.sin(a)*r,k==="cheese"?.12:.066,.070,.083,p.cap,.48,17,a,0,opt)}
    draw("peg",.18,.05,-.13,.035,.73,.035,[.80,.67,.49],.78,0,.15,-.57,opt);return;
   }
-  draw(p.mesh,0,0,0,.36,1.06,.34,p.body,.82,16,0,0,{...opt,second:p.body.map(v=>Math.min(1,v*1.24+.023))});
+  const wide=k==="sauce"?.41:.36;
+  draw(p.mesh,0,0,0,wide,1.06,.34,p.body,.82,16,0,0,{...opt,second:p.body.map(v=>Math.min(1,v*1.24+.023))});
+  if(k==="sauce"){
+   draw("peg",0,-.22,0,.389,.30,.330,[.09,.045,.047],.42,16,0,0,opt);
+   for(const y of [-.40,-.075])draw("peg",0,y,0,.397,.071,.335,p.cap,.57,16,0,0,opt);
+   draw("softBox",0,-.22,.329,.30,.12,.024,[1,.83,.66],.46,0,0,0,opt);
+  }
+  if(k==="mayo"){
+   draw("peg",0,-.05,0,.365,.32,.346,p.cap,.60,16,0,0,opt);
+   draw("softBox",0,-.055,.343,.37,.23,.025,p.mark,.28,0,0,0,opt);
+  }
+  if(k==="cheese")draw("softBox",0,-.54,0,.39,.059,.33,[.98,.58,.029],.41,16,0,0,opt);
   draw("peg",0,p.mesh==="spiceJar"?.52:.60,0,p.mesh==="spiceJar"?.365:.22,.12,p.mesh==="spiceJar"?.35:.215,p.cap,.75,p.mesh==="spiceJar"?15:16,0,0,opt);
   if(p.mesh!=="spiceJar")draw("peg",0,.72,0,.084,.17,.082,p.cap,.61,16,0,0,opt);
   else for(let j=0;j<5;j++)draw("drop",(j-2)*.092,.586,.06*Math.cos(j),.021,.011,.021,[.15,.13,.11],.2,0,0,0,opt);
-  draw("board",0,.02,.307,.24,.28,.035,p.mark,.16,0,0,0,opt);
+  if(k!=="sauce"&&k!=="mayo")draw("board",0,.02,.307,.24,.28,.035,p.mark,.16,0,0,0,opt);
   draw("ball",0,.035,.343,.074,.076,.017,p.cap,.31,0,0,0,opt);
   draw("board",0,-.054,.341,.135,.016,.011,p.cap,.19,0,0,0,opt);
  }
@@ -853,14 +882,15 @@ function initialize(stage,wells,plate){
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
+ const transferDock=[-5.52,-.79,2.86], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
  function freeHandPose(kind,x,y,facing=1,using=false,pan=null){
   if(!proj)return null;
   const g=planeAt(x,y,.56);if(!g)return null;
-  const scale=kind==="fork"?forkScale:1;
-  const grip=kind==="fork"?[0,.54,0]:kind==="clean"?[.36,.043,0]:[0,0,0];
-  let M=world(0,0,0,scale,scale,scale,kind==="fork"?forkYaw(facing):kind==="clean"?scraperYaw:0,kind==="fork"?Math.PI/2:0);
+  const scale=forkLike(kind)?forkScale:1;
+  const grip=forkLike(kind)?[0,.54,0]:kind==="clean"?[.36,.043,0]:[0,0,0];
+  let M=world(0,0,0,scale,scale,scale,forkLike(kind)?forkYaw(facing):kind==="clean"?scraperYaw:0,forkLike(kind)?Math.PI/2:0);
   // A held skewer translates only; the tip is projected from its unchanged mesh.
   if(using&&kind==="clean"){
    M=world(0,0,0,1,1,1,.03,.10);
@@ -868,7 +898,7 @@ function initialize(stage,wells,plate){
    M=world(0,0,0,1,1,1,0,-.66);
   }
   for(let i=0;i<3;i++)M[12+i]=[g.x,.56,g.z][i]-(M[i]*grip[0]+M[i+4]*grip[1]+M[i+8]*grip[2]);
-  const carryTip=kind==="clean"?[-.634,.025,0]:kind==="fork"?[0,-1.06,0]:[0,0,0];
+  const carryTip=kind==="clean"?[-.634,.025,0]:forkLike(kind)?[0,-1.06,0]:[0,0,0];
   const tip=[0,1,2].map(i=>M[12+i]+M[i]*carryTip[0]+M[i+4]*carryTip[1]+M[i+8]*carryTip[2]);
   let foot=null,contact=false;
   if(kind==="clean"&&using){
@@ -878,18 +908,39 @@ function initialize(stage,wells,plate){
    M[13]+=K.TOOL_PLANE_Y-tip[1];tip[1]=K.TOOL_PLANE_Y;
    foot={...dims,y:tip[1],planar:true};
   }
-  const at=project(tip[0],kind==="fork"||kind==="clean"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
+  const at=project(tip[0],forkLike(kind)||kind==="clean"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
   return {group:M,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+at[0],r.top+at[1]]};
  }
- function forkModel(group,part="all"){
+ function transferWellAt(x,y,pan){
+  const t=freeHandPose("transfer",x,y,-1,true,pan);if(!t)return null;
+  const r=stage.getBoundingClientRect();
+  // Each drawn steel point, rather than the pointer or wooden handle, can hook a piece.
+  const hits=[];
+  for(const side of [-.102,.102]){
+   const [u,v]=project(t.tip.x+t.group[8]*side,t.tip.y+t.group[9]*side,t.tip.z+t.group[10]*side);
+   const hit=needleAt(r.left+u,r.top+v,pan);
+   if(hit)hits.push(hit);
+  }
+  return hits.sort((a,b)=>a.t-b.t)[0]||null;
+ }
+ function plateSlotAt(x,y){
+  const t=freeHandPose("transfer",x,y,-1,true);
+  const p=t&&planeAt(...t.screen,-.20);
+  if(!p||p.z<3.43||p.z>4.63||Math.abs(p.x)>3.47)return -1;
+  return Math.max(0,Math.min(7,Math.round(p.x/.86+3.5)));
+ }
+ function forkModel(group,part="all",double=false){
   const opt={group};
   if(part!=="contact"){
-  draw("peg",0,.44,0,.105,.80,.105,[.33,.155,.089],.40,1,0,0,opt);
+  draw("peg",0,.44,0,.105,.80,.105,double?[.13,.29,.25]:[.33,.155,.089],.40,1,0,0,opt);
   draw("ball",0,.845,0,.105,.10,.105,[.40,.21,.115],.38,1,0,0,opt);
   draw("peg",0,.015,0,.096,.10,.096,[.64,.72,.77],.94,4,0,0,opt);
   }
   const steel=part==="contact"?"steelTip":part==="body"?"steelShaft":"steelPick";
-  draw(steel,0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
+  if(double){
+   if(part!=="contact")draw("softBox",0,-.126,0,.10,.24,.24,[.65,.73,.77],.91,4,0,0,opt);
+   for(const v of [-.102,.102])draw(steel,0,-.59,v,.031,.94,.031,[.76,.84,.87],.98,4,0,0,opt);
+  }else draw(steel,0,-.53,0,.027,1.06,.027,[.72,.79,.82],.98,4,0,0,opt);
  }
  function scraperModel(group,part="all"){
   const opt={group};
@@ -914,23 +965,27 @@ function initialize(stage,wells,plate){
  // Center each pair of left-side jars on the same axis as the ingredient trays.
  const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69]:[5.25+(i%2)*2.39,-4.36+Math.floor((i%4)/2)*1.69];
  function fireBank(heat,now){
-  const h=Math.min(1,heat/3);
+  const h=Math.pow(Math.max(0,Math.min(1,heat/(window.Takoyaki.MAX_HEAT||250))),.66);
   if(h<=0)return;
   const phase=reduce.matches?0:now/170;
   for(let i=-2;i<=2;i++){
    const k=Math.abs(i), sway=Math.sin(phase+k*.85)*Math.sign(i),pulse=Math.sin(phase*1.19+k*.67);
-   const x=i*.60+sway*.037,y=-.321+(pulse+1)*.011,z=2.37;
+   const x=i*.60+sway*(.014+.036*h),y=-.355+.053*h+(pulse+1)*.006,z=2.37;
    const tone=[.98,.31+.16*h,.075];
-   draw("fireGlyph",x,y,z,.087+h*.012,.067+.064*h+.012*pulse,1,tone,.30,20,0,-sway*.26);
-   draw("fireGlyph",x,y-.023,z+.003,.047,.035+.046*h,1,[1,.81,.30],.34,20,0,-sway*.22);
+   draw("fireGlyph",x,y,z,.041+h*.069,.031+.115*h+.007*pulse,1,tone,.30,22,0,-sway*.26);
+   draw("fireGlyph",x,y-.023,z+.003,.024+.044*h,.014+.075*h,1,[1,.81,.30],.34,22,0,-sway*.22);
   }
  }
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
-  const key=JSON.stringify([r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
 
+  const servingKey=effect?.key??effect?.k, servingSlot=effect?.slot??effect?.i;
+  const servingAge=effect?now-effect.start:Infinity;
+  const servingVisible=["serve-spice","dress"].includes(effect?.kind)&&servingAge>=0&&servingAge<660;
+  const liftedSeasoning=effect?.kind==="serve-spice"&&servingVisible&&pan.plated?.[servingSlot]?servingKey:null;
   const oilWells=new Set((liquid?.state.spots||[]).filter(v=>v.k==="oil"&&(v.well||v.brush)).map(v=>v.j));
   const small=w<700, area=w*h, budget=small?1_180_000:2_500_000;
   const hardwareLimit=Math.min(maxRenderbuffer,2600);
@@ -1002,8 +1057,9 @@ function initialize(stage,wells,plate){
   const shadeAt=(x,z,w,d,strength,angle=0)=>draw("shade",x,-.916,z,w,1,d,[.027,.039,.049],strength,9,angle);
   shadeAt(.07,.14,5.30,2.93,.55);shadeAt(.34,.49,4.75,2.42,.26);
   shadeAt(.20,4.18,4.35,.95,.51);
+  if(hand?.kind!=="transfer")shadeAt(transferDock[0],transferDock[2],.89,.37,.42,-.7);
   for(let i=0;i<4;i++){const [x,z]=stockSpot(i);shadeAt(x+.10,z+.12,1.09,.94,.58);}
-  for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
+  for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i]||liftedSeasoning===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
   if(hand?.kind!=="batter")shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(hand?.kind!=="oil")shadeAt(7.97,1.20,.83,.68,.62);
   if(hand?.kind!=="clean")shadeAt(scraperDock[0]+.11,scraperDock[2]+.10,.83,.27,.48,.13);
   for(const x of [-5.38,5.38])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
@@ -1015,7 +1071,6 @@ function initialize(stage,wells,plate){
   draw("iron",0,0,0,1,1,1,[.26+plateWarmth*.055,.277+plateWarmth*.016,.29-plateWarmth*.022],.30,10);
   const F=window.Takoyaki.FASCIA;
   draw("board",0,-.285,2.24,F.fire,.21,.10,[.17,.11,.10],.36);
-  draw("peg",F.dial,F.rowY,F.rowZ,.40,.14,.40,[.25,.21,.19],.65,0,Math.PI/2,Math.PI/2);
   const fasciaCenter=x=>[.22,-.66].map(y=>project(x,y,PAN_BACK)[1]).reduce((a,b)=>a+b,0)*.5;
   const stageHeat=stage.querySelector("#stageHeat"),thermal=stage.querySelector("#thermalReading"),advice=stage.querySelector("#heatAdvice"),plated=stage.querySelector("#count");
   const [lx,ly]=project(-F.edge,F.rowY,F.rowZ),[rx,ry]=project(F.edge,F.rowY,F.rowZ),[cx,cy]=project(F.dial,F.rowY,F.rowZ);
@@ -1042,28 +1097,39 @@ function initialize(stage,wells,plate){
   const guests=Number(stage.dataset.guests)||0;
   const orderButtons=stage.querySelectorAll(".order-ticket");
   for(let i=0;i<guests;i++){
-   const button=orderButtons[i],gx=(i-(guests-1)/2)*3.58,z=-5.38, person=Number(button?.dataset.customer)||0;
+   const button=orderButtons[i],gx=(i-(guests-1)/2)*3.58,z=-5.38, person=Math.max(0,(Number(button?.dataset.customer)||0)%6);
    const coat=[[.96,.38,.36],[.19,.69,.60],[.31,.52,.87],[.85,.53,.23],[.57,.37,.77],[.43,.68,.35]][person];
    const skin=[[1,.69,.50],[.77,.50,.32],[.94,.64,.44],[.63,.38,.26],[.91,.62,.46],[.82,.53,.38]][person];
    const hair=[[.31,.16,.11],[.16,.13,.12],[.49,.24,.14],[.18,.13,.12],[.24,.14,.14],[.58,.32,.22]][person];
-   draw("ball",gx,-.49,z,.84,1.02,.54,coat,.29);
-   draw("ball",gx,.05,z+.25,.29,.44,.30,[1,.77,.49],.29);
-   draw("ball",gx,.85,z,.66,.66,.59,skin,.28);
-   draw("ball",gx,1.14,z-.13,.683,.53,.58,hair,.49);
+   const dark=coat.map(v=>v*.69), light=coat.map(v=>Math.min(1,v*1.18+.12));
+   draw("ball",gx,-.47,z,.83,.95,.57,coat,.43,16,0,0,{second:light});
+   draw("ball",gx,-.20,z+.42,.49,.59,.16,light,.30,16,0,0,{second:coat});
+   draw("ball",gx,.19,z+.18,.25,.21,.26,skin,.32);
+   draw("ball",gx,.87,z+.034,.71,.67,.61,skin,.40,17,0,0,{second:skin.map(v=>Math.min(1,v*1.08+.05))});
+   draw("ball",gx,1.19,z-.14,.712,.485,.59,hair,.55,16,0,0,{second:hair.map(v=>v+.086)});
+   for(let tuft=0;tuft<5;tuft++){
+    let dx=(tuft-2)*.177;
+    draw("ball",gx+dx,1.27-.054*Math.abs(tuft-2),z+.37,.148,.25,.21,hair,.42,16,0,-.28+tuft*.11,{second:hair.map(v=>v+.093)});
+   }
+   for(const y of [-.25,-.47])draw("ball",gx,y,z+.568,.055,.052,.035,dark,.41);
    for(const dx of [-1,1]){
-    draw("ball",gx+dx*.62,.83,z,.13,.21,.20,skin,.26);
-    draw("ball",gx+dx*.23,.88,z+.53,.068,.098,.068,[.19,.12,.12],.33);
-    draw("ball",gx+dx*.24,.911,z+.584,.021,.025,.018,[.96,.91,.81],.32);
-    draw("ball",gx+dx*.37,.72,z+.51,.098,.055,.034,[1,.51,.43],.15);
-    draw("ball",gx+dx*.75,-.24,z+.46,.21,.24,.28,coat,.29);
-    draw("ball",gx+dx*.78,-.10,z+.64,.15,.15,.17,skin,.22);
+    draw("ball",gx+dx*.66,.84,z+.057,.16,.23,.18,skin,.31);
+    draw("ball",gx+dx*.745,.83,z+.168,.091,.12,.055,[.86,.43,.39],.19);
+    draw("ball",gx+dx*.27,.945,z+.58,.094,.033,.045,hair,.32,0,0,dx*.15);
+    draw("ball",gx+dx*.25,.858,z+.581,.081,.110,.062,[.136,.078,.073],.34);
+    draw("ball",gx+dx*.25-.024,.895,z+.635,.027,.031,.015,[1,.94,.86],.46);
+    draw("ball",gx+dx*.265,.815,z+.634,.014,.015,.009,[.95,.69,.60],.30);
+    draw("ball",gx+dx*.39,.728,z+.535,.108,.061,.036,[1,.49,.52],.24);
+    draw("ball",gx+dx*.75,-.24,z+.43,.24,.26,.29,coat,.34,16,0,dx*.19,{second:light});
+    draw("ball",gx+dx*.78,-.10,z+.67,.16,.16,.17,skin,.29);
    }
    draw("ball",gx,.71,z+.57,.079,.081,.068,skin,.28);
-   draw("ball",gx,.57,z+.535,.151,.052,.045,[.41,.14,.12],.26);
+   draw("ball",gx,.602,z+.59,.133,.059,.045,[.34,.10,.105],.35);
+   draw("ball",gx,.580,z+.625,.073,.022,.015,[.95,.35,.43],.33);
    if(person%2===0){draw("ball",gx,1.43,z-.06,.57,.23,.51,coat,.55);draw("ball",gx+.17,1.33,z+.36,.46,.06,.40,coat,.47);}
    else draw("ball",gx-.25,1.50,z-.17,.23,.24,.22,hair,.39);
    if(button){
-    const qp=project(gx,1.96,z), bw=Math.min(184,(w-16)/3.05);
+    const qp=project(gx,1.93,z), bw=Math.min(184,(w-16)/Math.max(1.05,guests+.23));
     button.style.setProperty("--bx",Math.min(w-bw/2-5,Math.max(bw/2+5,qp[0]))+"px");
     button.style.setProperty("--by",Math.max(button.offsetHeight+8,qp[1]-2)+"px");
    }
@@ -1138,7 +1204,7 @@ for(let i=0;i<8;i++){
    const [x,z]=pantrySpot(i), mesh=palette[k].mesh, size=mesh==="cup"?.82:.73;
    const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
    const grip=-.923+base*size;
-   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k)bottle(k,x,grip,z,size);});
+   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip,z,size);});
   }
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil")bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
@@ -1178,7 +1244,11 @@ for(let i=0;i<8;i++){
       if(hand.kind==="mayo"&&hand.inside)mayoSpout=[pose.tip.x,pose.tip.y,pose.tip.z];
      }
      else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part);
-     else if(hand.kind==="fork")heldModel=part=>forkModel(pose.group,part);
+     else if(forkLike(hand.kind)){
+      const transfer=hand.kind==="transfer";
+      heldModel=part=>forkModel(pose.group,part,transfer);
+      if(transfer&&pan.carried)drawPlated(pan.carried,pose.tip.x,pose.tip.y+.19,pose.tip.z,16);
+     }
      else if(hand.kind==="clean")heldModel=part=>scraperModel(pose.group,part);
      else if(foods.includes(hand.kind)){
       // The tray stays on the counter; carry just a small portion of its contents.
@@ -1205,47 +1275,54 @@ for(let i=0;i<8;i++){
   draw("board",0,-.56,4.61,3.71,.23,.076,[.88,.62,.34],.58,18);
   for(const x of [-3.62,3.62])draw("board",x,-.55,4.03,.13,.27,.64,[.75,.49,.25],.54,18);
   const toppingTargets=new Map();
+  function drawPlated(p,x,y,z,row){
+   const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin), round=p.roundness||0;
+   const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round,rough=.32-.22*round;
+   const group=mult(world(x,y+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
+   draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row,thermal:window.Takoyaki.surfaceToast(p),group,skin:Math.max(.56,p.gel||0),rough,seed:p.seed});
+   for(const it of p.scatter||[])if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,group,.76,doughTint(p),p.gel||0);
+   return {q,sx,sy,sz,group,rough};
+  }
   for(let i=0;i<8;i++){
-   const p=pan[i];if(!p.served)continue;const x=(i-3.5)*.86,z=4.02;
-   const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin);
-   const round=p.roundness||0;
-   const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round;
-   const servedGroup=mult(world(x,-.24+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
-   draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row:i,thermal:window.Takoyaki.surfaceToast(p),group:servedGroup,skin:Math.max(.56,p.gel||0),rough:.32-.22*round,seed:p.seed});
-   for(const it of p.scatter)if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,servedGroup,.76,doughTint(p),p.gel||0);
-   if(p.dress.length||effect?.i===i&&effect.kind==="dress"){
+   const p=pan.plated?pan.plated[i]:pan[i]?.served?pan[i]:null,x=(i-3.5)*.86,z=4.02;
+   const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
+   if(!p){
+    if(pan.plated)draw("board",x,-.591,z,.323,.021,.323,[.35,.17,.085],.43,18);
+    continue;
+   }
+   const {q,sx,sy,sz,group,rough}=drawPlated(p,x,-.24,z,pan.plated?i+8:i);
+   if(p.dress?.length||(effect?.slot??effect?.i)===i&&["dress","serve-spice"].includes(effect.kind)){
     const k=[q.map(a=>Math.round(a*4000)),sx,sy,sz,p.seed].join("|");
     let memo=toppingCache.get(p);
-    if(memo?.key!==k){memo={key:k,at:toppingSurface(servedGroup,sx,sy,sz,.32-.22*round,p.seed)};toppingCache.set(p,memo);}
+    if(memo?.key!==k){memo={key:k,at:toppingSurface(group,sx,sy,sz,rough,p.seed)};toppingCache.set(p,memo);}
     toppingTargets.set(i,memo.at);
-    finish(p.dress,i,p.dressCount,memo.at,[sx,sz]);
+    finish(p.dress||[],i,p.dressCount,memo.at,[sx,sz],Boolean(pan.plated));
    }
-   const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
   }
-  // Seasoning in flight and on served food depth-test against the same geometry as ingredients.
-  if(effect?.kind==="dress"&&worldDepthProp(effect.k)){
-   const t=Math.max(0,Math.min(1,(now-effect.start)/720));
-   const x=(effect.i-3.5)*.86,z=4.02,color=palette[effect.k].body;
-   const lift=.92+Math.sin(t*Math.PI)*.20, tilt=-1.88;
-   if(!hand?.visible)bottle(effect.k,x+.38,lift,z,.62,tilt);
-   const surface=toppingTargets.get(effect.i);
-   if(effect.k==="mayo"&&surface){
-    const from=mayoSpout||[x+.38-Math.sin(tilt)*.62*.803,lift+Math.cos(tilt)*.62*.803,z];
+  // Camera-readable scoop/pour arc. No seasoning is generated on the pan.
+  if(servingVisible&&worldDepthProp(servingKey)&&toppingTargets.has(servingSlot)){
+   const t=servingAge/660, rise=Math.min(1,t*8,(1-t)*8), shake=reduce.matches?0:Math.sin(t*TAU*5.5)*.072*rise;
+   const x=(servingSlot-3.5)*.86,z=4.02,paletteItem=palette[servingKey];
+   const dry=["bonito","nori","sesame"].includes(servingKey),color=dressColors[servingKey]||paletteItem.body;
+   const scale=.74,tilt=(dry?-2.16:-2.48)*(.52+.48*rise)+shake, y=.72+.30*rise+Math.abs(shake)*.44;
+   const spout=servingKey==="bonito"?.08:dry?.53:.78;
+   const gx=x+Math.sin(tilt)*scale*spout+shake;
+   if(effect.kind==="serve-spice"||!hand?.visible)bottle(servingKey,gx,y,z,scale,tilt);
+   const surface=toppingTargets.get(servingSlot), from=mayoSpout||[gx-Math.sin(tilt)*scale*spout,y+Math.cos(tilt)*scale*spout,z];
+   if(!dry){
     const at=surface(Math.sin(t*TAU*1.6)*.22,Math.cos(t*TAU*1.25)*.11),to=[at.x,at.y,at.z];
-    const open=Math.max(.02,Math.min(1,t*8,(1-t)*8));
-    const data=sauceTube(u=>{
-     const x=from[0]+(to[0]-from[0])*u+.025*Math.sin(u*Math.PI+t*TAU*2)*Math.sin(u*Math.PI);
-     const z=from[2]+(to[2]-from[2])*u;
-     const y=from[1]+(to[1]-from[1])*(.73*u+.27*u*u);
-     return [x,y,z,open*(.025-.011*u+.003*Math.sin(u*TAU*2-t*TAU*4))*Math.min(1,(1-u)*30+.08)];
-    },32);
-    gl.bindBuffer(gl.ARRAY_BUFFER,ms.mayoStream[0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
-    ms.mayoStream[1]=data.length/6;current="";
-    draw("mayoStream",0,0,0,1,1,1,dressColors.mayo,.61);
-   }else for(let j=0;j<7;j++){
-    const a=(t*2.9+j*.13)%1,arc=Math.sin(j*2.14);
-    const at=surface?.(arc*.20,arc*.12);
-    draw("drop",x+.24*(1-a)+arc*a*.20,.77*(1-a)+(at?.y??.01)*a,z+arc*.12,.025,.055,.026,color,.57);
+    drawSauceTube("mayoStream",u=>[
+     from[0]+(to[0]-from[0])*u+.025*Math.sin(u*Math.PI+t*TAU*2)*Math.sin(u*Math.PI),
+     from[1]+(to[1]-from[1])*(.73*u+.27*u*u),
+     from[2]+(to[2]-from[2])*u,
+     rise*(.027-.011*u)*Math.min(1,(1-u)*30+.08)
+    ],30,color,.63);
+   }else for(let j=0;j<12;j++){
+    const a=(t*2.8+j*.083)%1,dx=Math.sin(j*2.14)*.29,dz=Math.cos(j*2.14)*.23;
+    const at=surface(dx,dz);
+    const kind=servingKey==="bonito"?"foldedFlake":servingKey==="nori"?"chip":"drop";
+    const width=servingKey==="bonito"?.09:.033;
+    draw(kind,from[0]*(1-a)+at.x*a,from[1]*(1-a*a)+at.y*a*a,from[2]*(1-a)+at.z*a,width,.038,width*.64,color,.39,17,j*.7+a*3,shake*3);
    }
   }
   const drawFood=(k,x,y,z,rot,size,cook)=>{
@@ -1271,6 +1348,9 @@ for(let i=0;i<8;i++){
     if(hand?.kind!=="fork"||hand.facing!==facing)forkModel(world(-facing*5.38,-.79,3.96,forkScale,forkScale,forkScale,forkYaw(facing),Math.PI/2));
    });
   }
+  if(stage.querySelector("#nearbyStock [data-tool=transfer]"))withHit("[data-tool=transfer]",()=>{
+   if(hand?.kind!=="transfer")forkModel(world(...transferDock,forkScale,forkScale,forkScale,forkYaw(-1),Math.PI/2),"all",true);
+  });
   withHit("[data-scene-clean]",()=>{
    if(hand?.kind!=="clean")scraperModel(world(...scraperDock,1,1,1,scraperYaw));
   });
@@ -1292,7 +1372,7 @@ for(let i=0;i<8;i++){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,plateSlotAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};
