@@ -780,7 +780,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .stage:not(.webgl3d) #plate .serving{min-height:0;height:100%;width:100%;padding:0;aspect-ratio:auto}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock{display:block;position:absolute;inset:0;pointer-events:none;z-index:5}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock button:not([data-trash]){display:none}
-.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:13%;bottom:8%;width:clamp(27px,8%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
+.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:23%;top:88%;transform:translate(-50%,-50%);width:clamp(24px,6%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
 .icon-kitchen .stage:not(.webgl3d) [data-trash] svg{width:100%;height:auto}
 .icon-kitchen #rightTools button[data-tool=transfer] .needle-icon{transform:scaleX(-1)}
 
@@ -794,7 +794,6 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 
 .icon-kitchen #queueLine .queued-guest svg{display:block;width:clamp(27px,5vw,60px);height:auto}
 .icon-kitchen .order-ticket .guest-avatar svg{display:block;width:clamp(28px,4.8vw,51px);height:auto}
-.icon-kitchen .stage:not(.webgl3d) [data-trash]{left:7%;bottom:5%}
 
 /* Order messages are the foremost game-scene layer; the layer outside the card stays click-through. */
 .icon-kitchen .workbench .stage #stallLive{z-index:40}
@@ -841,3 +840,15 @@ body:has(.stage[data-renderer=webgl]) .delivery-ghost{display:none}
 }
 #seasoningGlow{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);overflow:visible;filter:drop-shadow(0 0 2px #f9bd39) drop-shadow(0 0 5px #ffd86ab5)}
 #seasoningGlow polygon{fill:none;stroke:#fff3a8;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;paint-order:stroke}
+
+/* Preserve the cooking scene on touch devices without continuously animating page decoration. */
+.mobile-power .theme-motion::before,.mobile-power .theme-motion::after{animation:none}
+.drag-lesson .drag-trash-label[hidden]{display:none}
+.icon-kitchen [data-stock][aria-pressed=true] .stock-art,
+.icon-kitchen .stage[data-selected-stock=octo] [data-ingredient=octo] .stock-art,
+.icon-kitchen .stage[data-selected-stock=cabbage] [data-ingredient=cabbage] .stock-art,
+.icon-kitchen .stage[data-selected-stock=onion] [data-ingredient=onion] .stock-art,
+.icon-kitchen .stage[data-selected-stock=scallion] [data-ingredient=scallion] .stock-art{
+ outline:1.5px solid #fff3a8;outline-offset:2px;border-radius:7px;box-shadow:0 0 7px 2px #ffc33bba;
+}
+#seasoningGlow[data-stock] polygon{stroke-width:2.65}

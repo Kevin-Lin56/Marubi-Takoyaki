@@ -711,7 +711,11 @@ function initialize(stage,wells,plate){
    const [bx,by]=project(...tip);
    const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...org,1];
    const foot={...dims,y:tip[1],planar:true};
-   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+bx,r.top+by],mouth:[r.left+bx,r.top+by]};
+   const landing=K.panLanding(tip[0],tip[2]), cell=pan?.[landing.i];
+   const depth=landing.inside&&cell&&!cell.batter&&!cell.served?Math.max(0,K.WELL.lip-K.wellFloor(landing.r)):0;
+   // Keep the handle on its original plane. Only the bristles bend into an empty well.
+   const flex=depth/(depth+.26)*.20;
+   return {group,flex,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+bx,r.top+by],mouth:[r.left+bx,r.top+by]};
   }
   const {size}=propRest(kind);
   const gy=meta.mesh==="cup"?.83:1.00,g=planeAt(clientX,clientY,gy), left=planeAt(clientX-48,clientY,gy);
@@ -847,7 +851,7 @@ function initialize(stage,wells,plate){
   cheese:{body:[1,.69,.028],cap:[.86,.065,.055],mark:[1,.93,.46],mesh:"cheeseTube"},
   mentaiko:{body:[.96,.49,.44],cap:[.65,.12,.21],mark:[.97,.75,.63],mesh:"squeeze"}
  };
- function bottle(k,x,y,z,s,tilt=0,pose=null,part="all"){
+ function bottle(k,x,y,z,s,tilt=0,pose=null,part="all",flex=0){
   const p=palette[k], group=pose||world(x,y,z,s,s,s,0,tilt), opt={group};
   if(k==="oil"){
    if(part!=="contact"){
@@ -857,8 +861,15 @@ function initialize(stage,wells,plate){
    draw("peg",0,.369,0,.13,.105,.09,[.55,.43,.29],.30,0,0,0,{...opt,second:[.78,.64,.44]});
    }
    if(part!=="body"){
-   draw("brushLight",0,0,0,1,1,1,[.64,.47,.29],.19,0,0,0,{...opt,second:[.95,.83,.61]});
-   draw("brushDark",0,0,0,1,1,1,[.50,.36,.21],.14,0,0,0,{...opt,second:[.79,.64,.43]});
+   let fibers=group;
+   if(flex>0){
+    fibers=group.slice();
+    // Stretch from the ferrule, preserving the brush head's horizontal contact patch.
+    fibers[5]*=1+flex/.195;
+    fibers[13]-=group[5]*.385*flex/.195;
+   }
+   draw("brushLight",0,0,0,1,1,1,[.64,.47,.29],.19,0,0,0,{group:fibers,second:[.95,.83,.61]});
+   draw("brushDark",0,0,0,1,1,1,[.50,.36,.21],.14,0,0,0,{group:fibers,second:[.79,.64,.43]});
    }
    return;
   }
@@ -902,7 +913,7 @@ function initialize(stage,wells,plate){
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
- const tray=window.Takoyaki.TRAY, bin={x:-6.42,z:5.02,r:.51,y:-.05};
+ const tray=window.Takoyaki.TRAY, bin={x:-4.93,z:5.02,r:.51,y:-.05};
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
@@ -1013,8 +1024,8 @@ function initialize(stage,wells,plate){
  }
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
-  const scalePref=devicePixelRatio||1;
-  const key=JSON.stringify([r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const scalePref=devicePixelRatio||1, low=Boolean(stage.classList.contains?.("mobile-power"));
+  const key=JSON.stringify([r.width,r.height,scalePref,low,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
 
   const servingKey=effect?.key??effect?.k, servingSlot=effect?.slot??effect?.i;
@@ -1022,10 +1033,10 @@ function initialize(stage,wells,plate){
   const servingVisible=["serve-spice","dress"].includes(effect?.kind)&&servingAge>=0&&servingAge<660;
   const liftedSeasoning=effect?.kind==="serve-spice"&&servingVisible&&pan.plated?.[servingSlot]?servingKey:null;
   const oilWells=new Set((liquid?.state.spots||[]).filter(v=>v.k==="oil"&&(v.well||v.brush)).map(v=>v.j));
-  const small=w<700, area=w*h, budget=small?1_180_000:2_500_000;
+  const small=w<700, area=w*h, budget=low?(small?380_000:660_000):(small?1_180_000:2_500_000);
   const hardwareLimit=Math.min(maxRenderbuffer,2600);
-  const desired=Math.min(small?2.05:2.15,Math.max(small?1.42:1.52,scalePref));
-  const dpr=Math.max(.75,Math.min(desired,Math.sqrt(budget/area),hardwareLimit/Math.max(w,h)));
+  const desired=low?Math.min(1.14,scalePref):Math.min(small?2.05:2.15,Math.max(small?1.42:1.52,scalePref));
+  const dpr=Math.max(low?.5:.75,Math.min(desired,Math.sqrt(budget/area),hardwareLimit/Math.max(w,h)));
   const vw=Math.round(w*dpr),vh=Math.round(h*dpr);
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
   canvas.dataset.pixelScale=dpr.toFixed(2);
@@ -1401,7 +1412,7 @@ for(let i=0;i<8;i++){
       bottle(hand.kind,0,0,0,1,0,pose.group);
       if(hand.kind==="mayo"&&hand.inside)mayoSpout=[pose.tip.x,pose.tip.y,pose.tip.z];
      }
-     else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part);
+     else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part,hand.kind==="oil"&&hand.inside?pose.flex:0);
      else if(forkLike(hand.kind)){
       const transfer=hand.kind==="transfer";
       heldModel=part=>forkModel(pose.group,part,transfer);

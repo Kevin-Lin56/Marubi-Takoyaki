@@ -20,9 +20,9 @@ const WELL=Object.freeze({radius:.94,depth:.80,lip:.18});
 // Shared bevel profile for the iron mesh, kinetic collisions and height gradient.
 const IRON_RIM=Object.freeze([{x:PAN_X-.17,z:PAN_Z-.17,h:0},{x:PAN_X-.075,z:PAN_Z-.075,h:.062},{x:PAN_X-.025,z:PAN_Z-.025,h:.058},{x:PAN_X,z:PAN_Z,h:.040}].map(Object.freeze));
 // Both tools slide on the same working plane; treatment is projected onto their own footprint.
-// The brush head footprint is 30% larger in area, not 30% longer in both axes.
+// Spread the bristle footprint just enough for continuous strokes along the molded lip.
 const BRUSH_AREA_GAIN=1.30,brushLinear=Math.sqrt(BRUSH_AREA_GAIN);
-const BRUSH_SPREAD=Object.freeze({width:1.30*brushLinear,depth:1.15*brushLinear});
+const BRUSH_SPREAD=Object.freeze({width:1.30*brushLinear*1.12,depth:1.15*brushLinear*1.10});
 const TOOL_PLANE_Y=WELL.lip+Math.max(...IRON_RIM.map(b=>b.h))+.012;
 function toolTouchesPan(x,z,f){
  const ex=Math.abs(f.dz)*f.width+Math.abs(f.dx)*f.depth,ez=Math.abs(f.dx)*f.width+Math.abs(f.dz)*f.depth;
