@@ -7,3 +7,20 @@
 .game-account-menu a{color:#ffebcf;text-decoration:none;padding:6px;border-radius:5px}
 .game-account-menu a:focus-visible,.game-account-menu a:hover,.game-account-menu summary:focus-visible{background:#5b4434;outline:2px solid #ffe1b2}
 @media(max-width:600px){.game-brand-row>small{display:none}.game-account-menu{font-size:11px}}
+
+/* Game header and in-stage controls stay in the annotated order. */
+.icon-kitchen .top .wallet-strip{justify-content:center}
+.icon-kitchen .top .appearance,.icon-kitchen .top .audio-switches{align-items:center}
+.icon-kitchen .top .appearance{justify-content:center}
+.icon-kitchen .top .appearance button,.icon-kitchen .top .appearance summary{display:inline-grid;place-items:center;min-block-size:28px;box-sizing:border-box}
+.scene-ui .guide-stack{pointer-events:none;justify-items:start}
+.scene-ui .guide-stack #skinShopOpen,.scene-ui .guide-stack>details{pointer-events:auto}
+.scene-ui .shift-revenue{width:max-content;padding:4px 6px;color:#ffeecd;background:#242235e8;border:1px solid #e9be7a46;border-radius:7px;font-size:clamp(.63rem,.99vw,.78rem);line-height:1.1;white-space:nowrap;pointer-events:none}
+.shift-revenue strong{font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  .icon-kitchen .top{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
+  .icon-kitchen .top .brand small{display:none}
+  .icon-kitchen .top .wallet-strip{grid-row:2;grid-column:1/-1;justify-content:flex-start;gap:8px}
+  .scene-ui .guide-stack{gap:3px}
+}
+

@@ -1,13 +1,12 @@
 "use strict";
 const origin = "https://marubi-accounts.tail82d941.ts.net";
-const status = document.querySelector("#status"), check = document.querySelector("#check");
-const buttons = [...document.querySelectorAll("[data-account]")];
-const panel = document.querySelector("#accountPanel"), form = document.querySelector("#portalForm");
-const heading = document.querySelector("#accountTitle"), intro = document.querySelector("#accountIntro");
-const notice = document.querySelector("#portalFeedback"), submit = document.querySelector("#portalSubmit");
-const switches = [...panel.querySelectorAll("[data-switch-mode]")];
+const q = id => document.getElementById(id);
+const status = q("status"), check = q("check");
+const layout = q("accountLayout"), panel = q("extraPanel");
+const login = q("loginForm"), extra = q("extraForm");
+const loginNotice = q("loginFeedback"), notice = q("extraFeedback"), submit = q("extraSubmit");
+const register = q("openRegister"), forgot = q("openForgot"), loginButton = login.querySelector("button[type=submit]");
 const labels = {
-  login: ["登入", "以 Email 登入，成功後直接進入遊戲。", "登入並進入遊戲", "密碼"],
   register: ["註冊", "請使用管理者提供的一次性邀請碼。", "完成註冊", "設定密碼"],
   forgot: ["忘記密碼", "使用救援碼或管理者發給你的一次性重設碼，不會寄信。", "更新密碼", "新密碼"]
 };
@@ -24,12 +23,10 @@ const errors = {
   try_later:"操作太頻繁，請稍後再試。",
   request_invalid:"無法送出，請重新整理後再試。"
 };
-let mode="login", pending=null, sending=false, restoreFocus=null, changing=false;
+let mode="", pending=null, sending=false, loginSending=false, restoreFocus=null;
 function setState(state) {
   document.body.dataset.accountState=state;
-  status.textContent=messages[state];
-  check.disabled=state==="checking";
-  for (const b of buttons) b.disabled=state==="checking";
+  status.textContent=messages[state]; check.disabled=state==="checking";
 }
 function detect() {
   if (pending) return pending;
@@ -38,70 +35,79 @@ function detect() {
   const deadline = setTimeout(() => controller.abort(), 4500);
   pending = (async ()=>{
     try {
-      const r = await fetch(origin+"/availability",{mode:"cors", credentials:"omit", cache:"no-store", redirect:"error", signal:controller.signal});
+      const r = await fetch(origin+"/availability",{mode:"cors",credentials:"omit",cache:"no-store",redirect:"error",signal:controller.signal});
       if (!r.ok) throw Error();
       const data = await r.json();
-      if (data.ok !== true || data.service !== "marubi-takoyaki-accounts" || data.inline_auth!==true) throw Error();
+      if (data.ok!==true || data.service!=="marubi-takoyaki-accounts" || data.inline_auth!==true) throw Error();
       setState("online"); return true;
-    } catch { setState("offline"); return false; }
-    finally { clearTimeout(deadline); pending=null; }
+    } catch {setState("offline");return false;}
+    finally {clearTimeout(deadline);pending=null;}
   })();
   return pending;
 }
-function setField(id, on) {
-  const label=document.querySelector(id), input=label.querySelector("input");
-  label.hidden=!on; input.disabled=!on; input.required=on;
+function setField(id,on) {
+  const label=q(id), input=label.querySelector("input");
+  label.hidden=!on;input.disabled=!on;input.required=on;
 }
-function openMode(action, message="", email="") {
-  if (!Object.prototype.hasOwnProperty.call(labels,action)) return;
-  mode=action;
-  form.reset();
-  form.elements.email.value=email;
-  document.querySelector("#passwordLabel").textContent=labels[mode][3];
-  form.elements.password.autocomplete=mode==="login"?"current-password":"new-password";
-  form.elements.password.minLength=mode==="login"?1:6;
-  setField("#portalHandle",mode==="register");setField("#portalInvite",mode==="register");setField("#portalToken",mode==="forgot");
-  heading.textContent=labels[mode][0];intro.textContent=labels[mode][1];submit.textContent=labels[mode][2];
-  notice.textContent=message;
-  form.action=origin+"/api/auth/portal";
-  for(const b of switches)b.setAttribute("aria-pressed",String(b.dataset.switchMode===mode));
-  if(!panel.open){restoreFocus=document.activeElement;panel.showModal();}
-  form.elements.email.focus();
+function openMode(action, op=action==="register"?register:forgot) {
+  if (sending || !Object.hasOwn(labels,action)) return;
+  const email=mode?extra.elements.email.value:login.elements.email.value;
+  if (!mode) restoreFocus=op;
+  mode=action;extra.reset();extra.elements.email.value=email;
+  const [title,intro,actionText,passwordLabel]=labels[action];
+  q("extraTitle").textContent=title;q("extraIntro").textContent=intro;
+  submit.textContent=actionText;q("extraPasswordLabel").textContent=passwordLabel;
+  setField("portalHandle",action==="register");setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
+  register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
+  notice.textContent="";panel.hidden=false;layout.dataset.expanded=action;
+  extra.elements.email.focus();
 }
-for (const b of buttons) b.addEventListener("click",()=>openMode(b.dataset.account,document.body.dataset.accountState==="online"?"":messages.offline));
-for (const b of switches) b.addEventListener("click",()=>{if(!sending)openMode(b.dataset.switchMode,"",form.elements.email.value);});
-document.querySelector("#portalClose").addEventListener("click",()=>{if(!sending)panel.close();});
-panel.addEventListener("cancel",e=>{if(sending)e.preventDefault();});
-panel.addEventListener("close",()=>{form.reset();notice.textContent="";if(restoreFocus instanceof HTMLElement) restoreFocus.focus();});
-form.addEventListener("submit", async e=>{
-  if(mode==="login"&&document.body.dataset.accountState==="online"&&!sending){return;}
-  e.preventDefault();if(sending)return;
-  if(mode==="login"){
-    notice.textContent="正在重新偵測帳號服務…";
-    if(await detect())form.requestSubmit();else notice.textContent=messages.offline;
-    return;
-  }
-  sending=true; submit.disabled=true;
-  const op=mode; const payload=new URLSearchParams(new FormData(form));
-  const abort=new AbortController();const deadline=setTimeout(()=>abort.abort(),10000);
+function closeMode(focus=true) {
+  mode="";panel.hidden=true;delete layout.dataset.expanded;extra.reset();notice.textContent="";
+  register.setAttribute("aria-expanded","false");forgot.setAttribute("aria-expanded","false");
+  if(focus&&restoreFocus)restoreFocus.focus();
+  restoreFocus=null;
+}
+register.addEventListener("click",()=>mode==="register"?(!sending&&closeMode()):openMode("register"));
+forgot.addEventListener("click",()=>mode==="forgot"?(!sending&&closeMode()):openMode("forgot"));
+q("extraClose").addEventListener("click",()=>{if(!sending)closeMode()});
+layout.addEventListener("keydown",e=>{if(e.key==="Escape"&&mode&&!sending){e.preventDefault();closeMode()}});
+login.addEventListener("submit",async e=>{
+  if(document.body.dataset.accountState==="online"&&!loginSending)return;
+  e.preventDefault();if(loginSending)return;
+  loginSending=true;loginButton.disabled=true;loginNotice.textContent=messages.checking;
+  const ok=await detect();loginSending=false;loginButton.disabled=false;
+  if(ok){loginNotice.textContent="";login.requestSubmit();}
+  else loginNotice.textContent=messages.offline;
+});
+extra.addEventListener("submit",async e=>{
+  e.preventDefault();if(sending||!mode)return;
+  sending=true;submit.disabled=true;
+  const op=mode,payload=new URLSearchParams(new FormData(extra)), abort=new AbortController();
   notice.textContent="處理中…";
+  const deadline=setTimeout(()=>abort.abort(),10000);
   try{
     const r=await fetch(origin+"/api/auth/"+(op==="register"?"signup":"recover"),{method:"POST",body:payload,credentials:"omit",cache:"no-store",redirect:"error",signal:abort.signal});
     const data=await r.json();
-    if(r.ok && data.ok===true) openMode("login",op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。",payload.get("email")||"");
-    else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
+    if(r.ok&&data.ok===true){
+      closeMode(false);login.elements.email.value=payload.get("email")||"";
+      login.elements.password.value="";login.elements.password.focus();
+      loginNotice.textContent=op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。";
+    } else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
   }catch{notice.textContent=messages.offline;}
   finally{clearTimeout(deadline);sending=false;submit.disabled=false;}
 });
 check.addEventListener("click",()=>void detect());
 function showHash(){
- if(changing)return;
  const h=location.hash;
- const routes={"#login":["login",""],"#register":["register",""],"#forgot":["forgot",""],"#login-error":["login","登入失敗，請確認帳號和密碼。"],"#login-wait":["login","操作太頻繁，請稍後再試。"]};
- if(!Object.prototype.hasOwnProperty.call(routes,h))return;
- changing=true;history.replaceState(null,"",location.pathname+location.search);
- openMode(...routes[h]);changing=false;
+ if(!["#login","#register","#forgot","#login-error","#login-wait"].includes(h))return;
+ history.replaceState(null,"",location.pathname+location.search);
+ if(h==="#register"||h==="#forgot"){openMode(h.slice(1));return;}
+ if(!sending&&mode)closeMode(false);
+ if(h==="#login-error")loginNotice.textContent="登入失敗，請確認帳號和密碼。";
+ if(h==="#login-wait")loginNotice.textContent="操作太頻繁，請稍後再試。";
+ login.elements.email.focus();
 }
 window.addEventListener("hashchange",showHash);
-window.addEventListener("pageshow",(e)=>{if(e.persisted){form.reset();void detect();}});
+window.addEventListener("pageshow",e=>{if(e.persisted){login.elements.password.value="";if(!sending)closeMode(false);void detect();}});
 showHash();void detect();

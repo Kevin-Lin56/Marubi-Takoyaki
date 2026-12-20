@@ -34,7 +34,6 @@ html,body{margin:0;height:100%;overflow:hidden}
 .wordmark{margin:0 0 2px;color:#f1cb8c;letter-spacing:.18em;font-size:clamp(9px,2.4vw,12px);font-weight:800;white-space:nowrap}
 h1{font-size:clamp(27px,8vw,52px);letter-spacing:.05em;margin:0;text-shadow:0 2px 0 #100809,0 4px 8px #0006;white-space:nowrap;line-height:1.17}
 .tag,footer{margin:0;color:#ebcfad;font-size:clamp(12px,3.3vw,14px)}
-.menu{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2.2vw,13px)}
 .metal{
  appearance:none;text-decoration:none;display:grid;place-items:center;min-width:0;text-align:center;
  min-height:clamp(46px,8vh,59px);padding:6px 8px;white-space:nowrap;line-height:1.2;
@@ -59,34 +58,97 @@ footer{font-size:11px;margin-top:-4px}
 @media(max-width:345px){.cabinet{padding-inline:14px}.monitor{column-gap:5px;padding-inline:6px}.wordmark{letter-spacing:.14em}#check{padding-inline:5px}}
 @media(prefers-reduced-motion:reduce){.metal:active{transform:none}}
 
+
 [hidden]{display:none!important}
-.portal-panel:not([open]){display:none}
-.portal-panel[open]{inset:0;margin:auto;max-height:calc(100dvh - 18px);overflow:auto;padding:24px clamp(16px,6vw,42px);width:min(480px,calc(100% - 24px));gap:11px}
-.portal-panel::backdrop{background:#140b0bd6}
-.portal-title{padding:8px 10px 10px}
-.portal-title h2{margin:0;font-size:clamp(22px,6vw,32px);line-height:1.15}
-.portal-intro{margin:0;color:#ebcfad;font-size:clamp(12px,3vw,14px);line-height:1.4}
-#portalForm{display:grid;width:100%;gap:9px}
-.portal-fields{display:grid;gap:8px}
-.portal-fields label{display:grid;gap:2px;text-align:left;color:#ffe1b2;font-size:13px;font-weight:750}
-.portal-fields input{width:100%;min-height:35px;background:linear-gradient(#211616,#392a22);color:#fff6e8;border:1px solid #a98963;border-radius:10px;padding:6px 10px;font:inherit;box-shadow:inset 0 1px 4px #0301016b}
-.portal-fields input:focus-visible{outline:2px solid #edbd70;outline-offset:2px}
-.portal-feedback{margin:0;min-height:17px;color:#ffe0aa;font-size:12px}
-.portal-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.portal-actions .metal{min-height:40px}
-.portal-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-.portal-links button{font:inherit;font-size:12px;color:#ffe6c2;background:linear-gradient(#644c39,#33231d);border:1px solid #ae8864;border-radius:10px;min-height:32px;padding:3px 9px;cursor:pointer}
-.portal-links button[aria-pressed=true]{box-shadow:inset 0 1px 1px #f6cd8b;color:#fff4d8}
-@media(max-height:520px) and (min-width:485px){.portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.portal-panel[open]{gap:7px;padding-block:14px}}
-@media(max-height:380px){.portal-panel[open]{gap:6px;padding-block:11px}.portal-actions .metal{min-height:34px}.portal-fields{gap:4px}}
-.portal-panel[open]{position:fixed}
-@media(max-height:520px){
- .portal-panel[open]{padding-block:12px;gap:6px}
- .portal-title{padding-block:5px 6px}
- .portal-title h2{font-size:22px}
- #portalForm,.portal-fields{gap:5px}
- .portal-intro{line-height:1.25}
- .portal-fields input{min-height:30px;padding-block:4px}
- .portal-actions .metal{min-height:34px}
- .portal-links button{min-height:27px}
+.stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.cabinet{width:min(100%,580px);max-block-size:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:12px;padding:clamp(18px,3.2dvh,34px) clamp(16px,5.6vw,46px)}
+.cabinet:has(.account-layout[data-expanded]){width:min(100%,900px)}
+.brand{gap:8px}
+.brand .mark{width:clamp(50px,9dvh,78px)}
+.plaque{max-width:490px}
+h1{font-size:clamp(27px,6vw,46px)}
+.account-layout{inline-size:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.account-layout[data-expanded]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.inline-card{min-inline-size:0;padding:12px 14px;display:grid;gap:7px;text-align:left;border:1px solid #b08a67;border-radius:17px;background:linear-gradient(125deg,#362823,#1f1717 56%,#39261e);box-shadow:inset 0 1px 2px #d0a47755,0 3px 12px #140b0a66}
+.inline-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.inline-heading h2{font-size:17px;margin:0;color:#ffe5c2}
+.extra-card{animation:unfold-left .22s ease-out backwards;transform-origin:right center}
+@keyframes unfold-left{from{opacity:.3;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.quiet,.forgot-link{font:inherit;cursor:pointer}
+.quiet{padding:3px 9px;min-height:26px;color:#ffe5bf;background:#482f23;border:1px solid #8c6c52;border-radius:8px;font-size:12px}
+.account-form,.portal-fields{min-width:0;display:grid;gap:6px}
+.portal-fields label{min-width:0;display:grid;gap:3px;color:#ffe1b2;font-size:13px;font-weight:700}
+.portal-fields input{width:100%;min-height:35px;background:linear-gradient(#211616,#392a22);color:#fff6e8;border:1px solid #a98963;border-radius:9px;padding:5px 9px;font:inherit;font-size:16px;box-shadow:inset 0 1px 4px #0301016b}
+.portal-fields input:focus-visible,.quiet:focus-visible,.forgot-link:focus-visible{outline:2px solid #edbd70;outline-offset:2px}
+.portal-feedback,.portal-intro{margin:0;color:#ffe0aa;font-size:12px;line-height:1.32}
+.portal-feedback:empty{display:none}
+.portal-intro{color:#ebcfad}
+.login-actions{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:8px}
+.account-form .metal,.guest-entry{min-height:36px;font-size:14px;border-radius:11px}
+.account-form .metal:disabled{opacity:.6;cursor:wait}
+.forgot-link{justify-self:center;padding:3px 8px;min-height:26px;color:#ff9b99;background:none;border:none;border-radius:5px;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.guest-entry{width:min(100%,490px)}
+.monitor{width:min(100%,490px);min-height:35px}
+#check{min-height:25px}
+footer{margin:0}
+@media(max-width:599px){
+ .cabinet:has(.account-layout[data-expanded]){width:min(100%,580px)}
+ .account-layout[data-expanded]{grid-template-columns:minmax(0,1fr)}
+ .account-layout[data-expanded] .login-card{display:none}
+}
+@media(max-height:650px){
+ .cabinet{gap:8px;padding-block:14px}
+ .plaque{padding-block:5px}
+ .inline-card{padding-block:8px}
+ .brand{gap:5px}
+ .brand .mark{width:48px}
+}
+@media(max-height:555px){
+ .brand .mark,.tag,footer{display:none}
+ .account-form .metal,.guest-entry{min-height:32px}
+ .portal-fields input{min-height:32px}
+}
+@media(max-height:470px) and (min-width:600px){
+ .cabinet{gap:5px;padding-block:8px}
+ .inline-card,.account-form,.portal-fields{gap:4px}
+ .extra-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .forgot-link{min-height:21px;padding-block:1px}
+}
+@media(prefers-reduced-motion:reduce){.extra-card{animation:none}}
+@media(max-height:535px) and (max-width:599px){
+ .cabinet:has(.account-layout[data-expanded]){gap:7px;padding-block:11px}
+ .extra-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .extra-card .portal-fields label{font-size:12px}
+ .extra-card .portal-fields input{padding-inline:5px}
+}
+@media(max-height:370px) and (min-width:600px){
+ .login-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .portal-fields label{font-size:12px}
+ .portal-fields input{padding-inline:5px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .cabinet{gap:5px;padding-block:8px}
+ .brand .mark,.tag,footer{display:none}
+ .plaque{padding-block:3px}
+ .plaque h1{font-size:26px}
+ .inline-card{gap:4px;padding:6px 10px}
+ .account-form,.portal-fields{gap:4px}
+ .login-card .portal-fields,.extra-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .portal-fields label{font-size:12px}
+ .portal-fields input{min-height:29px;padding-block:3px}
+ .forgot-link{min-height:21px;padding-block:1px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .cabinet{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);column-gap:10px}
+ .brand,.account-layout{grid-column:1/-1}
+ .guest-entry{align-self:center}
+}
+@media(max-height:350px) and (min-width:600px){
+ .cabinet{padding-block:3px;gap:3px}
+ .plaque{padding:1px 8px}
+ .plaque .wordmark{display:none}
+ .plaque h1{font-size:19px;line-height:1.1}
+ .portal-intro,.portal-feedback{font-size:11px}
+ .inline-heading h2{font-size:15px}
+ .monitor,.guest-entry{min-height:28px}
 }
