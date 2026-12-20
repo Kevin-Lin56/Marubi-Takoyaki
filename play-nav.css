@@ -1,0 +1,9 @@
+.game-brand-row{display:flex;align-items:center;gap:.45rem}
+.game-account-menu{position:relative;color:inherit;font-size:12px;font-weight:650;line-height:1.25;flex-shrink:0}
+.game-account-menu summary{display:block;list-style:none;white-space:nowrap;border:1px solid #c6a47c;border-radius:8px;padding:.3em .55em;background:#33231d;color:#ffeac5;cursor:pointer}
+.game-account-menu summary::-webkit-details-marker{display:none}
+.game-account-menu nav{position:absolute;top:calc(100% + 3px);left:0;min-width:126px;width:max-content;max-width:50dvw;z-index:30;display:grid;gap:4px;padding:6px;border:1px solid #c69b75;border-radius:10px;background:#2d211d;box-shadow:0 4px 15px #0008}
+.game-account-menu:not([open]) nav,.game-account-menu [hidden]{display:none}
+.game-account-menu a{color:#ffebcf;text-decoration:none;padding:6px;border-radius:5px}
+.game-account-menu a:focus-visible,.game-account-menu a:hover,.game-account-menu summary:focus-visible{background:#5b4434;outline:2px solid #ffe1b2}
+@media(max-width:600px){.game-brand-row>small{display:none}.game-account-menu{font-size:11px}}
