@@ -145,3 +145,6 @@ footer{margin:0}
  .inline-heading h2{font-size:15px}
  .monitor,.guest-entry{min-height:28px}
 }
+body[data-account-state="online"] #status{color:#9af0b9}
+body[data-account-state="offline"] #status{color:#ffaaa7}
+body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #f6757099}

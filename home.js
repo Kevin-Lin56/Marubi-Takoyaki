@@ -12,8 +12,8 @@ const labels = {
 };
 const messages = {
   checking:"正在偵測帳號服務…",
-  online:"帳號服務可用",
-  offline:"帳號服務未連線，可直接訪客遊玩"
+  online:"帳號服務啟用",
+  offline:"帳號服務未啟用"
 };
 const errors = {
   invite_invalid:"邀請碼無效、過期、已使用，或與 Email／玩家 ID 不符。",
@@ -78,7 +78,7 @@ login.addEventListener("submit",async e=>{
   loginSending=true;loginButton.disabled=true;loginNotice.textContent=messages.checking;
   const ok=await detect();loginSending=false;loginButton.disabled=false;
   if(ok){loginNotice.textContent="";login.requestSubmit();}
-  else loginNotice.textContent=messages.offline;
+  else loginNotice.textContent=messages.offline+"，可直接訪客遊玩。";
 });
 extra.addEventListener("submit",async e=>{
   e.preventDefault();if(sending||!mode)return;
@@ -94,7 +94,7 @@ extra.addEventListener("submit",async e=>{
       login.elements.password.value="";login.elements.password.focus();
       loginNotice.textContent=op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。";
     } else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
-  }catch{notice.textContent=messages.offline;}
+  }catch{notice.textContent=messages.offline+"，請稍後再試。";}
   finally{clearTimeout(deadline);sending=false;submit.disabled=false;}
 });
 check.addEventListener("click",()=>void detect());
