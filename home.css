@@ -25,8 +25,8 @@ html,body{margin:0;height:100%;overflow:hidden}
  linear-gradient(167deg,#514136,#231b1b 41%,#211719 70%,#503021);
  box-shadow:inset 0 2px 2px #ffdcab8c,inset 0 0 0 6px #573b286e,inset 0 0 0 8px #fff8d81a,0 16px 50px #000b,0 2px 0 #100a08;
 }
-.bolt{position:absolute;width:8px;height:8px;border-radius:50%;background:linear-gradient(137deg,#edcdab,#514033 54%,#a28168);box-shadow:0 1px 2px #090404}
-.bolt.a{top:13px;left:14px}.bolt.b{top:13px;right:14px}.bolt.c{bottom:13px;left:14px}.bolt.d{bottom:13px;right:14px}
+.bolt{position:absolute;width:12px;height:12px;pointer-events:none;border-radius:50%;background:linear-gradient(137deg,#edcdab,#514033 54%,#a28168);box-shadow:0 1px 2px #090404}
+.bolt.a{top:15px;left:16px}.bolt.b{top:15px;right:16px}.bolt.c{bottom:15px;left:16px}.bolt.d{bottom:15px;right:16px}
 .brand{display:grid;justify-items:center;gap:clamp(8px,2vh,16px);min-width:0;width:100%}
 .mark{display:grid;place-items:center;width:clamp(54px,13vh,91px);aspect-ratio:1;border-radius:26%;background:linear-gradient(145deg,#fff6d3,#977046 46%,#452b1a 82%,#e7b579);box-shadow:inset 0 1px 2px white,0 5px 10px #080505b8;padding:3px}
 .mark img{display:block;width:100%;height:auto;border-radius:23%}
@@ -160,7 +160,8 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
 .inline-heading h2{grid-column:2;text-align:center;font-size:clamp(20px,3.5vw,26px);line-height:1.15}
 .inline-heading .back-login{grid-column:3;justify-self:end;white-space:nowrap}
 .extra-card .portal-fields{grid-template-columns:minmax(0,1fr)}
-.metal.register-entry{
+.login-actions .metal[type="submit"],
+#accountLayout[data-expanded="register"] #extraSubmit{
  color:#311600;border-color:#ffbf78;
  background:linear-gradient(118deg,transparent 22%,#fff8 50%,transparent 73%),linear-gradient(#ffdbad,#ffac5d 46%,#e1732e 50%,#ffb96f);
  box-shadow:inset 0 1px 2px #fff3df,inset 0 -3px 4px #ae511d70,0 3px 0 #a5501e,0 5px 9px #0906068e
@@ -208,3 +209,20 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
  .cabinet:has(.account-layout[data-expanded]) .guest-entry{grid-area:guest}
  .cabinet:has(.account-layout[data-expanded]) .monitor{grid-area:status}
 }
+
+/* Center the full brand lockup; the image and the title are side by side. */
+.brand .plaque{display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;align-items:center;justify-content:center;column-gap:clamp(8px,2.4vw,15px);text-align:center}
+.brand .plaque>.mark{display:grid;grid-column:1;grid-row:2;width:clamp(43px,8dvh,72px)}
+.brand .brand-name{display:contents}
+.brand .wordmark{grid-column:2;grid-row:1}
+.brand h1{grid-column:2;grid-row:2}
+@media(max-height:555px){
+ .brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:40px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:32px}
+}
+@media(max-height:350px) and (min-width:600px){
+ .brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:26px;padding:2px}
+}
+.brand .wordmark{inline-size:0;min-inline-size:100%;justify-self:center;letter-spacing:.13em}
