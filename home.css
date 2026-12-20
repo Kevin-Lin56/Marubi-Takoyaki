@@ -72,12 +72,12 @@ h1{font-size:clamp(27px,6vw,46px)}
 .inline-heading h2{font-size:17px;margin:0;color:#ffe5c2}
 .extra-card{animation:panel-enter .16s ease-out backwards}
 @keyframes panel-enter{from{opacity:.5}to{opacity:1}}
-.quiet,.forgot-link{font:inherit;cursor:pointer}
-.quiet{padding:3px 9px;min-height:26px;color:#ffe5bf;background:#482f23;border:1px solid #8c6c52;border-radius:8px;font-size:12px}
+.forgot-link{font:inherit;cursor:pointer}
+.metal.back-login{min-height:26px;padding:3px 10px;border-radius:8px;font-size:12px;flex:none;box-shadow:inset 0 1px 1px #fff,inset 0 -2px 3px #4d362870,0 2px 0 #78604b,0 4px 6px #0008}
 .account-form,.portal-fields{min-width:0;display:grid;gap:6px}
 .portal-fields label{min-width:0;display:grid;gap:3px;color:#ffe1b2;font-size:13px;font-weight:700}
 .portal-fields input{width:100%;min-height:35px;background:linear-gradient(#211616,#392a22);color:#fff6e8;border:1px solid #a98963;border-radius:9px;padding:5px 9px;font:inherit;font-size:16px;box-shadow:inset 0 1px 4px #0301016b}
-.portal-fields input:focus-visible,.quiet:focus-visible,.forgot-link:focus-visible{outline:2px solid #edbd70;outline-offset:2px}
+.portal-fields input:focus-visible,.forgot-link:focus-visible{outline:2px solid #edbd70;outline-offset:2px}
 .portal-feedback,.portal-intro{margin:0;color:#ffe0aa;font-size:12px;line-height:1.32}
 .portal-feedback:empty{display:none}
 .portal-intro{color:#ebcfad}
@@ -148,3 +148,10 @@ footer{margin:0}
 body[data-account-state="online"] #status{color:#9af0b9}
 body[data-account-state="offline"] #status{color:#ffaaa7}
 body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #f6757099}
+
+/* The guest action uses a sapphire face and ice-blue rim. */
+.metal.guest.guest-entry{
+ color:#f7fbff;border-color:#9bd8ff;
+ background:linear-gradient(118deg,transparent 26%,#d6efff25 49%,transparent 72%),linear-gradient(#386aa9,#275185 45%,#142f58 49%,#26588e);
+ box-shadow:inset 0 1px 2px #dbf5ffb3,inset 0 -3px 4px #102a556e,0 3px 0 #183e66,0 5px 9px #0906068e
+}
