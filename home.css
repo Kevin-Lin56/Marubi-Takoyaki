@@ -159,7 +159,6 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
 .inline-heading{display:grid;grid-template-columns:minmax(61px,1fr) auto minmax(61px,1fr)}
 .inline-heading h2{grid-column:2;text-align:center;font-size:clamp(20px,3.5vw,26px);line-height:1.15}
 .inline-heading .back-login{grid-column:3;justify-self:end;white-space:nowrap}
-.registration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .extra-card .portal-fields{grid-template-columns:minmax(0,1fr)}
 .metal.register-entry{
  color:#311600;border-color:#ffbf78;
@@ -168,7 +167,6 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
 }
 @media(max-height:480px) and (min-width:600px){
  .extra-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
- .registration-fields{grid-column:1/-1}
 }
 @media(max-height:520px){
  .extra-card .portal-intro{display:none}

@@ -8,8 +8,8 @@
  <title>丸日章魚燒｜首頁</title>
  <link rel="icon" type="image/png" href="marubi-icon.png">
  <link rel="apple-touch-icon" href="marubi-touch.png">
- <link rel="stylesheet" href="home.css?v=24007">
- <script defer src="home.js?v=24007"></script>
+ <link rel="stylesheet" href="home.css?v=24008">
+ <script defer src="home.js?v=24008"></script>
 </head>
 <body>
  <main class="stage">
@@ -30,13 +30,10 @@
      <p class="portal-intro" id="extraIntro"></p>
      <form id="extraForm" class="account-form" method="post" autocomplete="on">
       <div class="portal-fields">
-       <label>Email<input name="email" type="email" required autocomplete="email" maxlength="254"></label>
+       <label><span id="portalAccountLabel">玩家暱稱</span><input name="handle" type="text" required autocomplete="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocapitalize="none" spellcheck="false"></label>
        <label>新密碼<input name="password" type="password" minlength="6" maxlength="128" required autocomplete="new-password"></label>
        <label>再次輸入新密碼<input name="confirm_password" type="password" minlength="6" maxlength="128" required autocomplete="new-password"></label>
-       <div class="registration-fields" id="registrationFields" hidden>
-        <label id="portalHandle" hidden>玩家暱稱<input name="handle" pattern="[A-Za-z0-9_]{3,24}" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" disabled></label>
-        <label id="portalInvite" hidden>註冊邀請碼<input name="invite" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
-       </div>
+       <label id="portalInvite" hidden>註冊邀請碼<input name="invite" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
        <label id="portalToken" hidden>救援碼 或 重設碼<input name="token" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
       </div>
       <p class="portal-feedback" id="extraFeedback" role="status" aria-live="polite"></p>

@@ -16,11 +16,10 @@ const messages = {
   offline:"帳號服務未啟用"
 };
 const errors = {
-  invite_invalid:"邀請碼無效、過期、已使用，或與 Email／玩家暱稱 不符。",
-  link_invalid:"救援碼 或 重設碼無效、過期、已使用，或與 Email 不符。",
+  invite_invalid:"邀請碼無效、過期、已使用，或與玩家暱稱不符。",
+  link_invalid:"救援碼 或 重設碼無效、過期、已使用，或與帳號不符。",
   profile_invalid:"請檢查玩家暱稱、密碼長度和格式。",
   password_mismatch:"兩次輸入的新密碼不一致。",
-  email_invalid:"請檢查 Email 格式。",
   try_later:"操作太頻繁，請稍後再試。",
   request_invalid:"無法送出，請重新整理後再試。"
 };
@@ -52,17 +51,17 @@ function setField(id,on) {
 }
 function openMode(action, op=action==="register"?register:forgot) {
   if (sending || !Object.hasOwn(labels,action)) return;
-  const email=mode?extra.elements.email.value:"";
+  const account=mode?extra.elements.handle.value:(action==="forgot"?login.elements.handle.value:"");
   if (!mode) restoreFocus=op;
-  mode=action;extra.reset();extra.elements.email.value=email;
+  mode=action;extra.reset();extra.elements.handle.value=account;
   const [title,intro,actionText]=labels[action];
   q("extraTitle").textContent=title;q("extraIntro").textContent=intro;
   submit.textContent=actionText;
-  q("registrationFields").hidden=action!=="register";
-  setField("portalHandle",action==="register");setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
+  q("portalAccountLabel").textContent=action==="register"?"玩家暱稱":"帳號";
+  setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
   register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
   notice.textContent="";login.elements.password.value="";loginPanel.hidden=true;panel.hidden=false;layout.dataset.expanded=action;
-  extra.elements.email.focus();
+  extra.elements.handle.focus();
 }
 function closeMode(focus=true) {
   mode="";panel.hidden=true;loginPanel.hidden=false;delete layout.dataset.expanded;extra.reset();notice.textContent="";
@@ -96,7 +95,7 @@ extra.addEventListener("submit",async e=>{
     const data=await r.json();
     if(r.ok&&data.ok===true){
       closeMode(false);
-      if(op==="register") login.elements.handle.value=payload.get("handle")||"";
+      login.elements.handle.value=payload.get("handle")||"";
       login.elements.password.value="";(login.elements.handle.value?login.elements.password:login.elements.handle).focus();
       loginNotice.textContent=op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。";
     } else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
