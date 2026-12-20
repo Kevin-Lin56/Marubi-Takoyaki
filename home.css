@@ -234,3 +234,29 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
 @media(max-height:480px) and (min-width:600px){.brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:32px}}
 @media(max-height:350px) and (min-width:600px){.brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:26px}}
 
+
+/* Equal vertical rhythm inside the account forms only.
+   Keep the space recovered from the old mixed gaps below the actions so
+   the existing card, cabinet and brand positions do not move. */
+.account-layout :is(.login-card,.extra-card){
+ --account-row-gap:4.5px;
+ --account-end-inset:5px;
+ row-gap:var(--account-row-gap)
+}
+.account-layout .login-card{--account-end-inset:4px}
+.account-layout :is(.login-card,.extra-card) :is(.account-form,.portal-fields,.portal-fields label){row-gap:var(--account-row-gap)}
+.account-layout :is(.login-card,.extra-card) .account-form{padding-block-end:var(--account-end-inset)}
+.account-layout :is(.login-card,.extra-card) .account-form:has(.portal-feedback:not(:empty)){padding-block-end:calc(var(--account-end-inset) + 1.5px)}
+@media(max-height:520px) and (max-width:599px){
+ .account-layout .login-card{--account-row-gap:2px;--account-end-inset:19px}
+ .account-layout .extra-card{--account-row-gap:2px;--account-end-inset:6px}
+ .account-layout :is(.login-card,.extra-card) .account-form:has(.portal-feedback:not(:empty)){padding-block-end:calc(var(--account-end-inset) + 2px)}
+}
+@media(max-height:520px) and (min-width:600px){
+ .account-layout .extra-card{--account-end-inset:2.5px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .account-layout :is(.login-card,.extra-card){--account-row-gap:2px;--account-end-inset:0px}
+ .account-layout .login-card{--account-end-inset:10px}
+ .account-layout :is(.login-card,.extra-card) .account-form:has(.portal-feedback:not(:empty)){padding-block-end:calc(var(--account-end-inset) + 2px)}
+}
