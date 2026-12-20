@@ -155,3 +155,58 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
  background:linear-gradient(118deg,transparent 26%,#d6efff25 49%,transparent 72%),linear-gradient(#386aa9,#275185 45%,#142f58 49%,#26588e);
  box-shadow:inset 0 1px 2px #dbf5ffb3,inset 0 -3px 4px #102a556e,0 3px 0 #183e66,0 5px 9px #0906068e
 }
+
+.inline-heading{display:grid;grid-template-columns:minmax(61px,1fr) auto minmax(61px,1fr)}
+.inline-heading h2{grid-column:2;text-align:center;font-size:clamp(20px,3.5vw,26px);line-height:1.15}
+.inline-heading .back-login{grid-column:3;justify-self:end;white-space:nowrap}
+.registration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.extra-card .portal-fields{grid-template-columns:minmax(0,1fr)}
+.metal.register-entry{
+ color:#311600;border-color:#ffbf78;
+ background:linear-gradient(118deg,transparent 22%,#fff8 50%,transparent 73%),linear-gradient(#ffdbad,#ffac5d 46%,#e1732e 50%,#ffb96f);
+ box-shadow:inset 0 1px 2px #fff3df,inset 0 -3px 4px #ae511d70,0 3px 0 #a5501e,0 5px 9px #0906068e
+}
+@media(max-height:480px) and (min-width:600px){
+ .extra-card .portal-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .registration-fields{grid-column:1/-1}
+}
+@media(max-height:520px){
+ .extra-card .portal-intro{display:none}
+}
+@media(max-height:520px) and (max-width:599px){
+ .cabinet:has(.account-layout[data-expanded]){gap:5px;padding-block:7px}
+ .cabinet:has(.account-layout[data-expanded]) .brand .tag,
+ .cabinet:has(.account-layout[data-expanded]) footer{display:none}
+ .extra-card{gap:4px;padding:6px 10px}
+ .extra-card .account-form,.extra-card .portal-fields{gap:4px}
+ .extra-card .portal-fields label{gap:1px}
+ .extra-card .portal-fields input{min-height:28px;padding-block:3px}
+}
+@media(max-height:480px) and (min-width:600px){
+ .cabinet:has(.account-layout[data-expanded]){gap:4px 10px;padding-block:5px}
+ .cabinet:has(.account-layout[data-expanded]) .plaque .wordmark{display:none}
+ .cabinet:has(.account-layout[data-expanded]) .plaque h1{font-size:20px;line-height:1.15}
+ .extra-card .portal-fields{grid-template-columns:minmax(0,1fr);gap:2px}
+ .extra-card .portal-fields label{gap:1px;line-height:1.1}
+ .extra-card .portal-fields input{min-height:25px;padding:2px 6px}
+ .extra-card .portal-intro{display:none}
+ .extra-card .inline-heading h2{font-size:20px}
+ .extra-card .account-form .metal{min-height:28px;padding-block:3px}
+}
+@media (min-height:651px) and (max-height:800px){
+ .cabinet:has(.account-layout[data-expanded]){gap:8px;padding-block:12px}
+ .cabinet:has(.account-layout[data-expanded]) .brand .mark{width:55px}
+}
+@media (max-height:480px) and (min-width:600px){
+ .login-card .portal-fields{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-height:350px) and (min-width:600px){
+ .cabinet:has(.account-layout[data-expanded]){
+   padding-inline:13px;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+   grid-template-areas:"brand form" "guest form" "status form";align-items:center
+ }
+ .cabinet:has(.account-layout[data-expanded]) .brand{grid-area:brand}
+ .cabinet:has(.account-layout[data-expanded]) .account-layout{grid-area:form}
+ .cabinet:has(.account-layout[data-expanded]) .guest-entry{grid-area:guest}
+ .cabinet:has(.account-layout[data-expanded]) .monitor{grid-area:status}
+}

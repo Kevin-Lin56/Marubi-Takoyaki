@@ -7,8 +7,8 @@ const login = q("loginForm"), extra = q("extraForm");
 const loginNotice = q("loginFeedback"), notice = q("extraFeedback"), submit = q("extraSubmit");
 const register = q("openRegister"), forgot = q("openForgot"), loginButton = login.querySelector("button[type=submit]");
 const labels = {
-  register: ["註冊", "請使用管理者提供的一次性邀請碼。", "完成註冊", "設定密碼"],
-  forgot: ["忘記密碼", "使用救援碼或管理者發給你的一次性重設碼，不會寄信。", "更新密碼", "新密碼"]
+  register: ["註冊", "請使用管理者提供的一次性邀請碼。", "完成註冊"],
+  forgot: ["忘記密碼", "使用救援碼 或 管理者發給你的一次性重設碼，不會寄信。", "更新密碼"]
 };
 const messages = {
   checking:"正在偵測帳號服務…",
@@ -16,9 +16,10 @@ const messages = {
   offline:"帳號服務未啟用"
 };
 const errors = {
-  invite_invalid:"邀請碼無效、過期、已使用，或與 Email／玩家 ID 不符。",
-  link_invalid:"救援碼或重設碼無效、過期、已使用，或與 Email 不符。",
-  profile_invalid:"請檢查玩家 ID、密碼長度和格式。",
+  invite_invalid:"邀請碼無效、過期、已使用，或與 Email／玩家暱稱 不符。",
+  link_invalid:"救援碼 或 重設碼無效、過期、已使用，或與 Email 不符。",
+  profile_invalid:"請檢查玩家暱稱、密碼長度和格式。",
+  password_mismatch:"兩次輸入的新密碼不一致。",
   email_invalid:"請檢查 Email 格式。",
   try_later:"操作太頻繁，請稍後再試。",
   request_invalid:"無法送出，請重新整理後再試。"
@@ -51,12 +52,13 @@ function setField(id,on) {
 }
 function openMode(action, op=action==="register"?register:forgot) {
   if (sending || !Object.hasOwn(labels,action)) return;
-  const email=mode?extra.elements.email.value:login.elements.email.value;
+  const email=mode?extra.elements.email.value:"";
   if (!mode) restoreFocus=op;
   mode=action;extra.reset();extra.elements.email.value=email;
-  const [title,intro,actionText,passwordLabel]=labels[action];
+  const [title,intro,actionText]=labels[action];
   q("extraTitle").textContent=title;q("extraIntro").textContent=intro;
-  submit.textContent=actionText;q("extraPasswordLabel").textContent=passwordLabel;
+  submit.textContent=actionText;
+  q("registrationFields").hidden=action!=="register";
   setField("portalHandle",action==="register");setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
   register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
   notice.textContent="";login.elements.password.value="";loginPanel.hidden=true;panel.hidden=false;layout.dataset.expanded=action;
@@ -82,6 +84,9 @@ login.addEventListener("submit",async e=>{
 });
 extra.addEventListener("submit",async e=>{
   e.preventDefault();if(sending||!mode)return;
+  if(extra.elements.password.value!==extra.elements.confirm_password.value){
+    notice.textContent=errors.password_mismatch;extra.elements.confirm_password.focus();return;
+  }
   sending=true;submit.disabled=true;
   const op=mode,payload=new URLSearchParams(new FormData(extra)), abort=new AbortController();
   notice.textContent="處理中…";
@@ -90,8 +95,9 @@ extra.addEventListener("submit",async e=>{
     const r=await fetch(origin+"/api/auth/"+(op==="register"?"signup":"recover"),{method:"POST",body:payload,credentials:"omit",cache:"no-store",redirect:"error",signal:abort.signal});
     const data=await r.json();
     if(r.ok&&data.ok===true){
-      closeMode(false);login.elements.email.value=payload.get("email")||"";
-      login.elements.password.value="";login.elements.password.focus();
+      closeMode(false);
+      if(op==="register") login.elements.handle.value=payload.get("handle")||"";
+      login.elements.password.value="";(login.elements.handle.value?login.elements.password:login.elements.handle).focus();
       loginNotice.textContent=op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。";
     } else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
   }catch{notice.textContent=messages.offline+"，請稍後再試。";}
@@ -106,7 +112,7 @@ function showHash(){
  if(!sending&&mode)closeMode(false);
  if(h==="#login-error")loginNotice.textContent="登入失敗，請確認帳號和密碼。";
  if(h==="#login-wait")loginNotice.textContent="操作太頻繁，請稍後再試。";
- login.elements.email.focus();
+ login.elements.handle.focus();
 }
 window.addEventListener("hashchange",showHash);
 window.addEventListener("pageshow",e=>{if(e.persisted){login.elements.password.value="";if(!sending)closeMode(false);void detect();}});
