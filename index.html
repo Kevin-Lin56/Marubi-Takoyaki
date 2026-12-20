@@ -8,8 +8,8 @@
  <title>丸日章魚燒｜首頁</title>
  <link rel="icon" type="image/png" href="marubi-icon.png">
  <link rel="apple-touch-icon" href="marubi-touch.png">
- <link rel="stylesheet" href="home.css?v=24003">
- <script defer src="home.js?v=24003"></script>
+ <link rel="stylesheet" href="home.css?v=24004">
+ <script defer src="home.js?v=24004"></script>
 </head>
 <body>
  <main class="stage">
@@ -40,19 +40,19 @@
       <button class="metal guest" type="submit" id="extraSubmit">完成註冊</button>
      </form>
     </section>
-    <section class="inline-card login-card" aria-labelledby="loginTitle">
+    <section class="inline-card login-card" id="loginPanel" aria-labelledby="loginTitle">
      <header class="inline-heading"><h2 id="loginTitle">帳號登入</h2></header>
      <form id="loginForm" class="account-form" method="post" action="https://marubi-accounts.tail82d941.ts.net/api/auth/portal">
       <div class="portal-fields">
        <label>登入 Email<input name="email" type="email" required autocomplete="username" maxlength="254"></label>
        <label>密碼<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
       </div>
+      <button class="forgot-link" type="button" id="openForgot" aria-controls="extraPanel" aria-expanded="false">忘記密碼</button>
       <p class="portal-feedback" id="loginFeedback" role="status" aria-live="polite"></p>
       <div class="login-actions">
-       <button class="metal" type="submit">登入並進入遊戲</button>
+       <button class="metal" type="submit">登入</button>
        <button class="metal" type="button" id="openRegister" aria-controls="extraPanel" aria-expanded="false">註冊</button>
       </div>
-      <button class="forgot-link" type="button" id="openForgot" aria-controls="extraPanel" aria-expanded="false">忘記密碼</button>
      </form>
     </section>
    </div>

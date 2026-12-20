@@ -62,18 +62,16 @@ footer{font-size:11px;margin-top:-4px}
 [hidden]{display:none!important}
 .stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .cabinet{width:min(100%,580px);max-block-size:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;gap:12px;padding:clamp(18px,3.2dvh,34px) clamp(16px,5.6vw,46px)}
-.cabinet:has(.account-layout[data-expanded]){width:min(100%,900px)}
 .brand{gap:8px}
 .brand .mark{width:clamp(50px,9dvh,78px)}
 .plaque{max-width:490px}
 h1{font-size:clamp(27px,6vw,46px)}
 .account-layout{inline-size:100%;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
-.account-layout[data-expanded]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
 .inline-card{min-inline-size:0;padding:12px 14px;display:grid;gap:7px;text-align:left;border:1px solid #b08a67;border-radius:17px;background:linear-gradient(125deg,#362823,#1f1717 56%,#39261e);box-shadow:inset 0 1px 2px #d0a47755,0 3px 12px #140b0a66}
 .inline-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .inline-heading h2{font-size:17px;margin:0;color:#ffe5c2}
-.extra-card{animation:unfold-left .22s ease-out backwards;transform-origin:right center}
-@keyframes unfold-left{from{opacity:.3;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.extra-card{animation:panel-enter .16s ease-out backwards}
+@keyframes panel-enter{from{opacity:.5}to{opacity:1}}
 .quiet,.forgot-link{font:inherit;cursor:pointer}
 .quiet{padding:3px 9px;min-height:26px;color:#ffe5bf;background:#482f23;border:1px solid #8c6c52;border-radius:8px;font-size:12px}
 .account-form,.portal-fields{min-width:0;display:grid;gap:6px}
@@ -86,16 +84,11 @@ h1{font-size:clamp(27px,6vw,46px)}
 .login-actions{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:8px}
 .account-form .metal,.guest-entry{min-height:36px;font-size:14px;border-radius:11px}
 .account-form .metal:disabled{opacity:.6;cursor:wait}
-.forgot-link{justify-self:center;padding:3px 8px;min-height:26px;color:#ff9b99;background:none;border:none;border-radius:5px;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.forgot-link{justify-self:start;padding:3px 0;min-height:26px;color:#ff9b99;background:none;border:none;border-radius:5px;font-size:13px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
 .guest-entry{width:min(100%,490px)}
 .monitor{width:min(100%,490px);min-height:35px}
 #check{min-height:25px}
 footer{margin:0}
-@media(max-width:599px){
- .cabinet:has(.account-layout[data-expanded]){width:min(100%,580px)}
- .account-layout[data-expanded]{grid-template-columns:minmax(0,1fr)}
- .account-layout[data-expanded] .login-card{display:none}
-}
 @media(max-height:650px){
  .cabinet{gap:8px;padding-block:14px}
  .plaque{padding-block:5px}

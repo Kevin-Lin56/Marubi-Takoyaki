@@ -2,7 +2,7 @@
 const origin = "https://marubi-accounts.tail82d941.ts.net";
 const q = id => document.getElementById(id);
 const status = q("status"), check = q("check");
-const layout = q("accountLayout"), panel = q("extraPanel");
+const layout = q("accountLayout"), panel = q("extraPanel"), loginPanel = q("loginPanel");
 const login = q("loginForm"), extra = q("extraForm");
 const loginNotice = q("loginFeedback"), notice = q("extraFeedback"), submit = q("extraSubmit");
 const register = q("openRegister"), forgot = q("openForgot"), loginButton = login.querySelector("button[type=submit]");
@@ -59,11 +59,11 @@ function openMode(action, op=action==="register"?register:forgot) {
   submit.textContent=actionText;q("extraPasswordLabel").textContent=passwordLabel;
   setField("portalHandle",action==="register");setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
   register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
-  notice.textContent="";panel.hidden=false;layout.dataset.expanded=action;
+  notice.textContent="";login.elements.password.value="";loginPanel.hidden=true;panel.hidden=false;layout.dataset.expanded=action;
   extra.elements.email.focus();
 }
 function closeMode(focus=true) {
-  mode="";panel.hidden=true;delete layout.dataset.expanded;extra.reset();notice.textContent="";
+  mode="";panel.hidden=true;loginPanel.hidden=false;delete layout.dataset.expanded;extra.reset();notice.textContent="";
   register.setAttribute("aria-expanded","false");forgot.setAttribute("aria-expanded","false");
   if(focus&&restoreFocus)restoreFocus.focus();
   restoreFocus=null;
