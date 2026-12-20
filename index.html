@@ -8,8 +8,8 @@
  <title>丸日章魚燒｜首頁</title>
  <link rel="icon" type="image/png" href="marubi-icon.png">
  <link rel="apple-touch-icon" href="marubi-touch.png">
- <link rel="stylesheet" href="home.css?v=24009">
- <script defer src="home.js?v=24008"></script>
+ <link rel="stylesheet" href="home.css?v=24101">
+ <script defer src="home.js?v=24101"></script>
 </head>
 <body>
  <main class="stage">
@@ -32,11 +32,11 @@
      <p class="portal-intro" id="extraIntro"></p>
      <form id="extraForm" class="account-form" method="post" autocomplete="on">
       <div class="portal-fields">
-       <label><span id="portalAccountLabel">玩家暱稱</span><input name="handle" type="text" required autocomplete="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocapitalize="none" spellcheck="false"></label>
+       <label><span id="portalAccountLabel">帳號</span><input name="handle" type="text" required autocomplete="username" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocapitalize="none" spellcheck="false"></label>
        <label>新密碼<input name="password" type="password" minlength="6" maxlength="128" required autocomplete="new-password"></label>
        <label>再次輸入新密碼<input name="confirm_password" type="password" minlength="6" maxlength="128" required autocomplete="new-password"></label>
-       <label id="portalInvite" hidden>註冊邀請碼<input name="invite" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
-       <label id="portalToken" hidden>救援碼 或 重設碼<input name="token" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
+       <label id="portalInvite" hidden>註冊邀請碼（6 位數）<input name="invite" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="off" disabled></label>
+       <label id="portalToken" hidden>救援碼 或 管理者重設碼<input name="token" type="password" minlength="40" maxlength="60" autocomplete="off" disabled></label>
       </div>
       <p class="portal-feedback" id="extraFeedback" role="status" aria-live="polite"></p>
       <button class="metal" type="submit" id="extraSubmit">完成註冊</button>
@@ -64,7 +64,8 @@
     <p id="status" role="status" aria-live="polite">帳號服務：尚未檢查</p>
     <button type="button" id="check" aria-label="重新偵測帳號服務">重新偵測</button>
    </div>
-   <footer>帳號服務未啟用時，請使用訪客遊玩 · v2.4.0</footer>
+   <footer>帳號服務未啟用時，請使用訪客遊玩 · v2.4.1</footer>
   </section>
  </main>
 </body></html>
+

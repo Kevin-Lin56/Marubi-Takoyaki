@@ -226,3 +226,11 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
  .brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:26px;padding:2px}
 }
 .brand .wordmark{inline-size:0;min-inline-size:100%;justify-self:center;letter-spacing:.13em}
+
+/* The logo spans both wordmark rows and is centered inside the plaque edges. */
+.brand .plaque{justify-content:stretch;grid-template-columns:auto minmax(0,1fr)}
+.brand .plaque>.mark{grid-row:1/-1;align-self:center;justify-self:start;width:clamp(50px,8.6dvh,82px)}
+@media(max-height:555px),(max-width:360px){.brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:40px}}
+@media(max-height:480px) and (min-width:600px){.brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:32px}}
+@media(max-height:350px) and (min-width:600px){.brand .plaque>.mark,.cabinet:has(.account-layout[data-expanded]) .brand .plaque>.mark{width:26px}}
+

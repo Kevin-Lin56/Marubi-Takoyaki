@@ -24,3 +24,53 @@
   .scene-ui .guide-stack{gap:3px}
 }
 
+
+/* Brushed champagne trim for the existing text controls; no positioning changes in the scene. */
+.icon-kitchen{--ui-metal-bg:linear-gradient(174deg,#5f503f 0%,#3b3029 25%,#252022 48%,#4d3b32 51%,#292327 88%);--ui-metal-edge:#ad916b;--ui-metal-ink:#fff1d7;--ui-metal-shadow:inset 0 1px 1px #fff3d45c,inset 0 -1px 2px #110e12,0 2px 4px #110e1477}
+.icon-kitchen :is(.game-account-menu nav,.appearance button,.appearance summary,.scene-ui .guide-stack>details>summary,.scene-ui .clock-display,.scene-ui .combo-hud,.scene-ui .shift-revenue,.scene-ui .scene-action-stack button:not(.primary),.scene-ui .scene-notices>* , .order-cards .order-bubble,#tableName,#version,.skin-window button:not(.primary),.skin-window select){
+ background:var(--ui-metal-bg);color:var(--ui-metal-ink);border-color:var(--ui-metal-edge);box-shadow:var(--ui-metal-shadow)
+}
+.icon-kitchen :is(.game-account-menu summary,#skinShopOpen,.scene-ui .scene-action-stack button.primary){
+ background:linear-gradient(178deg,#ffe8bb,#e5bf88 32%,#bf8b59 51%,#e3b47e 56%,#fce0ad);
+ color:#302019;border:1px solid #fff1ce;box-shadow:inset 0 1px 1px #fffdf0,inset 0 -1px 2px #916039,0 2px 5px #17101790;text-shadow:0 1px #fff5de70
+}
+.icon-kitchen .game-account-menu summary{display:flex;justify-content:center;align-items:center;gap:.38em;min-block-size:30px;padding:.24em .78em;border-radius:999px;font-weight:800}
+.game-account-menu summary::after{content:"";inline-size:.42em;block-size:.42em;border-inline-end:1.5px solid currentColor;border-block-end:1.5px solid currentColor;transform:translateY(-.12em) rotate(45deg)}
+.game-account-menu[open] summary::after{transform:translateY(.12em) rotate(225deg)}
+.icon-kitchen .game-account-menu summary:focus-visible{outline:2px solid #fff0ba;outline-offset:2px}
+.icon-kitchen .game-account-menu summary:hover{filter:brightness(1.1)}
+
+
+/* Desktop composition is mapped inside a full-size game canvas. Use natural
+   element layout (not a CSS transform) so existing pointer coordinates remain exact. */
+.icon-kitchen .shop-cabinet:has(.stage.webgl3d){
+ container-type:size;
+ inline-size:100%;min-inline-size:0;align-self:stretch;
+ display:grid;place-items:center;
+ background:var(--panel,#211c1a);
+}
+.icon-kitchen .shop-cabinet:has(.stage.webgl3d)>.layout.countertop{
+ inline-size:100cqw;block-size:100cqh;
+ align-self:center;justify-self:center;
+}
+.icon-kitchen .shop-cabinet:has(.stage.webgl3d) :is(.layout.countertop,.scene,.workbench){
+ min-block-size:0;
+}
+.icon-kitchen .shop-cabinet .workbench .stage.webgl3d{
+ padding:0;min-block-size:0;block-size:100%;
+}
+@media(max-width:450px) and (orientation:portrait){
+ .icon-kitchen .scene-ui .service-hud{inset:4px 95px auto 4px}
+ .icon-kitchen .scene-action-stack{inset:4px 4px auto auto;flex-direction:column;gap:2px}
+ .icon-kitchen .scene-notices{top:33%;right:4px;width:min(28%,108px);font-size:.6rem}
+}
+/* Keep the compatibility canvas in the same wide container. Its existing
+   touch-friendly tool rows remain below the simulated pan. */
+.icon-kitchen .shop-cabinet:not(:has(.stage.webgl3d)){container-type:size;display:grid;place-items:center;align-self:stretch}
+.icon-kitchen .shop-cabinet:not(:has(.stage.webgl3d))>.layout.countertop{inline-size:min(100cqw,calc(100cqh * 16 / 9));aspect-ratio:16 / 9;align-self:center;justify-self:center}
+.icon-kitchen .scene-ui .service-hud,.icon-kitchen .scene-notices :is(#status,#stallNotice),.icon-kitchen .scene-ui .guide-stack .combo-hud,.icon-kitchen :is(.skin-filters,.skin-wallet,.skin-card,.plate-readout){
+ background:var(--ui-metal-bg);color:var(--ui-metal-ink);border-color:var(--ui-metal-edge);box-shadow:var(--ui-metal-shadow)
+}
+
+.icon-kitchen .shop-cabinet:not(:has(.stage.webgl3d)){background:repeating-linear-gradient(0deg,#343037 0 1px,transparent 1px 48px),repeating-linear-gradient(90deg,#343037 0 1px,transparent 1px 48px),linear-gradient(135deg,#6e6868,#423e49)}
+.icon-kitchen .app{width:100%;max-width:none}

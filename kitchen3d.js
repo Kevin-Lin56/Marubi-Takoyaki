@@ -1138,19 +1138,26 @@ function initialize(stage,wells,plate){
   const vw=Math.round(w*dpr),vh=Math.round(h*dpr);
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
   canvas.dataset.pixelScale=dpr.toFixed(2);
-  const deg=angle*Math.PI/180, aspect=w/h;
-  let dist=(zoom?14.3:16.1)*Math.max(1.0,(w<560?1.92:w<820?1.78:1.56)/aspect);
+  const deg=angle*Math.PI/180;
+  const referenceAspect=16/9;
+  const frameWidth=Math.min(w,h*referenceAspect),frameHeight=frameWidth/referenceAspect;
+  const dx=(w-frameWidth)*.5,dy=(h-frameHeight)*.5,margin=frameWidth/1490;
+  const lens=projection(referenceAspect);
+  // Open the projection around the fixed composition, using the same scale
+  // for both axes and the same projection for point picking.
+  for(let i=0;i<16;i+=4){lens[i]*=frameWidth/w;lens[i+1]*=frameHeight/h;}
+  let dist=zoom?14.3:16.1;
   const silhouettes=[[-8.40,-.92,3.05],[-8.40,-.37,3.05],[-8.55,-.21,-.91],[8.64,-.92,1.70],[8.64,-.35,1.70],[8.64,.69,.50],
    [7.92,.46,-4.52],[-7.92,.46,-4.52],[-6.46,-.87,4.78],[6.46,-.87,4.78],[-3.85,-.62,4.76],[3.85,-.62,4.76],
    [-7.02,-.88,5.51],[7.76,-.92,4.61],[7.53,.91,4.25],[8.95,-.84,-1.81]];
   for(let attempt=0;attempt<15;attempt++){
    cam=[Math.sin(deg)*dist*.68,dist*.60,Math.cos(deg)*dist*.78];
-   proj=mult(projection(aspect),look(cam,[0,.47,.43]));
-   if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=12&&x<=w-12&&y>=10&&y<=h-17;})&&[...[-tray.halfX,0,tray.halfX]].every(x=>project(x,-.78,tray.midZ+tray.halfZ)[1]<=h-34))break;
+   proj=mult(lens,look(cam,[0,.47,.43]));
+   if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=dx+12*margin&&x<=dx+frameWidth-12*margin&&y>=dy+10*margin&&y<=dy+frameHeight-17*margin;})&&[...[-tray.halfX,0,tray.halfX]].every(x=>project(x,-.78,tray.midZ+tray.halfZ)[1]<=dy+frameHeight-34*margin))break;
    dist*=1.058;
   }
   hitLayout=[w,h,angle,zoom].join(":");
-  gl.viewport(0,0,vw,vh);gl.clearColor(.16,.09,.064,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
+  gl.viewport(0,0,vw,vh);gl.clearColor(.28,.275,.285,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
   draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
   draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material,lux:luxe(floor)});
   draw("box",0,3.15,-8.12,25,9,.40,screen?toned(screen.base,.54):[.102,.075,.153],.36,8,0,0,{second:screen?toned(screen.accent,.64):[.48,.20,.60]});

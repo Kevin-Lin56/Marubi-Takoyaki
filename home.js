@@ -16,9 +16,9 @@ const messages = {
   offline:"帳號服務未啟用"
 };
 const errors = {
-  invite_invalid:"邀請碼無效、過期、已使用，或與玩家暱稱不符。",
-  link_invalid:"救援碼 或 重設碼無效、過期、已使用，或與帳號不符。",
-  profile_invalid:"請檢查玩家暱稱、密碼長度和格式。",
+  invite_invalid:"邀請碼無效、過期、已使用，或與帳號不符。",
+  link_invalid:"救援碼 或 管理者重設碼無效、過期、已使用，或與帳號不符。",
+  profile_invalid:"請檢查帳號、密碼長度和格式。",
   password_mismatch:"兩次輸入的新密碼不一致。",
   try_later:"操作太頻繁，請稍後再試。",
   request_invalid:"無法送出，請重新整理後再試。"
@@ -57,7 +57,7 @@ function openMode(action, op=action==="register"?register:forgot) {
   const [title,intro,actionText]=labels[action];
   q("extraTitle").textContent=title;q("extraIntro").textContent=intro;
   submit.textContent=actionText;
-  q("portalAccountLabel").textContent=action==="register"?"玩家暱稱":"帳號";
+  q("portalAccountLabel").textContent="帳號";
   setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
   register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
   notice.textContent="";login.elements.password.value="";loginPanel.hidden=true;panel.hidden=false;layout.dataset.expanded=action;
@@ -116,3 +116,4 @@ function showHash(){
 window.addEventListener("hashchange",showHash);
 window.addEventListener("pageshow",e=>{if(e.persisted){login.elements.password.value="";if(!sending)closeMode(false);void detect();}});
 showHash();void detect();
+
