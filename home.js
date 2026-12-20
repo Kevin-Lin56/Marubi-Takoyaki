@@ -61,12 +61,12 @@ function openMode(action, op=action==="register"?register:forgot) {
   setField("portalInvite",action==="register");setField("portalToken",action==="forgot");
   register.setAttribute("aria-expanded",String(action==="register"));forgot.setAttribute("aria-expanded",String(action==="forgot"));
   notice.textContent="";login.elements.password.value="";loginPanel.hidden=true;panel.hidden=false;layout.dataset.expanded=action;
-  extra.elements.handle.focus();
+  q("extraTitle").focus({preventScroll:true});
 }
 function closeMode(focus=true) {
   mode="";panel.hidden=true;loginPanel.hidden=false;delete layout.dataset.expanded;extra.reset();notice.textContent="";
   register.setAttribute("aria-expanded","false");forgot.setAttribute("aria-expanded","false");
-  if(focus&&restoreFocus)restoreFocus.focus();
+  if(focus&&restoreFocus)restoreFocus.focus({preventScroll:true});
   restoreFocus=null;
 }
 register.addEventListener("click",()=>mode==="register"?(!sending&&closeMode()):openMode("register"));
@@ -96,7 +96,7 @@ extra.addEventListener("submit",async e=>{
     if(r.ok&&data.ok===true){
       closeMode(false);
       login.elements.handle.value=payload.get("handle")||"";
-      login.elements.password.value="";(login.elements.handle.value?login.elements.password:login.elements.handle).focus();
+      login.elements.password.value="";q("loginTitle").focus({preventScroll:true});
       loginNotice.textContent=op==="register"?"註冊完成，現在可以登入。":"密碼已更新，請使用新密碼登入。";
     } else notice.textContent=errors[data.error]||"暫時無法完成，請檢查資料後再試。";
   }catch{notice.textContent=messages.offline+"，請稍後再試。";}
@@ -111,9 +111,8 @@ function showHash(){
  if(!sending&&mode)closeMode(false);
  if(h==="#login-error")loginNotice.textContent="登入失敗，請確認帳號和密碼。";
  if(h==="#login-wait")loginNotice.textContent="操作太頻繁，請稍後再試。";
- login.elements.handle.focus();
+ q("loginTitle").focus({preventScroll:true});
 }
 window.addEventListener("hashchange",showHash);
 window.addEventListener("pageshow",e=>{if(e.persisted){login.elements.password.value="";if(!sending)closeMode(false);void detect();}});
 showHash();void detect();
-
