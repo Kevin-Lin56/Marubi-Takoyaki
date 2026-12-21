@@ -145,10 +145,15 @@ function tickV2(s,dt,rng=Math.random){
  if(s.orders.length<3&&s.wait<=0){spawnV2(s,rng);s.wait=arrival;}
  return expired;
 }
+function deliveryCookingState(p){
+ const heat=p?.heat;
+ if(!p||p.delivered||!Array.isArray(heat)||heat.length<2||heat.some(n=>!Number.isFinite(n)))return "unready";
+ const raw=!p.turns||heat.some(n=>n<5.5);
+ const burnt=heat.some(n=>n>=15.5);
+ return raw&&burnt?"uneven":burnt?"burnt":raw?"raw":"";
+}
 function flavorV2(p){
- if(!p||p.delivered||!p.turns||!(p.fill?.octo>=1)||!p.heat?.length||!Array.isArray(p.dress))return null;
- const heat=p.heat;
- if(heat.some(n=>!Number.isFinite(n))||Math.min(...heat)<5.5||Math.max(...heat)>=15.5)return null;
+ if(deliveryCookingState(p)||!(p.fill?.octo>=1)||!Array.isArray(p.dress))return null;
  const dress=new Set(p.dress);
  for(const [id,recipe] of Object.entries(v2Recipes))if(dress.size===recipe.toppings.length&&recipe.toppings.every(k=>dress.has(k)))return id;
  return null;
@@ -182,6 +187,8 @@ function remainingV2(order){
 }
 function deliverPieceV2(s,id,p,rng=Math.random){
  const o=s.orders[0];if(!s.active||o?.id!==id||!(o.left>0))return {ok:false,reason:"inactive"};
+ const issue=deliveryCookingState(p);
+ if(issue)return {ok:false,reason:issue};
  const flavor=flavorV2(p);
  if(!flavor)return {ok:false,reason:"unready"};
  const left=remainingV2(o);
@@ -442,6 +449,16 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const current=state.orders[0],r=V.deliverPiece(state,id,food);
   if(!r.ok){
    note(r.reason==="flavor"?"這個口味不在此客人的剩餘訂單中，章魚燒已放回裝盤處。":r.reason==="unready"?"這顆尚未煎熟、燒焦，或章魚與調味不符合配方，已放回裝盤處。":"這位客人已離開，章魚燒已放回裝盤處。");
+   const notices={
+    raw:["章魚燒尚未熟透","發現未熟部位，這顆不能交付，已放回裝盤處。"],
+    burnt:["章魚燒已燒焦","發現燒焦部位，這顆不能交付，已放回裝盤處。"],
+    uneven:["章魚燒受熱不均","同時有未熟和燒焦部位，這顆不能交付，已放回裝盤處。"]
+   };
+   if(notices[r.reason]){
+    const [title,message]=notices[r.reason], dialog=$("deliveryIssueDialog");
+    note(message);$("deliveryIssueTitle").textContent=title;$("deliveryIssueMessage").textContent=message;
+    if(!dialog.open)dialog.showModal();
+   }
    if(r.reason!=="inactive"&&current?.id===id)reactGuest(current,"angry",false);
    sfx(210);return false;
   }
