@@ -7,8 +7,8 @@ const login = q("loginForm"), extra = q("extraForm");
 const loginNotice = q("loginFeedback"), notice = q("extraFeedback"), submit = q("extraSubmit");
 const register = q("openRegister"), forgot = q("openForgot"), loginButton = login.querySelector("button[type=submit]");
 const labels = {
-  register: ["註冊", "請使用管理者提供的一次性邀請碼。", "完成註冊"],
-  forgot: ["忘記密碼", "使用救援碼 或 管理者發給你的一次性重設碼，不會寄信。", "更新密碼"]
+  register: ["註冊", "請使用管理者提供的 註冊邀請碼。", "完成註冊"],
+  forgot: ["忘記密碼", "使用救援碼 或 管理者提供的重設碼。", "更新密碼"]
 };
 const messages = {
   checking:"正在偵測帳號服務…",

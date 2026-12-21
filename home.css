@@ -260,3 +260,8 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
  .account-layout .login-card{--account-end-inset:10px}
  .account-layout :is(.login-card,.extra-card) .account-form:has(.portal-feedback:not(:empty)){padding-block-end:calc(var(--account-end-inset) + 2px)}
 }
+/* Keep both submit actions on the same vertical rhythm as the fields,
+   whether the feedback line is visible, wraps, or is empty. */
+#extraForm .extra-actions{display:grid;min-inline-size:0;row-gap:var(--account-row-gap)}
+#extraForm .extra-actions .portal-feedback{margin:0;line-height:1.15;overflow-wrap:anywhere}
+#extraForm .extra-actions #extraSubmit{margin:0}
