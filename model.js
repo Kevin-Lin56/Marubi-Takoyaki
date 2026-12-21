@@ -1037,17 +1037,25 @@ function createBodies(random=Math.random,onImpact){
   const b={kind,i,key,x:sx+dx*.46,y:.74+random()*.34,z:sz+dz*.46,vx:dx*1.16+(random()-.5)*.22,vy:-.54-random()*.46,vz:dz*1.16+(random()-.5)*.22,cx:sx,cz:sz,r:.13*size,size,rot:random()*TAU,age:0,hits:0};bodies.push(b);return b;
  }
  function sprinkle(i,key){
-  const n=key==="octo"?1:4+Math.floor(random()*3);
-  for(let j=0;j<n;j++)add("fill",i,key,key==="octo"?.89+random()*.20:.39+random()*.34);
+  const n=key==="octo"?1:4+Math.floor(random()*3), bearing=random()*TAU, lean=.26+random()*.42;
+  for(let j=0;j<n;j++){
+   const b=add("fill",i,key,key==="octo"?.89+random()*.20:.39+random()*.34);
+   if(b){const a=bearing+(random()-.5)*1.04;b.vx+=Math.cos(a)*lean;b.vz+=Math.sin(a)*lean;b.spin=(random()-.5)*11;}
+  }
   return n;
  }
  function sprinkleAt(x,z,key,portion=1){
   const info=panLanding(x,z);if(info.i<0||materials[key]?.phase!=="solid")return false;
   const group={key,portion,credited:false};const n=key==="octo"?1:4+Math.floor(random()*3);
+  const bearing=portion>0?random()*TAU:0, lean=portion>0?.33+random()*.60:0;
   for(let j=0;j<n;j++){
    const b=add("fill",info.i,key,key==="octo"?.90+random()*.2:.38+random()*.34);
    if(!b)continue;
    b.free=true;b.group=group;b.x=x+(random()-.5)*.12;b.z=z+(random()-.5)*.12;b.vx=(random()-.5)*1.34;b.vz=(random()-.5)*1.34;
+   if(portion>0){
+    const a=bearing+(random()-.5)*1.1, v=lean*(.82+.35*random());
+    b.vx=b.vx*.42+Math.cos(a)*v;b.vz=b.vz*.42+Math.sin(a)*v;b.spin=(random()-.5)*13;
+   }
   }
   return true;
  }
@@ -1090,7 +1098,7 @@ function createBodies(random=Math.random,onImpact){
    for(const b of bodies){
     if(b.age>.78)continue;
     b.age+=s;b.vy-=8.9*s;
-    b.rot+=(b.vx+b.vz*.65)*s*(b.key==="octo"?1.9:3.4);
+    b.rot+=((b.vx+b.vz*.65)*(b.key==="octo"?1.9:3.4)+(b.spin||0)*Math.exp(-b.age*2.1))*s;
     b.x+=b.vx*s;b.y+=b.vy*s;b.z+=b.vz*s;
     let open=true;
     if(b.free){

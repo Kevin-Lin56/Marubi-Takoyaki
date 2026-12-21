@@ -1,8 +1,98 @@
 "use strict";
-// This fragment only changes navigation labels. It never grants access.
-const memberNavigation=location.hash==="#account";
-document.querySelector("#gameSignIn").hidden=memberNavigation;
-document.querySelector("#gameManage").hidden=!memberNavigation;
-document.querySelector("#gameSignOut").hidden=!memberNavigation;
-const accountMenu=document.querySelector(".game-account-menu");
-accountMenu.addEventListener("keydown", e=>{if(e.key==="Escape"){accountMenu.open=false;accountMenu.querySelector("summary").focus();}});
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const member=location.pathname.startsWith("/game/")||location.hash==="#account";
+ // This hint changes links only; account access still requires server authentication.
+ for(const id of ["gameSignOut","gameManage"]){const link=byId(id);if(link)link.hidden=!member;}
+ if(byId("gameSignIn"))byId("gameSignIn").hidden=true;
+ if(member){const home=byId("profileDialog").querySelector('.user-links a[href="./"]');if(home)home.hidden=true;}
+ byId("profileName").textContent=member?"帳號玩家":"訪客";
+ for(const [open,dialog] of [["profileOpen","profileDialog"],["avatarOpen","avatarDialog"]]){
+  const trigger=byId(open),panel=byId(dialog);
+  trigger.onclick=()=>panel.showModal();
+  panel.querySelector("[data-close-dialog]").onclick=()=>panel.close();
+  panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
+ }
+ const animals=[["🐱","小貓","#ffd898"],["🐶","小狗","#eac1a9"],["🐰","小兔","#f8cde2"],["🐼","熊貓","#d6e1e6"],["🦊","狐狸","#ffbd87"],["🐻","小熊","#d9af9a"],["🐨","無尾熊","#cedbf3"],["🐸","青蛙","#c5e79d"],["🐹","倉鼠","#ffe4a6"],["🐧","企鵝","#abdbef"]];
+ const storage="marubi.avatar."+(member?"member":"guest");
+ let selected=0;try{const n=Number(localStorage.getItem(storage));if(Number.isInteger(n)&&animals[n])selected=n;}catch{}
+ const avatar=byId("userAvatar"), choices=byId("avatarChoices");
+ function paint(){
+  const [symbol,name,tint]=animals[selected];
+  avatar.textContent=symbol;avatar.style.setProperty("--avatar-tint",tint);
+  byId("avatarOpen").setAttribute("aria-label","更換使用者頭貼，目前為"+name);
+  for(const [i,b] of [...choices.children].entries())b.setAttribute("aria-pressed",String(i===selected));
+ }
+ animals.forEach(([symbol,name,tint],i)=>{
+  const b=document.createElement("button"),icon=document.createElement("span"),label=document.createElement("small");
+  b.type="button";icon.textContent=symbol;icon.setAttribute("aria-hidden","true");icon.style.setProperty("--avatar-tint",tint);label.textContent=name;b.append(icon,label);
+  b.onclick=()=>{selected=i;try{localStorage.setItem(storage,String(i));}catch{}paint();};choices.append(b);
+ });
+ paint();
+})();
+
+(()=>{
+ const $=id=>document.getElementById(id), dialog=$("friendsDialog"), trigger=$("friendsOpen"), search=$("friendSearch"), notice=$("friendStatus"), matches=$("friendMatch"), groups=$("friendGroups");
+ // Do not call an account API from the GitHub guest origin.
+ const member=location.pathname.startsWith("/game/");
+ let csrf="",busy=false,alive=0;
+ async function api(op,body){
+   const res=await fetch(op==="me"?"/api/me":"/api/social/"+op,op==="me"?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json","X-Marubi-CSRF":csrf},body:JSON.stringify(body)});
+   const obj=await res.json();
+   if(!res.ok)throw new Error(({signin_required:"登入已失效，請返回首頁重新登入。",player_unavailable:"找不到這位玩家。",request_exists:"已送過申請，或你們已是好友。",try_later:"操作太頻繁，請稍後再試。",friends_limit:"好友或邀請已達上限。",action_unavailable:"此項目已更新，請重新開啟清單。"})[obj.error]||"好友功能暫時無法使用。");
+   return obj;
+ }
+ const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b};
+ function task(fn){return async()=>{if(busy)return;busy=true;notice.textContent="";const epoch=alive;try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{busy=false;}}}
+ const active=epoch=>dialog.open&&epoch===alive;
+ async function list(epoch){
+   const {entries}=await api("list",{});if(!active(epoch))return;
+   groups.replaceChildren();
+   for(const [type,title,actions] of [
+       ["friend","好友",[["移除","remove"]]],["received","收到邀請",[["接受","accept"],["拒絕","decline"]]],["sent","已送邀請",[["取消申請","cancel"]]]]){
+     const section=document.createElement("section"), h=document.createElement("h3"), ul=document.createElement("ul");h.textContent=title;
+     const set=entries.filter(row=>row.status===type);
+     if(!set.length){const li=document.createElement("li");li.textContent="目前沒有項目";ul.append(li);}
+     for(const row of set){
+       const li=document.createElement("li"),label=document.createElement("span");label.textContent=row.handle;li.append(label);
+       for(const [name,op] of actions)li.append(btn(name,task(async epoch=>{await api(op,{id:row.id});await list(epoch);if(active(epoch))notice.textContent="好友名單已更新。";})));
+       ul.append(li);
+     }
+     section.append(h,ul);groups.append(section);
+   }
+ }
+ trigger.onclick=()=>{if(busy)return;alive++;dialog.showModal();$("friendsGuest").hidden=member;search.hidden=true;matches.replaceChildren();groups.replaceChildren();notice.textContent="";
+  if(member)task(async epoch=>{const d=await api("me");if(!active(epoch))return;if(!d.player)throw new Error("請先登入。");csrf=d.csrf;search.hidden=false;await list(epoch)})();
+ };
+ search.onsubmit=e=>{e.preventDefault();const handle=new FormData(search).get("handle");task(async epoch=>{
+   const {player}=await api("search",{handle});if(!active(epoch))return;matches.replaceChildren();
+   if(!player){notice.textContent="找不到這位玩家。";return;}
+   const label=document.createElement("span");label.textContent=player.handle;
+   matches.append(label,btn("送出好友邀請",task(async epoch=>{await api("request",{handle:player.handle});if(!active(epoch))return;matches.replaceChildren();await list(epoch);if(active(epoch))notice.textContent="好友邀請已送出。";})));
+ })();};
+ dialog.querySelector("[data-close-dialog]").onclick=()=>dialog.close();
+ dialog.addEventListener("close",()=>{alive++;search.reset();trigger.focus({preventScroll:true})});
+})();
+
+(()=>{
+ const $=id=>document.getElementById(id), b=$("fullscreenGame"), gate=$("landscapeGate"), note=$("fullscreenNote");
+ const portrait=matchMedia("(orientation: portrait)");
+ const app=document.querySelector("main.app");
+ function align(){const block=portrait.matches;gate.hidden=!block;app.inert=block;
+  for(const dialog of document.querySelectorAll("dialog"))if(dialog.open){dialog.inert=block;if(!block)dialog.removeAttribute("inert");}}
+ function sync(){const full=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+  b.setAttribute("aria-pressed",String(full));b.title=full?"退出全螢幕":"全螢幕遊玩";b.setAttribute("aria-label",b.title);}
+ let timer;
+ function hint(){note.textContent="此瀏覽器不支援網頁全螢幕，仍可橫向遊玩。";note.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{note.hidden=true},3800);}
+ b.onclick=async()=>{try{
+  if(document.fullscreenElement||document.webkitFullscreenElement){
+   const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);
+  }else{
+   const root=document.documentElement, enter=root.requestFullscreen||root.webkitRequestFullscreen;
+   if(!enter){hint();return;}
+   await enter.call(root);
+   try{if(screen.orientation?.lock)await screen.orientation.lock("landscape");}catch{}
+  }sync();
+ }catch{hint();}};
+ portrait.addEventListener("change",align);document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);align();sync();
+})();

@@ -258,10 +258,11 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   return svg;
  }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
- const flavorsText=o=>{
+ const flavorLines=o=>{
   const counts={};for(const k of V.remaining(o))counts[k]=(counts[k]||0)+1;
-  return Object.entries(counts).map(([k,n])=>V.recipes[k].name+" × "+n).join("、");
+  return Object.entries(counts).map(([k,n])=>V.recipes[k].name+" × "+n).filter(Boolean);
  };
+ const flavorsText=o=>flavorLines(o).join("、");
  // Original small vector icons based on the pictured seaweed sheets and creamy mustard.
  const recipeIcons={
   sea:'<path d="M3 9l14-5 5 12-14 5z" fill="#193f2c" stroke="#6d9a51"/><path d="M2 6l15-4 5 12-15 5z" fill="#365e2f" stroke="#a1bf6e"/><path d="m5 8 3 1 2-2 3 1 3-2m-9 7 4-3 2 1 4-3 2 2m-9 5 3-2 3 1 2-2" fill="none" stroke="#91b462" stroke-width=".8"/>',
@@ -405,8 +406,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
     customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar,o.accessory));avatar.setAttribute("aria-hidden","true");
-    bubble.className="order-bubble";title.textContent="剩餘數量："+V.remaining(o).length+" 顆";parts.textContent="剩餘口味："+desc;orderFields.set(b,[title,parts]);
-    b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+parts.textContent);
+    bubble.className="order-bubble";title.textContent="剩餘數量："+V.remaining(o).length+" 顆";parts.className="order-flavors";parts.textContent=flavorLines(o).join("\n");orderFields.set(b,[title,parts]);
+    b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+desc);
     const dishIcon=document.createElement("i");dishIcon.className="order-food";dishIcon.setAttribute("aria-hidden","true");dishIcon.textContent=r.icon;
     meter.max=o.max;meter.setAttribute("aria-label",o.customer+"的剩餘時間");time.className="patience";
     bubble.append(dishIcon,title,parts);b.append(bubble,avatar,customer,meter,time);
@@ -415,8 +416,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   }
   for(const b of $("orderCards").children){
    const o=state.orders.find(o=>o.id===Number(b.dataset.order));
-   const [title,parts]=orderFields.get(b),remaining=V.remaining(o),count="剩餘數量："+remaining.length+" 顆",desc="剩餘口味："+flavorsText(o);
-   if(title.textContent!==count||parts.textContent!==desc){title.textContent=count;parts.textContent=desc;b.setAttribute("aria-label",o.customer+"，"+count+"，"+desc);}
+   const [title,parts]=orderFields.get(b),remaining=V.remaining(o),count="剩餘數量："+remaining.length+" 顆",lines=flavorLines(o),desc=lines.join("\n");
+   if(title.textContent!==count||parts.textContent!==desc){title.textContent=count;parts.textContent=desc;b.setAttribute("aria-label",o.customer+"，"+count+"，"+lines.join("、"));}
    b.dataset.remaining=String(remaining.length);
    b.querySelector("progress").value=o.left;b.querySelector(".patience").textContent=Math.ceil(o.left)+" 秒";
    b.setAttribute("aria-pressed",o.id===selected);b.classList.toggle("urgent",o.left<o.max*.24);
@@ -425,14 +426,16 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   // Keep the retired sesame dock hidden in both renderers.
   $("stage").dataset.sesame="false";
  }
- function switchMode(){
+ function switchMode(confirmed=false){
   const playing=mode==="shift",target=playing?"休息中":"開始營業";
-  if(!window.confirm("確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。")))return false;
+  if(confirmed!==true){$("modePrompt").textContent="確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。");if(!$("modeDialog").open)$("modeDialog").showModal();return false;}
   if(playing){V.stop(state);mode="rest"}else{V.start(state);mode="shift";}
   clearReaction();clearFireworks();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
   note(playing?"休息中，不計時。裝盤後可交付評分。":"客人依序從左側排隊，只有正中央正在點餐。");paint();return true;
  }
- $("stallStart").onclick=switchMode;
+ $("stallStart").onclick=()=>switchMode();
+ $("modeConfirm").onclick=()=>{$("modeDialog").close();switchMode(true);};
+ $("modeCancel").onclick=()=>$("modeDialog").close();
  if($("freePlay"))$("freePlay").onclick=()=>mode==="shift"&&switchMode();
  function deliverPiece(id,food){
   if(mode!=="shift"||paused||!food||!tray().includes(food))return false;

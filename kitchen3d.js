@@ -762,7 +762,10 @@ function initialize(stage,wells,plate){
   const button=stage.querySelector("#nearbyStock "+selector);
   if(!button||hitCache.get(selector)===hitLayout){renderMesh();return;}
   const points=[];hitSampler=points;renderMesh();hitSampler=null;
-  const hull=convexOutline(points);if(hull.length<3)return;
+  const padded=button.matches('[data-tool=turn],[data-tool=transfer],[data-scene-clean]');
+  const pad=Math.max(7,Math.min(16,w*.012));
+  const outline=padded?points.flatMap(([x,y])=>Array.from({length:8},(_,i)=>[x+Math.cos(i*Math.PI/4)*pad,y+Math.sin(i*Math.PI/4)*pad])):points;
+  const hull=convexOutline(outline);if(hull.length<3)return;
   const l=Math.min(...hull.map(p=>p[0])),rr=Math.max(...hull.map(p=>p[0])),t=Math.min(...hull.map(p=>p[1])),b=Math.max(...hull.map(p=>p[1]));
   const ww=Math.max(1,rr-l),hh=Math.max(1,b-t);
   const polygon=hull.map(([x,y])=>((x-l)/ww*100).toFixed(2)+"% "+((y-t)/hh*100).toFixed(2)+"%").join(",");
@@ -1052,8 +1055,8 @@ function initialize(stage,wells,plate){
  }
  function guestAt(x,y){
   if(!proj||!Number(stage.dataset.guests))return false;
-  const [cx,cy]=project(0,.61,-5.08),[edge]=project(.86,.61,-5.08);
-  const [,top]=project(0,1.78,-5.15),[,bottom]=project(0,-1.12,-4.83);
+  const [cx,cy]=project(0,.61,-5.82),[edge]=project(.86,.61,-5.82);
+  const [,top]=project(0,1.78,-5.89),[,bottom]=project(0,-1.12,-5.57);
   const r=stage.getBoundingClientRect(),localX=x-r.left,localY=y-r.top;
   const h=Math.max(12,(bottom-top)*.5),mid=(top+bottom)*.5;
   return ((localX-cx)/Math.max(12,Math.abs(edge-cx)))**2+((localY-mid)/h)**2<=1;
@@ -1119,7 +1122,10 @@ function initialize(stage,wells,plate){
   const reaction=stage.dataset.guestReaction||"", reactionAge=Math.max(0,now-(Number(stage.dataset.guestReactionAt)||now)), exits=stage.dataset.guestReactionExit==="true";
   const motion=!!reaction&&!reduce.matches, movePhase=motion?Math.floor(reactionAge/49):0;
   const equipped=Object.values(skinKey).map(key=>stage.dataset[key]||"0");
-  const key=JSON.stringify([equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const pickedSeason=stage.dataset.seasonPicked||"";
+  const liftFraction=pickedSeason?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.seasonPickedAt||now))/210))):0;
+  const liftAmount=1-(1-liftFraction)**3;
+  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1156,7 +1162,7 @@ function initialize(stage,wells,plate){
    if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=dx+12*margin&&x<=dx+frameWidth-12*margin&&y>=dy+10*margin&&y<=dy+frameHeight-17*margin;})&&[...[-tray.halfX,0,tray.halfX]].every(x=>project(x,-.78,tray.midZ+tray.halfZ)[1]<=dy+frameHeight-34*margin))break;
    dist*=1.058;
   }
-  hitLayout=[w,h,angle,zoom].join(":");
+  hitLayout=[w,h,angle,zoom,pickedSeason,Math.round(liftAmount*8)].join(":");
   gl.viewport(0,0,vw,vh);gl.clearColor(.28,.275,.285,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
   draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
   draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material,lux:luxe(floor)});
@@ -1255,7 +1261,7 @@ function initialize(stage,wells,plate){
   for(let i=0;i<guests+(reaction&&exits?1:0);i++){
    const departing=i>=guests,mood=departing||i===0&&!exits?reaction:"";
    const wave=motion?Math.sin(reactionAge*.018)*Math.max(.21,1-reactionAge/1650):0;
-   const button=i===0&&!departing?orderButtons[0]:null,gx=departing?2.95+(motion?Math.min(.57,reactionAge/2400):0):-i*3.12,z=-5.38;
+   const button=i===0&&!departing?orderButtons[0]:null,gx=departing?2.95+(motion?Math.min(.57,reactionAge/2400):0):-i*3.12,z=-6.12;
    const person=Math.max(0,(departing?Number(stage.dataset.guestReactionAvatar):(guestQueue?.[i]??(Number(button?.dataset.customer)||i)))%10);
    const model=window.MarubiStall?.guestStyle(person);
    if(model){
@@ -1417,14 +1423,14 @@ function initialize(stage,wells,plate){
     }
    }
    if(button){
-    const qp=project(gx,1.67,z), bw=Math.min(184,(w-16)*.46);
+    const qp=project(gx+1.12,1.20,z);
     const cap=person===2||person===9;
     const bun=person===0||person===7;
     const top=Math.min(project(gx,1.695,z-.11)[1],
       project(gx+(bun?(person===0?-.29:.29):-.055),cap?1.70:bun?1.674:1.66,z-.115)[1]);
-    button.style.setProperty("--bx",Math.min(w-bw/2-5,Math.max(bw/2+5,qp[0]))+"px");
+    button.style.setProperty("--bx",qp[0]+6+"px");
     // --by is the desired bottom edge; the top-edge safety clamp lives in CSS.
-    button.style.setProperty("--by",(top-6)+"px");
+    button.style.setProperty("--by",(Math.max(top+6,qp[1]-18))+"px");
    }
   }
   if(stage.dataset.lantern==="true"){for(const x of [-4,4])draw("ball",x,1.45,-5.70,.32,.42,.32,[1,.48,.19],.72,19);}
@@ -1497,7 +1503,8 @@ for(let i=0;i<8;i++){
    const [x,z]=pantrySpot(i), mesh=palette[k].mesh, size=mesh==="cup"?.82:.73;
    const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
    const grip=-.923+base*size;
-   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip,z,size);});
+   const lift=pickedSeason===k?liftAmount:0;
+   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip+.29*lift,z+.12*lift,size,.11*lift);});
   }
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil")bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
