@@ -136,3 +136,22 @@
  }catch{hint();}};
  portrait.addEventListener("change",align);document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);align();sync();
 })();
+
+(()=>{
+ for(const id of ["profileDialog","avatarDialog","skinShop","gameAdminDialog"]){
+  const dialog=document.getElementById(id);if(!dialog)continue;
+  let pointer=null,closeOnClick=false;
+  const outside=e=>{
+   if(!dialog.open||e.target!==dialog)return false;
+   const r=dialog.getBoundingClientRect();
+   return e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom;
+  };
+  dialog.addEventListener("pointerdown",e=>{closeOnClick=false;pointer=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;});
+  dialog.addEventListener("pointerup",e=>{closeOnClick=pointer!==null&&pointer===e.pointerId&&outside(e);pointer=null;});
+  dialog.addEventListener("pointercancel",()=>{pointer=null;closeOnClick=false;});
+  dialog.addEventListener("click",e=>{
+   const close=closeOnClick&&outside(e);closeOnClick=false;if(close)dialog.close();
+  });
+  dialog.addEventListener("close",()=>{pointer=null;closeOnClick=false;});
+ }
+})();

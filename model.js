@@ -1227,13 +1227,78 @@ function footLegal(pan,foot){
  if(!Number.isFinite(foot?.y))return null;
  return (x,z)=>{const h=toolSurface(pan,x,z);return h!=null&&Math.abs(foot.y-h)<(foot.blade?.079:.105);};
 }
+// The scraper stays planar. Its horizontal footprint can collect loose residue
+// over a cavity, without moving the tool or treating intact dough as debris.
+function cleanWellDebris(pan,flow,solids,x,z,foot){
+ if(!foot?.blade)return false;
+ const area=Math.hypot(foot.width,foot.depth)+.012;
+ const candidates=new Set(), erased=Array.from(pan,()=>new Set());
+ const between=(sampleX,sampleZ)=>footMetric(sampleX,sampleZ,x,z,foot)<=1;
+ const shallow=p=>p.batter<=.026||(p.batter<=.10&&p.gel>=.42);
+ for(let i=0;i<pan.length;i++){
+  const p=pan[i],[cx,cz]=position(i);
+  if(p.served||p.turns||p.half||p.lifted||p.overflow>.12||!shallow(p)||Math.hypot(x-cx,z-cz)>WELL.radius+area)continue;
+  candidates.add(i);
+ }
+ if(!candidates.size)return false;
+ let changed=false;
+ const target=(x,z)=>{const at=panLanding(x,z);return at.inside&&candidates.has(at.i)&&between(x,z)?at.i:-1;};
+ function removeLoose(list,isBody){
+  for(let k=list.length-1;k>=0;k--){
+   const q=list[k],i=target(q.x,q.z);if(i<0||q.anchor||q.bound)continue;
+   if(isBody&&!q.landed&&(q.y>wellFloor(panLanding(q.x,q.z).r)+.11||Math.abs(q.vy||0)>.24))continue;
+   list.splice(k,1);erased[i].add(q.key);changed=true;
+  }
+ }
+ removeLoose(solids.surface,false);
+ removeLoose(solids.bodies,true);
+ for(const i of candidates){
+  const p=pan[i],[cx,cz]=position(i),removed=erased[i];
+  for(let j=p.scatter.length-1;j>=0;j--){
+   const q=p.scatter[j],ax=cx+q.dx,az=cz+q.dz;
+   if(q.anchor||target(ax,az)!==i)continue;
+   p.scatter.splice(j,1);removed.add(q.key);changed=true;
+  }
+  for(const key of removed){
+   if(key&&!p.scatter.some(x=>x.key===key)&&!solids.bodies.some(x=>x.key===key&&x.i===i))delete p.fill[key];
+  }
+  let absorbed=0;
+  for(let j=flow.state.spots.length-1;j>=0;j--){
+   const q=flow.state.spots[j];
+   if(q.k!=="batter"||target(q.x,q.z)!==i)continue;
+   const old=q.mass||0, trim=Math.min(old,Math.max(.008,old*.45));
+   const amount=old-trim<=.004?old:trim;
+   if(q.raw)absorbed+=amount;
+   else if(!q.well)flow.state.surfaceVolume=Math.max(0,(flow.state.surfaceVolume||0)-amount);
+   if(q.mass-amount<=.004)flow.state.spots.splice(j,1);
+   else{const next=old-amount;q.mass=next;q.size*=Math.sqrt(next/old);}
+   changed=true;
+  }
+  if(p.batter>0){
+   const radius=wellFill(p.batter).radius;
+   const d=footMetric(cx,cz,x,z,{...foot,width:foot.width+radius*.82,depth:foot.depth+radius*.82});
+   if(d<=1||absorbed>0){
+    const amount=Math.min(p.batter,Math.max(absorbed,.018*(.55+.45*Math.max(0,1-d))));
+    p.batter-=amount;
+    if(p.batter<.004){
+     p.batter=0;p.gel=0;p.form=0;p.roundness=0;p.wetness=1;
+     p.heat=[0,0];p.tempFace=[ambient,ambient];p.localFace=[ambient,ambient];
+    }
+    p.wellInflow=Math.max(0,Math.min(p.wellInflow||0,p.batter));
+    changed=true;
+   }
+  }
+ }
+ return changed;
+}
 function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  const at=panLanding(x,z), contact=footLegal(pan,foot);
  if(!foot&&at.i<0||foot&&(foot.planar?!toolTouchesPan(x,z,foot):contactSupport(pan,x,z,foot)==null))return false;
  // A planar blade reaches only the iron between cavities, never their contents.
  const legal=(x,z)=>{const surface=panLanding(x,z);return surface.i>=0&&!surface.inside&&(!contact||contact(x,z));};
  const len=Math.hypot(dx,dz);
- let changed=flow.eraseAt(x,z,foot,legal);
+ let changed=cleanWellDebris(pan,flow,solids,x,z,foot);
+ changed=flow.eraseAt(x,z,foot,legal)||changed;
  const near=a=>footMetric(a.x,a.z,x,z,foot)<=1&&legal(a.x,a.z);
  const remove=(list,match)=>{for(let j=list.length-1;j>=0;j--)if(match(list[j])){list.splice(j,1);changed=true;}};
  if(len>.0001){

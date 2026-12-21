@@ -518,7 +518,7 @@ let scrub=null;
   let cleaned=false;
   for(let j=1;j<=n;j++)cleaned=cleanPanAt(pan,flow,solids,a.x+(point.x-a.x)*j/n,a.z+(point.z-a.z)*j/n,(point.x-a.x)/n,(point.z-a.z)/n,interpolateFoot(a,point,j/n))||cleaned;
   if(scrub)scrub.last=point;
-  if(cleaned){sfx("clean");setStatus("已清理刮過的鍋盤平面；凹槽內的章魚燒保留。");paint();}
+  if(cleaned){sfx("clean");setStatus("已清理刮過的殘渣；成型的章魚燒保留。");paint();}
  }
  const endScrub=()=>{scrub=null;$("scrapeArea").hidden=true;if(active==="clean"){ghost.hidden=true;if(handBottle?.kind==="clean")handBottle={...handBottle,inside:false,visible:false};}};
 function perform(i,t=active){
