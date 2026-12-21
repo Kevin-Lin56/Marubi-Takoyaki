@@ -213,3 +213,58 @@
 .game-only #seasoningButtons .shelf-prop .prop-art{transition:transform .21s ease-out,filter .21s ease-out}
 .game-only #seasoningButtons .shelf-prop[aria-pressed=true] .prop-art{transform:translateY(-5px) rotate(-5deg);filter:drop-shadow(0 5px 4px #0008) drop-shadow(0 0 4px #ffdf86)}
 @media(prefers-reduced-motion:reduce){.game-only #seasoningButtons .shelf-prop .prop-art{transition:none}}
+
+/* A single avatar opens the account panel; individual settings share one grid. */
+.game-only .scene-profile #profileOpen.profile-chip{width:42px}
+.game-only .profile-panel .profile-ident{display:grid;gap:6px;margin:0 0 12px;text-align:center}
+.game-only .profile-panel .profile-ident h2{margin:0}
+.game-only .profile-panel .profile-identity{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;min-height:48px;gap:8px;margin:0;padding:6px 7px;border:1px solid #a78660;border-radius:11px;background:#211d25a8}
+.game-only .profile-panel .profile-identity #profileName{text-align:left;margin:0;overflow-wrap:anywhere}
+.game-only .profile-panel #profileAvatar{display:grid;place-items:center;width:38px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 36% 26%,#fff7e9,var(--avatar-tint) 56%,#997c6b);font-size:1.35rem;box-shadow:inset 0 1px 1px #fff8}
+.game-only .profile-panel .profile-identity #avatarOpen{min-height:32px;white-space:nowrap}
+.game-only .profile-panel .appearance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 9px;align-items:start}
+.game-only .profile-panel .appearance>.audio-switches{display:contents}
+.game-only .profile-panel .appearance #themes{grid-column:1;position:relative;margin:0;min-width:0}
+.game-only .profile-panel .appearance :is(button,summary){display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:37px;padding:4px 3px;margin:0;white-space:nowrap}
+.game-only .profile-panel .appearance #mode{font-size:0}
+.game-only .profile-panel .appearance #mode::after{content:"亮／暗";font-size:.83rem}
+.game-only .profile-panel .appearance .themes{position:absolute;z-index:5;left:0;top:calc(100% + 2px);width:clamp(148px,47vw,208px);margin:0}
+.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal){width:100%;margin:0 0 6px}
+.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal)>summary{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.game-only .profile-panel .profile-legal>summary::after{content:"▾"} .game-only .profile-panel .profile-legal[open]>summary::after{content:"▴"}
+.game-only .profile-panel .profile-legal p{margin:.5rem 0}
+.game-only .profile-panel .user-links{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:10px 0 0}
+.game-only .profile-panel .user-links a{display:grid;place-items:center;min-height:36px;box-sizing:border-box;padding:4px 3px;line-height:1.18;font-size:.83rem}
+.game-only .profile-panel .user-links #walletSync{grid-column:1/-1;grid-row:1;text-align:center;min-width:0;padding:0 2px 3px}
+.game-only .profile-panel .profile-version{margin:.6rem 0}
+.game-only .profile-panel>button[data-close-dialog]{min-width:95px}
+@media(max-width:540px){.game-only .scene-profile #profileOpen.profile-chip{width:34px}}
+
+/* User information uses one row height and one gutter throughout. */
+.game-only .game-metal-dialog.profile-panel#profileDialog{
+ --profile-gap:7px;--profile-row:40px;--profile-frame:9px;
+}
+.game-only #profileDialog[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:var(--profile-gap);align-content:start}
+.game-only #profileDialog>*,.game-only #profileDialog .profile-ident{margin:0;min-width:0}
+.game-only #profileDialog .profile-ident{gap:var(--profile-gap)}
+.game-only #profileDialog .profile-identity{height:var(--profile-row);min-height:var(--profile-row);box-sizing:border-box;padding:3px 6px;gap:var(--profile-gap);grid-template-columns:31px minmax(0,1fr) auto;border-radius:var(--profile-frame)}
+.game-only #profileDialog #profileAvatar{width:30px;font-size:1.15rem}
+.game-only #profileDialog .profile-identity #avatarOpen{height:30px;min-height:30px;padding-block:2px}
+.game-only #profileDialog .appearance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--profile-gap);margin:0}
+.game-only #profileDialog .appearance :is(#themes>summary,#mode,#music,#sound),
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)>summary,
+.game-only #profileDialog .user-links>a,
+.game-only #profileDialog>button[data-close-dialog]{
+ box-sizing:border-box;width:100%;min-width:0;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);
+ margin:0;padding:0 8px;border-radius:var(--profile-frame);font-size:.86rem;line-height:1.15;text-align:center;
+}
+.game-only #profileDialog .appearance #mode{font-size:0}
+.game-only #profileDialog .appearance #mode::after{font-size:.86rem}
+.game-only #profileDialog .appearance>#themes,.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal){width:100%;min-width:0;margin:0}
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)>summary{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)[open]>*:not(summary){margin-block:var(--profile-gap) 0}
+.game-only #profileDialog .user-links{gap:var(--profile-gap);margin:0}
+.game-only #profileDialog .user-links #walletSync{padding:0;text-align:center}
+.game-only #profileDialog .profile-version{margin:0;line-height:1.4;display:flex;align-items:center;justify-content:center;gap:7px}
+.game-only #profileDialog .profile-version img{border-radius:6px;flex:none;object-fit:contain}
+.game-only #profileDialog>button[data-close-dialog]{display:grid;place-items:center}

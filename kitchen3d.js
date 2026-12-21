@@ -1053,7 +1053,23 @@ function initialize(stage,wells,plate){
   const p=t&&planeAt(...t.screen,-.20);
   return p?window.Takoyaki.traySlot(p.x,p.z):-1;
  }
- function guestAt(x,y){
+ function transferTrayAt(x,y,pan){
+   const t=freeHandPose("transfer",x,y,-1,true,pan);if(!t)return -1;
+   const hits=[];
+   for(const side of [-.102,.102]){
+    const at=project(t.tip.x+t.group[8]*side,t.tip.y+t.group[9]*side,t.tip.z+t.group[10]*side);
+    for(let i=0;i<8;i++){
+     if(!pan.plated?.[i])continue;
+     const [sx,sz]=window.Takoyaki.trayPosition(i),center=project(sx,-.24,sz);
+     const rx=Math.max(7,Math.abs(project(sx+.45,-.24,sz)[0]-center[0]));
+     const ry=Math.max(7,Math.abs(project(sx,.15,sz)[1]-center[1]));
+     const d=((at[0]-center[0])/rx)**2+((at[1]-center[1])/ry)**2;
+     if(d<=1)hits.push([d,i]);
+    }
+   }
+   return hits.sort((a,b)=>a[0]-b[0])[0]?.[1]??-1;
+  }
+  function guestAt(x,y){
   if(!proj||!Number(stage.dataset.guests))return false;
   const [cx,cy]=project(0,.61,-5.82),[edge]=project(.86,.61,-5.82);
   const [,top]=project(0,1.78,-5.89),[,bottom]=project(0,-1.12,-5.57);
@@ -1219,7 +1235,7 @@ function initialize(stage,wells,plate){
   if(hand?.kind!=="transfer")shadeAt(transferDock[0],transferDock[2],.89,.37,.42,.7);
   for(let i=0;i<4;i++){const [x,z]=stockSpot(i);shadeAt(x+.10,z+.12,1.09,.94,.58);}
   for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i]||liftedSeasoning===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
-  if(hand?.kind!=="batter")shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(hand?.kind!=="oil")shadeAt(7.97,1.20,.83,.68,.62);
+  if(hand?.kind!=="batter"||hand.returning)shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(hand?.kind!=="oil")shadeAt(7.97,1.20,.83,.68,.62);
   if(hand?.kind!=="clean")shadeAt(scraperDock[0]+.11,scraperDock[2]+.10,.83,.27,.48,.13);
   shadeAt(bin.x,bin.z+.13,.66,.51,.53);
   for(const x of [5.38])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+.08,4.13,.96,.36,.50,x>0?.62:-.62);
@@ -1534,7 +1550,19 @@ for(let i=0;i<8;i++){
      animatedBottle=[q.kind,q.x-.096-Math.sin(a)*.78*k,lift-Math.cos(a)*.78*k,q.z,k,-a];
     }
   }
-  if(hand){
+  if(hand?.returning){
+    const {q,straighten}=hand.returning, from=toolPose("batter",hand.x,hand.y,hand.inside);
+    if(from){
+     const dock=world(...batterDock,1.29,1.29,1.29),m=from.group;
+     const mix=(a,b,t)=>a+(b-a)*t,scale=mix(Math.hypot(m[4],m[5],m[6]),1.29,q);
+     const up=norm([4,5,6].map(i=>mix(m[i]/Math.hypot(m[4],m[5],m[6]),dock[i]/1.29,straighten)));
+     const side=norm(cross(up,[0,0,1])),front=cross(side,up);
+     const p=[12,13,14].map(i=>mix(m[i],dock[i],q));p[1]+=Math.sin(q*Math.PI)*.32;
+     const group=[...side.map(v=>v*scale),0,...up.map(v=>v*scale),0,...front.map(v=>v*scale),0,...p,1];
+     bottle("batter",0,0,0,1,0,group);
+    }
+    stage.dataset.bottlePose="return";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
+  }else if(hand){
     const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside,pan)):null;
     if(pose){
      // Seasonings and ingredient portions use the opaque scene's original depth.
@@ -1700,7 +1728,7 @@ for(let i=0;i<8;i++){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,plateSlotAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

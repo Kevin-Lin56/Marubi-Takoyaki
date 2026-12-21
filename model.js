@@ -309,23 +309,55 @@ const newPan=()=>{const pan=Array.from({length:8},()=>({oil:false,oilFilm:0,gel:
 function liftForTray(pan,i){
  const p=pan[i];
  if(pan.carried||!p||p.served||!canTurn(p)||!(p.turns||p.lifted&&p.gel>=.70))return false;
- p.served=true;pan.carried=p;pan.carriedFrom=i;return true;
+ p.served=true;pan.carried=p;pan.carriedFrom=i;pan.carriedTraySlot=-1;return true;
+}
+function liftFromTray(pan,slot){
+ if(!Number.isInteger(slot)||slot<0||slot>=8||pan.carried)return false;
+ const p=pan.plated?.[slot];if(!p||p.delivered)return false;
+ pan.carried=p;pan.plated[slot]=null;pan.carriedFrom=-1;pan.carriedTraySlot=slot;return true;
+}
+function clearCarry(pan){
+ pan.carried=null;pan.carriedFrom=-1;pan.carriedTraySlot=-1;
 }
 function cancelTrayLift(pan){
  if(!pan.carried)return false;
- pan.carried.served=false;pan.carried=null;pan.carriedFrom=-1;return true;
+ if(pan.carriedTraySlot>=0){
+  const slot=pan.carriedTraySlot;
+  if(pan.plated[slot])return false;
+  pan.plated[slot]=pan.carried;
+ }else pan.carried.served=false;
+ clearCarry(pan);return true;
+}
+function returnCarriedToWell(pan,i){
+ if(!Number.isInteger(i)||i<0||i>=8||!pan.carried||!(pan.carriedTraySlot>=0))return false;
+ const well=pan[i];
+ if(!well||well.served||well.batter>0||well.overflow>0)return false;
+ const p=pan.carried;
+ p.served=false;p.tempPlate=well.tempPlate;
+ p.oil=Boolean(well.oil);p.oilFilm=well.oilFilm||0;p.brushedOil=well.brushedOil;
+ for(const [key,amount] of Object.entries(well.fill||{}))p.fill[key]=(p.fill[key]||0)+amount;
+ const pose=doughPose(p);
+ for(const raw of well.scatter||[]){
+  const dx=raw.dx||0,dz=raw.dz||0,r=Math.hypot(dx,dz),gain=r>.34?.34/r:1;
+  const item={...raw,dx:dx*gain,dz:dz*gain,anchor:null,side:p.side,late:true};
+  const contact=foodBatterContact(p,item.dx,item.dz,pose);
+  if(contact){item.anchor=contact.anchor;item.batterCoat=Math.max(item.batterCoat||0,.68);}
+  p.scatter.push(item);
+ }
+ pan[i]=p;sharedIron.set(p,pan);bindCoveredFood(p);clearCarry(pan);return true;
 }
 function placeOnTray(pan,slot){
- if(!Number.isInteger(slot)||slot<0||slot>=8||!pan.carried||!pan.plated||pan.plated[slot])return -1;
+ if(!Number.isInteger(slot)||slot<0||slot>=8||!pan.carried||pan.carriedTraySlot>=0||!pan.plated||pan.plated[slot])return -1;
  pan.plated[slot]=pan.carried;return removeCarried(pan);
 }
 function discardCarried(pan){return pan.carried?removeCarried(pan):-1;}
 function removeCarried(pan){
+ if(pan.carriedTraySlot>=0){const slot=pan.carriedTraySlot;clearCarry(pan);return slot;}
  const i=pan.carriedFrom,original=pan[i],fresh=newPan()[0];
  fresh.tempPlate=original.tempPlate;
  for(const k of ["tempFace","localFace"])fresh[k]=[fresh.tempPlate,fresh.tempPlate];
  pan[i]=fresh;sharedIron.set(fresh,pan);
- pan.carried=null;pan.carriedFrom=-1;return i;
+ clearCarry(pan);return i;
 }
 
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
@@ -1235,7 +1267,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,cancelTrayLift,placeOnTray,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

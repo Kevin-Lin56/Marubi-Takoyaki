@@ -16,10 +16,11 @@
  const animals=[["🐱","小貓","#ffd898"],["🐶","小狗","#eac1a9"],["🐰","小兔","#f8cde2"],["🐼","熊貓","#d6e1e6"],["🦊","狐狸","#ffbd87"],["🐻","小熊","#d9af9a"],["🐨","無尾熊","#cedbf3"],["🐸","青蛙","#c5e79d"],["🐹","倉鼠","#ffe4a6"],["🐧","企鵝","#abdbef"]];
  const storage="marubi.avatar."+(member?"member":"guest");
  let selected=0;try{const n=Number(localStorage.getItem(storage));if(Number.isInteger(n)&&animals[n])selected=n;}catch{}
- const avatar=byId("userAvatar"), choices=byId("avatarChoices");
+ const avatars=[byId("userAvatar"),byId("profileAvatar")], choices=byId("avatarChoices");
  function paint(){
   const [symbol,name,tint]=animals[selected];
-  avatar.textContent=symbol;avatar.style.setProperty("--avatar-tint",tint);
+  for(const avatar of avatars){avatar.textContent=symbol;avatar.style.setProperty("--avatar-tint",tint);}
+  byId("profileOpen").setAttribute("aria-label","使用者資訊與頭貼，目前為"+name);
   byId("avatarOpen").setAttribute("aria-label","更換使用者頭貼，目前為"+name);
   for(const [i,b] of [...choices.children].entries())b.setAttribute("aria-pressed",String(i===selected));
  }
