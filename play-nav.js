@@ -1,15 +1,40 @@
 "use strict";
 (()=>{
  const byId=id=>document.getElementById(id);
- const member=location.pathname.startsWith("/game/")||location.hash==="#account";
- // This hint changes links only; account access still requires server authentication.
- for(const id of ["gameSignOut","gameManage"]){const link=byId(id);if(link)link.hidden=!member;}
- if(byId("gameSignIn"))byId("gameSignIn").hidden=true;
- if(member){const home=byId("profileDialog").querySelector('.user-links a[href="./"]');if(home)home.hidden=true;}
+ const member=location.pathname.startsWith("/game/");
  byId("profileName").textContent=member?"帳號玩家":"訪客";
+ const home=byId("gameHome"),admin=byId("gameAdmin"),navStatus=byId("accountNavStatus");
+ let signingOut=false;
+ const me=async()=>{
+  const res=await fetch("/api/me",{cache:"no-store",credentials:"same-origin"});
+  if(!res.ok)throw Error("account_unavailable");
+  return res.json();
+ };
+ async function showRole(){
+  if(!member||!admin)return;
+  admin.hidden=true;
+  try{const {player}=await me();admin.hidden=!(player&&(player.admin===true||player.admin===1));}catch{}
+ }
+ if(member&&home?.dataset.home){
+  home.addEventListener("click",async event=>{
+   event.preventDefault();if(signingOut)return;
+   signingOut=true;home.setAttribute("aria-disabled","true");navStatus.hidden=false;navStatus.textContent="正在登出…";
+   try{
+    const {player,csrf}=await me();
+    if(player){
+     if(typeof csrf!=="string"||!csrf)throw Error("account_unavailable");
+     const res=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-Marubi-CSRF":csrf},body:"{}"});
+     if(!res.ok||!(await res.json()).ok)throw Error("logout_failed");
+    }
+    location.replace(home.dataset.home);
+   }catch{navStatus.textContent="未能登出，請再按一次「回首頁」。";}
+   finally{signingOut=false;home.removeAttribute("aria-disabled");}
+  });
+  window.addEventListener("pageshow",event=>{if(event.persisted)showRole();});
+ }
  for(const [open,dialog] of [["profileOpen","profileDialog"],["avatarOpen","avatarDialog"]]){
   const trigger=byId(open),panel=byId(dialog);
-  trigger.onclick=()=>panel.showModal();
+  trigger.onclick=()=>{if(open==="profileOpen"){byId("friendsDialog").close();showRole();}panel.showModal();};
   panel.querySelector("[data-close-dialog]").onclick=()=>panel.close();
   panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
  }
@@ -36,7 +61,7 @@
  const $=id=>document.getElementById(id), dialog=$("friendsDialog"), trigger=$("friendsOpen"), search=$("friendSearch"), notice=$("friendStatus"), matches=$("friendMatch"), groups=$("friendGroups");
  // Do not call an account API from the GitHub guest origin.
  const member=location.pathname.startsWith("/game/");
- let csrf="",busy=false,alive=0;
+ let csrf="",busy=-1,alive=0;
  async function api(op,body){
    const res=await fetch(op==="me"?"/api/me":"/api/social/"+op,op==="me"?{cache:"no-store"}:{method:"POST",headers:{"Content-Type":"application/json","X-Marubi-CSRF":csrf},body:JSON.stringify(body)});
    const obj=await res.json();
@@ -44,8 +69,19 @@
    return obj;
  }
  const btn=(label,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.onclick=fn;return b};
- function task(fn){return async()=>{if(busy)return;busy=true;notice.textContent="";const epoch=alive;try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{busy=false;}}}
+ function task(fn){return async()=>{if(busy===alive)return;const epoch=alive;busy=epoch;notice.textContent="";try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{if(busy===epoch)busy=-1;}}}
  const active=epoch=>dialog.open&&epoch===alive;
+ function anchor(){
+  const rect=trigger.getBoundingClientRect(),x=Math.max(8,Math.min(rect.left,innerWidth-dialog.offsetWidth-8)),y=rect.bottom+6;
+  dialog.style.left=x+"px";dialog.style.top=y+"px";dialog.style.maxHeight=Math.max(92,innerHeight-y-8)+"px";
+ }
+ function collapse(focus=false){
+  if(!dialog.open)return;
+  alive++;dialog.close();trigger.setAttribute("aria-expanded","false");search.reset();if(focus)trigger.focus({preventScroll:true});
+ }
+ window.addEventListener("resize",()=>{if(dialog.open)anchor();});
+ document.addEventListener("pointerdown",event=>{if(dialog.open&&!dialog.contains(event.target)&&!trigger.contains(event.target))collapse();},true);
+ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&dialog.open){event.preventDefault();collapse(true);}});
  async function list(epoch){
    const {entries}=await api("list",{});if(!active(epoch))return;
    groups.replaceChildren();
@@ -62,7 +98,10 @@
      section.append(h,ul);groups.append(section);
    }
  }
- trigger.onclick=()=>{if(busy)return;alive++;dialog.showModal();$("friendsGuest").hidden=member;search.hidden=true;matches.replaceChildren();groups.replaceChildren();notice.textContent="";
+ trigger.onclick=()=>{
+  if(dialog.open){collapse(true);return;}
+  alive++;dialog.show();trigger.setAttribute("aria-expanded","true");anchor();
+  $("friendsGuest").hidden=member;search.hidden=true;matches.replaceChildren();groups.replaceChildren();notice.textContent="";
   if(member)task(async epoch=>{const d=await api("me");if(!active(epoch))return;if(!d.player)throw new Error("請先登入。");csrf=d.csrf;search.hidden=false;await list(epoch)})();
  };
  search.onsubmit=e=>{e.preventDefault();const handle=new FormData(search).get("handle");task(async epoch=>{
@@ -71,8 +110,8 @@
    const label=document.createElement("span");label.textContent=player.handle;
    matches.append(label,btn("送出好友邀請",task(async epoch=>{await api("request",{handle:player.handle});if(!active(epoch))return;matches.replaceChildren();await list(epoch);if(active(epoch))notice.textContent="好友邀請已送出。";})));
  })();};
- dialog.querySelector("[data-close-dialog]").onclick=()=>dialog.close();
- dialog.addEventListener("close",()=>{alive++;search.reset();trigger.focus({preventScroll:true})});
+ dialog.querySelector("[data-close-dialog]").onclick=()=>collapse(true);
+ dialog.addEventListener("close",()=>{if(!dialog.open)trigger.setAttribute("aria-expanded","false");});
 })();
 
 (()=>{

@@ -789,14 +789,14 @@ function initialize(stage,wells,plate){
  function toolPose(kind,clientX,clientY,pouring=false,pan=null){
   const meta=palette[kind];if(!meta||!proj)return null;
   if(!pouring){
-   const g=planeAt(clientX,clientY,.82);if(!g)return null;
-   const {size,tilt}=propRest(kind);
-   return {group:world(g.x,.82,g.z,size,size,size,0,tilt),screen:[clientX,clientY],mouth:[clientX,clientY]};
+   const gripY=kind==="batter"?.40:.82,g=planeAt(clientX,clientY,gripY);if(!g)return null;
+   const {size,tilt}=propRest(kind),base=kind==="batter"?.594*size:0;
+   return {group:world(g.x,gripY+base,g.z,size,size,size,0,tilt),screen:[clientX,clientY],mouth:[clientX,clientY]};
   }
   if(kind==="oil"){
    const {size}=propRest(kind),up=norm([-.23,-.962,.12]),side=norm(cross(up,[0,0,1])),front=cross(side,up);
-   const gy=window.Takoyaki.TOOL_PLANE_Y-up[1]*.58*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
-   const org=[g.x,gy,g.z],tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect();
+   const grip=-.275,gy=window.Takoyaki.TOOL_PLANE_Y-up[1]*(.58-grip)*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
+   const org=[g.x,gy,g.z].map((v,i)=>v-up[i]*grip*size),tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect();
    const K=window.Takoyaki,len=Math.hypot(front[0],front[2])||1;
    const dims={dx:front[0]/len,dz:front[2]/len,width:.146*size*K.BRUSH_SPREAD.width,depth:.067*size*K.BRUSH_SPREAD.depth};
    const contact=K.toolTouchesPan(tip[0],tip[2],dims);
@@ -816,7 +816,7 @@ function initialize(stage,wells,plate){
   const tilt=pouring?(meta.mesh==="cup"?1.78:1.39):0;
   const up=norm([horizontal[0]*Math.sin(tilt),Math.cos(tilt),horizontal[2]*Math.sin(tilt)]);
   const side=norm(cross(up,[0,0,1])), front=cross(side,up);
-  const gy0=meta.mesh==="cup"?-.02:0;
+  const gy0=kind==="batter"?-.594:meta.mesh==="cup"?-.02:0;
   const lip=kind==="oil"?.807:meta.mesh==="spiceJar"?.588:meta.mesh==="cup"?.015:.80;
   const localX=meta.mesh==="cup"?.46:0;
   const grip=[g.x,gy,g.z], origin=grip.map((v,i)=>v-up[i]*gy0*size);
@@ -1008,29 +1008,33 @@ function initialize(stage,wells,plate){
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
  const tray=window.Takoyaki.TRAY, bin={x:-4.93,z:5.02,r:.51,y:-.05};
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
- const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13;
+ const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13,scraperScale=1.2;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
  function freeHandPose(kind,x,y,facing=1,using=false,pan=null){
   if(!proj)return null;
-  const g=planeAt(x,y,.56);if(!g)return null;
-  const scale=forkLike(kind)?forkScale:1;
-  const grip=forkLike(kind)?[0,.54,0]:kind==="clean"?[.36,.043,0]:[0,0,0];
+  const scale=forkLike(kind)?forkScale:kind==="clean"?scraperScale:1;
+  const grip=forkLike(kind)?[0,.89,0]:kind==="clean"?[.69,.062,0]:[0,0,0];
   let M=world(0,0,0,scale,scale,scale,forkLike(kind)?forkYaw(facing):kind==="clean"?scraperYaw:0,forkLike(kind)?Math.PI/2:0);
   // A held skewer translates only; the tip is projected from its unchanged mesh.
   if(using&&kind==="clean"){
-   M=world(0,0,0,1,1,1,.03,.10);
+   M=world(0,0,0,scale,scale,scale,.03,.10);
   }else if(using&&foods.includes(kind)){
    M=world(0,0,0,1,1,1,0,-.66);
   }
-  for(let i=0;i<3;i++)M[12+i]=[g.x,.56,g.z][i]-(M[i]*grip[0]+M[i+4]*grip[1]+M[i+8]*grip[2]);
   const carryTip=kind==="clean"?[-.634,.025,0]:forkLike(kind)?[0,-1.06,0]:[0,0,0];
+  const K=window.Takoyaki,workingScraper=kind==="clean"&&using;
+  let gy=workingScraper?K.TOOL_PLANE_Y-(M[1]*(carryTip[0]-grip[0])+M[5]*(carryTip[1]-grip[1])):.56;
+  function attach(y0){
+   const g=planeAt(x,y,y0);if(!g)return false;
+   for(let i=0;i<3;i++)M[12+i]=[g.x,y0,g.z][i]-(M[i]*grip[0]+M[i+4]*grip[1]+M[i+8]*grip[2]);
+   return true;
+  }
+  if(!attach(gy))return null;
   const tip=[0,1,2].map(i=>M[12+i]+M[i]*carryTip[0]+M[i+4]*carryTip[1]+M[i+8]*carryTip[2]);
   let foot=null,contact=false;
   if(kind==="clean"&&using){
-   const len=Math.hypot(M[0],M[2])||1, dims={dx:M[0]/len,dz:M[2]/len,width:.237,depth:.050,blade:true};
-   const K=window.Takoyaki;
+   const len=Math.hypot(M[0],M[2])||1, dims={dx:M[0]/len,dz:M[2]/len,width:.237*scraperScale,depth:.050*scraperScale,blade:true};
    contact=K.toolTouchesPan(tip[0],tip[2],dims);
-   M[13]+=K.TOOL_PLANE_Y-tip[1];tip[1]=K.TOOL_PLANE_Y;
    foot={...dims,y:tip[1],planar:true};
   }
   const at=project(tip[0],forkLike(kind)||kind==="clean"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
@@ -1141,7 +1145,10 @@ function initialize(stage,wells,plate){
   const pickedSeason=stage.dataset.seasonPicked||"";
   const liftFraction=pickedSeason?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.seasonPickedAt||now))/210))):0;
   const liftAmount=1-(1-liftFraction)**3;
-  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const pickedStock=stage.dataset.selectedStock||"";
+  const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
+  const stockLift=1-(1-stockFraction)**3;
+  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing,hand.returning&&Math.round(hand.returning.q*200)],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1178,7 +1185,7 @@ function initialize(stage,wells,plate){
    if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=dx+12*margin&&x<=dx+frameWidth-12*margin&&y>=dy+10*margin&&y<=dy+frameHeight-17*margin;})&&[...[-tray.halfX,0,tray.halfX]].every(x=>project(x,-.78,tray.midZ+tray.halfZ)[1]<=dy+frameHeight-34*margin))break;
    dist*=1.058;
   }
-  hitLayout=[w,h,angle,zoom,pickedSeason,Math.round(liftAmount*8)].join(":");
+  hitLayout=[w,h,angle,zoom,pickedSeason,Math.round(liftAmount*8),pickedStock,Math.round(stockLift*8)].join(":");
   gl.viewport(0,0,vw,vh);gl.clearColor(.28,.275,.285,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
   draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
   draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material,lux:luxe(floor)});
@@ -1563,7 +1570,7 @@ for(let i=0;i<8;i++){
     }
     stage.dataset.bottlePose="return";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
   }else if(hand){
-    const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.inside,pan)):null;
+    const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.kind==="clean"||hand.inside,pan)):null;
     if(pose){
      // Seasonings and ingredient portions use the opaque scene's original depth.
      // Only tools that need to remain legible while working use the foreground pass.
@@ -1577,7 +1584,7 @@ for(let i=0;i<8;i++){
       heldModel=part=>forkModel(pose.group,part,transfer);
       if(transfer&&pan.carried)drawPlated(pan.carried,pose.tip.x,pose.tip.y+.19,pose.tip.z,16);
      }
-     else if(hand.kind==="clean")heldModel=part=>scraperModel(pose.group,part);
+     else if(hand.kind==="clean")heldModel=part=>{if(part==="body")scraperModel(pose.group,"all");};
      else if(foods.includes(hand.kind)){
       // The tray stays on the counter; carry just a small portion of its contents.
       const count=hand.kind==="octo"?1:5;
@@ -1673,7 +1680,7 @@ for(let i=0;i<8;i++){
    panFood=0;
   for(let i=0;i<4;i++){
    const name=foods[i],[x,z]=stockSpot(i);
-   withHit("[data-stock="+name+"]",()=>{foodTub(name,world(x,-.663,z,1,1,1));});
+   withHit("[data-stock="+name+"]",()=>{const lift=pickedStock===name?stockLift:0;foodTub(name,world(x,-.663+.29*lift,z+.12*lift,1,1,1,0,.06*lift));});
   }
   withHit("[data-trash]",()=>{
    const {x,y,z,r}=bin, skin=skins.bin;
@@ -1694,7 +1701,7 @@ for(let i=0;i<8;i++){
    if(hand?.kind!=="transfer")forkModel(world(...transferDock,forkScale,forkScale,forkScale,forkYaw(-1),Math.PI/2),"all",true);
   });
   withHit("[data-scene-clean]",()=>{
-   if(hand?.kind!=="clean")scraperModel(world(...scraperDock,1,1,1,scraperYaw));
+   if(hand?.kind!=="clean")scraperModel(world(...scraperDock,scraperScale,scraperScale,scraperScale,scraperYaw));
   });
   if(!heldModel&&animatedBottle)heldModel=part=>bottle(...animatedBottle,null,part);
   if(heldModel){

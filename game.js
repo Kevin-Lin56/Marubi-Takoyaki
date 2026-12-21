@@ -193,7 +193,11 @@ const tableScraper=button("");
 tableScraper.dataset.sceneClean="";tableScraper.dataset.tool="clean";
 tableScraper.setAttribute("aria-label","橡皮刮刀");
 $("nearbyStock").append(tableScraper);
-function syncStock(){document.querySelectorAll("[data-stock]").forEach(b=>b.setAttribute("aria-pressed",active==="fill"&&b.dataset.stock===filling.value));stage.dataset.selectedStock=active==="fill"?filling.value:"";}
+function syncStock(){document.querySelectorAll("[data-stock]").forEach(b=>b.setAttribute("aria-pressed",active==="fill"&&b.dataset.stock===filling.value));const selection=active==="fill"?filling.value:"";
+ if((stage.dataset.selectedStock||"")!==selection){
+  stage.dataset.stockPickedAt=String(performance.now());
+ }
+ stage.dataset.selectedStock=selection;}
 function setTool(t,face=0){if(active!==t){down=null;freeStroke=null;}if(active==="clean"&&t!==active)endScrub();if(isNeedle(active)&&(active!==t||(face&&face!==needleFacing)))stopNeedle();if(active!==t&&handBottle&&(active==="clean"||isNeedle(active))){handBottle=null;setHandMarker();}if(face)needleFacing=face;if(t!==active&&t!=="none")sfx("pick:"+t);active=t;updateProps();syncStock();[...controls,...document.querySelectorAll(".scene-fork,[data-scene-clean]")].forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool===t&&(!b.dataset.facing||Number(b.dataset.facing)===needleFacing)));setStatus({none:"未選取道具。請先拿起工具或食材。",oil:"刷油：按住或拖過任何鍋面，薄油會留在落點。",batter:"倒麵糊：按住可持續倒，麵糊不會用完；翻煎中也能補漿。",fill:"加料：選料後拖入鍋盤，翻煎中也能繼續加。",half:"半翻：麵糊定型後用籤翻到側面，即可補漿，再完整翻面。",turn:"拖動燒叉，用尖端翻動已定型的麵糊。",transfer:"拖動裝盤叉，叉尖碰到成形的章魚燒後移到裝盤處空格。",clean:"橡皮刮刀：按住拖過要清理的鍋面，未擦到的食材會保留。",dress:"選擇調味料後，只能點裝盤處的章魚燒加入。"}[t])}
 function setHeat(i){
  const prev=heat,c=heat=Math.round(setpointHeat(i)), fraction=c/MAX_HEAT;if(c!==prev)sfx("heat");
@@ -640,7 +644,7 @@ function animateBatterReturn(now){
  if(stage.dataset.renderer==="webgl")return {...r.from,returning:{q,straighten},visible:true};
  const b=(r.source.querySelector(".prop-art")||r.source).getBoundingClientRect();
  const x=r.from.x+(b.left+b.width*.5-r.from.x)*q;
- const y=r.from.y+(b.top+b.height*.5-r.from.y)*q-Math.sin(q*Math.PI)*13;
+ const y=r.from.y+(b.top+b.height*.90-r.from.y)*q-Math.sin(q*Math.PI)*13;
  ghost.hidden=false;ghost.style.left=x+"px";ghost.style.top=y+"px";
  ghost.querySelector(".held-bottle")?.style.setProperty("transform","rotate("+(r.from.inside?-83*(1-straighten):0)+"deg) scale("+(1+(b.height/53-1)*q)+")");
  return null;
@@ -697,7 +701,6 @@ function availableSurface(x,y,target){
  if(!target?.closest(".app")||target.closest(interactiveSurface))return false;
  if(!target.closest("#stage"))return true;
  if(target.closest(".well,.serving")||panPoint(x,y,target))return false;
- if(active==="dress"&&(stage.dataset.renderer==="webgl"?kitchen?.tableAt?.(x,y):fallbackTableAt(x,y)))return false;
  if(active==="clean"&&scraperPoint(x,y))return false;
  const rect=$("plate").getBoundingClientRect();
  if(stage.dataset.renderer==="webgl"){
@@ -717,7 +720,7 @@ function deselect(){
 document.addEventListener("pointerdown",e=>{
  if(e.button!==0||!e.isPrimary||emptyPress||drag||down||freeStroke||scrub||needleGrip||paused||finished||(active==="none"&&!guidePinned))return;
 
- if(!availableSurface(e.clientX,e.clientY,e.target))return;
+ if(active==="dress"||!availableSurface(e.clientX,e.clientY,e.target))return;
  emptyPress={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
  e.preventDefault();e.stopImmediatePropagation();
 },true);
@@ -735,8 +738,18 @@ document.addEventListener("pointerup",e=>{
 },true);
 document.addEventListener("pointercancel",e=>{if(emptyPress?.id===e.pointerId)emptyPress=null;},true);
 window.addEventListener("blur",()=>{emptyPress=null;});
+function keepSeasoningOnClick(target){
+ const item=target?.closest?.("[data-prop]");
+ if(item&&keys.includes(item.dataset.prop))return true;
+ const serving=target?.closest?.(".serving[data-i]");
+ return !!(serving&&plate.contains(serving)&&pan.plated[Number(serving.dataset.i)]);
+}
 document.addEventListener("click",e=>{
- if(!e.isTrusted||active==="dress"||(!guidePinned&&active==="none")||drag||down||freeStroke||scrub||needleGrip||paused||finished)return;
+ if(active==="dress"){
+  if(!keepSeasoningOnClick(e.target)){hideDragGuide();deselect();}
+  return;
+ }
+ if(!e.isTrusted||(!guidePinned&&active==="none")||drag||down||freeStroke||scrub||needleGrip||paused||finished)return;
  const t=e.target;
  if(t instanceof Element&&t.closest(".app")&&t.closest(interactiveSurface)&&!t.closest(sources+",.well,.serving")){
   hideDragGuide();deselect();
@@ -811,9 +824,9 @@ function panPoint(x,y,source){
  return {x:(x-b.left)/b.width*2*PAN_X-PAN_X,z:(y-b.top)/b.height*2*PAN_Z+PAN_FRONT};
 }
 function fallbackHead(kind,x,y){
- const blade=kind==="clean",[bx,by]=blade?[x-30,y-3]:[x+.5,y+22];
+ const blade=kind==="clean",[bx,by]=blade?[x-56.4,y+7.2]:[x-5,y+45];
  const p=panPoint(bx,by,document.elementFromPoint(bx,by));if(!p)return null;
- if(blade)return {...p,foot:{dx:1,dz:0,width:.27,depth:.10,blade:true}};
+ if(blade)return {...p,foot:{dx:1,dz:0,width:.324,depth:.12,blade:true}};
  const b=$("wells").getBoundingClientRect(),{PAN_X,PAN_Z}=window.Takoyaki;
  // Map the visible bristle tip width (38 px) to the CSS fallback pan.
  return {...p,foot:{dx:0,dz:1,width:21*2*PAN_X/b.width,depth:4.5*2*PAN_Z/b.height}};
@@ -848,7 +861,7 @@ function dropTarget(x,y,spec){
    const plateHit=kind==="dress"?surface?.closest(".serving[data-i]:not(:disabled)"):null;
    return {el:plateHit||null,point:null};
   }
-  [x,y]=window.Takoyaki.needleTip(x,y,needleScale()*.65,-1);
+  [x,y]=kind==="batter"?[x-47,y-6]:window.Takoyaki.needleTip(x,y,needleScale()*.65,-1);
  }
  const source=document.elementFromPoint(x,y), serving=source?.closest(".serving[data-i]:not(:disabled)");
  if(kind==="dress"&&serving)return {el:serving,point:null};
@@ -1003,7 +1016,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){dropDelivery();if(!
 plate.addEventListener("click",e=>{if(deliveryClick?.expires>performance.now()&&deliveryClick.source.contains(e.target)){deliveryClick=null;e.stopImmediatePropagation();e.preventDefault();}},true);
 function utensilPoint(kind,x,y){
  if(stage.dataset.renderer==="webgl")return kitchen?.freeHandPose?.(kind,x,y,-1,true,pan)?.screen||[x,y];
- return window.Takoyaki.needleTip(x,y,needleScale(),1);
+ return dockedNeedlePoint(x,y,1);
 }
 function tipSlot(x,y){
  if(stage.dataset.renderer==="webgl"){
@@ -1192,12 +1205,13 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(drag||held||active
 let needleGrip=null;
 const isNeedle=t=>t==="turn"||t==="half";
 const needleScale=()=>innerWidth<=600?.55:1;
+function dockedNeedlePoint(x,y,facing){const g=needleScale(),dir=facing<0?-1:1;return window.Takoyaki.needleTip(x+dir*11*g,y-5*g,g,facing);}
 function needlePoint(x,y){
  if(stage.dataset.renderer==="webgl"){
   const tip=kitchen?.freeHandPose?.("fork",x,y,needleFacing)?.screen;
   if(tip)return tip;
  }
- return window.Takoyaki.needleTip(x,y,needleScale(),needleFacing);
+ return dockedNeedlePoint(x,y,needleFacing);
 }
 function needleHit(x,y){
  const rect=stage.getBoundingClientRect();if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;

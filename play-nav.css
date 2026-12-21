@@ -268,3 +268,29 @@
 .game-only #profileDialog .profile-version{margin:0;line-height:1.4;display:flex;align-items:center;justify-content:center;gap:7px}
 .game-only #profileDialog .profile-version img{border-radius:6px;flex:none;object-fit:contain}
 .game-only #profileDialog>button[data-close-dialog]{display:grid;place-items:center}
+
+.game-only #profileDialog .user-links{grid-auto-flow:row;grid-template-columns:minmax(0,1fr)}
+.game-only #profileDialog .user-links:has(#gameAdmin:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+.game-only #profileDialog .user-links :is(#walletSync,#accountNavStatus){grid-column:1/-1;text-align:center}
+.game-only #profileDialog .user-links #walletSync{grid-row:1}
+.game-only #profileDialog .user-links #accountNavStatus{grid-row:3;color:#ffe3a3;font-size:.8rem}
+.game-only #profileDialog .user-links a[aria-disabled=true]{opacity:.7;cursor:wait}
+.game-only #friendsOpen{display:inline-flex;align-items:center;justify-content:center;gap:3px;padding-inline:5px}
+.game-only #friendsOpen svg{flex:none;filter:drop-shadow(0 1px 1px #39241bc4)}
+.game-only #friendsOpen .friends-chevron{width:6px;height:6px;box-sizing:border-box;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg);transition:transform .14s}
+.game-only #friendsOpen[aria-expanded=true] .friends-chevron{transform:translateY(2px) rotate(225deg)}
+.game-only #friendsDialog[open]{position:fixed;inset:auto;z-index:85;width:min(315px,calc(100vw - 16px));margin:0;padding:12px;text-align:left}
+.game-only #friendsDialog h2{margin-bottom:5px;font-size:1.15rem}
+.game-only #friendsDialog button[data-close-dialog]{width:100%;margin-top:5px}
+
+.game-only #stage:not(.webgl3d) [data-stock] .stock-art{transition:transform .21s cubic-bezier(.2,.8,.32,1)}
+.game-only #stage:not(.webgl3d) [data-stock][aria-pressed=true] .stock-art{transform:translateY(-7px) rotate(-3deg)}
+@media(prefers-reduced-motion:reduce){.game-only #stage:not(.webgl3d) [data-stock] .stock-art{transition:none}}
+
+.icon-kitchen #objectGhost[data-shape=needle] .needle-icon{left:-2px;top:-46px;transform-origin:2px 46px}
+.icon-kitchen #objectGhost[data-shape=transfer] .transfer-needle{left:-2px;top:-46px;transform-origin:2px 46px}
+.icon-kitchen #objectGhost[data-shape=scraper] .scraper-ghost{width:64.8px;left:-60px;top:-16.8px;transform-origin:60px 16.8px}
+.icon-kitchen #objectGhost[data-shape=held-bottle][data-tool-kind=batter] .held-bottle{left:-19px;top:-48px;transform-origin:19px 48px}
+.icon-kitchen #objectGhost[data-shape=held-bottle][data-tool-kind=oil] .held-bottle{left:-19px;top:-4px;transform-origin:19px 4px}
+
+.icon-kitchen #objectGhost[data-shape=scraper] .scraper-ghost svg{width:100%;height:auto}
