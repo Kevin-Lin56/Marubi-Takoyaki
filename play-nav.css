@@ -347,3 +347,20 @@
 @media(max-width:540px){
  .game-only .scene-ui{--hud-avatar-width:34px;--hud-controls-gap:3px}
 }
+
+/* A centered status line above a centered track; the HUD outer footprint is unchanged. */
+.icon-kitchen.game-only .scene-ui .service-hud{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:max-content 6px;
+ align-content:center;justify-items:stretch;row-gap:3px;padding:3px clamp(7px,1.25vw,16px);
+}
+.icon-kitchen.game-only .scene-ui .service-hud .clock-display{
+ display:flex;justify-content:center;align-items:center;gap:6px;padding:0;margin:0;
+ min-height:0;text-align:center;white-space:nowrap;line-height:1.05;
+}
+.icon-kitchen.game-only .scene-ui .service-hud .clock-display strong{margin:0;min-width:0;line-height:inherit}
+.icon-kitchen.game-only .scene-ui .service-hud .shift-meter{height:6px;min-height:0;box-sizing:border-box;margin:0;width:100%}
+@media(max-width:540px){
+ .icon-kitchen.game-only .scene-ui .service-hud{row-gap:2px;padding-inline:6px;grid-template-rows:max-content 5px}
+ .icon-kitchen.game-only .scene-ui .service-hud .shift-meter{height:5px}
+}
+
