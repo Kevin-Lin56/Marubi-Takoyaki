@@ -1010,6 +1010,33 @@ function initialize(stage,wells,plate){
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13,scraperScale=1.2;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
+ // Read a normalized rotation from the model matrix; blend rigid poses, not mesh vertices.
+ function dockOrientation(m){
+  const v=i=>m[i]/Math.hypot(...m.slice(i-i%4,i-i%4+3));
+  const a=v(0),b=v(4),c=v(8),d=v(1),e=v(5),f=v(9),g=v(2),h=v(6),i=v(10);
+  let u;
+  if(a+e+i>0){const s=2*Math.sqrt(1+a+e+i);u=[(h-f)/s,(c-g)/s,(d-b)/s,s/4];}
+  else if(a>e&&a>i){const s=2*Math.sqrt(1+a-e-i);u=[s/4,(b+d)/s,(c+g)/s,(h-f)/s];}
+  else if(e>i){const s=2*Math.sqrt(1-a+e-i);u=[(b+d)/s,s/4,(f+h)/s,(c-g)/s];}
+  else{const s=2*Math.sqrt(1-a-e+i);u=[(c+g)/s,(f+h)/s,s/4,(d-b)/s];}
+  return norm(u);
+ }
+ function utensilDock(kind,facing){
+  if(kind==="oil")return world(7.68,-.55,1.03,1.42,1.42,1.42,0,.08);
+  if(kind==="clean")return world(...scraperDock,scraperScale,scraperScale,scraperScale,scraperYaw);
+  const p=kind==="transfer"?transferDock:[-facing*5.38,-.79,3.96],f=kind==="transfer"?-1:facing;
+  return world(...p,forkScale,forkScale,forkScale,forkYaw(f),Math.PI/2);
+ }
+ function utensilReturnMatrix(p,d,q,straighten){
+  const m=turnMatrix(window.Takoyaki.blendOrientation(dockOrientation(p),dockOrientation(d),straighten));
+  for(const start of [0,4,8]){
+   const from=Math.hypot(...p.slice(start,start+3)),to=Math.hypot(...d.slice(start,start+3)),scale=from+(to-from)*q;
+   for(let i=start;i<start+3;i++)m[i]*=scale;
+  }
+  for(let i=12;i<=14;i++)m[i]=p[i]+(d[i]-p[i])*q;
+  m[13]+=.32*Math.sin(q*Math.PI);
+  return m;
+ }
  function freeHandPose(kind,x,y,facing=1,using=false,pan=null){
   if(!proj)return null;
   const scale=forkLike(kind)?forkScale:kind==="clean"?scraperScale:1;
@@ -1148,7 +1175,7 @@ function initialize(stage,wells,plate){
   const pickedStock=stage.dataset.selectedStock||"";
   const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
   const stockLift=1-(1-stockFraction)**3;
-  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing,hand.returning&&Math.round(hand.returning.q*200)],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing,hand.returning&&Math.round(hand.returning.q*200),hand.returningTool&&Math.round(hand.returningTool.q*200)],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1569,6 +1596,16 @@ for(let i=0;i<8;i++){
      bottle("batter",0,0,0,1,0,group);
     }
     stage.dataset.bottlePose="return";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
+   }else if(hand?.returningTool){
+    const {kind,facing,x,y,returningTool:{q,straighten}}=hand;
+    const p=kind==="oil"?heldBrushPose(x,y,pan):freeHandPose(kind,x,y,facing,kind==="clean"||hand.inside,pan);
+    if(p){
+     const pose=utensilReturnMatrix(p.group,utensilDock(kind,facing),q,straighten);
+     if(kind==="oil")bottle(kind,0,0,0,1,0,pose);
+     else if(kind==="clean")scraperModel(pose,"all");
+     else forkModel(pose,"all",kind==="transfer");
+    }
+    stage.dataset.bottlePose="";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
   }else if(hand){
     const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.kind==="clean"||hand.inside,pan)):null;
     if(pose){

@@ -614,7 +614,7 @@ function handModel(kind,x,y,inside,facing=0){
  return visible;
 }
 function clearPickup(){
- stopBatterReturn();
+ stopBatterReturn();stopUtensilReturn();
  held=null;handBottle=null;setHandMarker();carryPt=null;mouseMaterial=null;if(carriedPour||flow.state.outlet&&flow.state.queue)flow.stop();
  carriedPour=false;ghost.hidden=true;ghost.classList.remove("carrying");
 }
@@ -647,6 +647,41 @@ function animateBatterReturn(now){
  const y=r.from.y+(b.top+b.height*.90-r.from.y)*q-Math.sin(q*Math.PI)*13;
  ghost.hidden=false;ghost.style.left=x+"px";ghost.style.top=y+"px";
  ghost.querySelector(".held-bottle")?.style.setProperty("transform","rotate("+(r.from.inside?-83*(1-straighten):0)+"deg) scale("+(1+(b.height/53-1)*q)+")");
+ return null;
+}
+let utensilReturn=null;
+const returnArt={oil:".held-bottle",fork:".needle-icon:not(.transfer-needle)",transfer:".transfer-needle",clean:".scraper-ghost"};
+const dockArt={oil:".oil-art",fork:".needle-icon",transfer:".needle-icon",clean:".toolicon"};
+const dockAnchor={oil:[.5,.067],fork:[0,.82],transfer:[0,.82],clean:[.93,.53]};
+function stopUtensilReturn(){
+ if(!utensilReturn)return;
+ utensilReturn.art?.style.removeProperty("transform");utensilReturn=null;delete stage.dataset.utensilReturn;
+}
+function startUtensilReturn(from,source){
+ if(!from||!returnArt[from.kind]||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+ const webgl=stage.dataset.renderer==="webgl", target=source.querySelector(dockArt[from.kind])||source;
+ const b=target.getBoundingClientRect(),art=webgl?null:ghost.querySelector(returnArt[from.kind]);
+ if(!webgl&&(!art||!b.width||!b.height))return;
+ const distance=Math.hypot(from.x-b.left-b.width/2,from.y-b.top-b.height/2);
+ const transform=art&&getComputedStyle(art).transform;
+ utensilReturn={from,target,art,matrix:transform&&transform!=="none"?transform:"",last:performance.now(),elapsed:0,ms:Math.min(420,Math.max(240,220+distance*.37))};
+ setHandMarker(from.kind==="fork"?"fork:"+from.facing:from.kind);stage.dataset.utensilReturn=from.kind;
+ if(!webgl){ghost.hidden=false;ghost.style.left=from.x+"px";ghost.style.top=from.y+"px";}
+}
+function animateUtensilReturn(now){
+ const r=utensilReturn;if(!r)return null;
+ r.elapsed+=Math.min(48,Math.max(0,now-r.last));r.last=Math.max(now,r.last);
+ const t=Math.min(1,r.elapsed/r.ms);
+ if(t===1||document.hidden){stopUtensilReturn();setHandMarker();ghost.hidden=true;return null;}
+ const q=1-(1-t)**3,straighten=1-(1-Math.min(1,t*1.38))**3;
+ if(stage.dataset.renderer==="webgl")return {...r.from,returningTool:{q,straighten},visible:true};
+ const b=r.target.getBoundingClientRect(),[u,v]=dockAnchor[r.from.kind];
+ const x=r.from.x+(b.left+b.width*u-r.from.x)*q,y=r.from.y+(b.top+b.height*v-r.from.y)*q-Math.sin(q*Math.PI)*13;
+ if(r.art){
+  const scale=1+(b.width/(r.art.offsetWidth||b.width)-1)*q;
+  r.art.style.transform=(r.matrix?r.matrix+" ":"")+"scale("+scale+")";
+ }
+ ghost.hidden=false;ghost.style.left=x+"px";ghost.style.top=y+"px";
  return null;
 }
 const containerTool=t=>t==="oil"||t==="batter"||t==="dress";
@@ -1180,9 +1215,10 @@ document.addEventListener("pointerup",e=>{
  if(dragOnly(drag.spec.kind)){
   const {kind}=drag.spec, previous=handBottle;
   handleUtensil(drag,e,true);
-  const from=kind==="batter"?(handBottle?.visible||stage.dataset.renderer!=="webgl"?handBottle:previous):null;
+  const from=handBottle?.visible||stage.dataset.renderer!=="webgl"?handBottle:previous;
   const d=endDrag(true);
-  if(from)startBatterReturn(from,d.source);
+  if(kind==="batter")startBatterReturn(from,d.source);
+  else startUtensilReturn(from,d.source);
   paint();e.preventDefault();return;
  }
  const {el,point,good}=hoverDrag(drag,e.clientX,e.clientY);
@@ -1350,7 +1386,7 @@ function loop(now){
  if(now-paintAt>=115){paint();$("finishQuick").hidden=Boolean(stall.playing());paintAt=now}
  yaw+=Math.sign(angle-yaw)*Math.min(Math.abs(angle-yaw),Math.max(0.75,Math.abs(angle-yaw)*.2));
 
- const returning=animateBatterReturn(now);
+ const returning=animateBatterReturn(now)||animateUtensilReturn(now);
  if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;}
  requestAnimationFrame(loop);
 }

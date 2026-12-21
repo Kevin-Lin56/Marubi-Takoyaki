@@ -294,3 +294,56 @@
 .icon-kitchen #objectGhost[data-shape=held-bottle][data-tool-kind=oil] .held-bottle{left:-19px;top:-4px;transform-origin:19px 4px}
 
 .icon-kitchen #objectGhost[data-shape=scraper] .scraper-ghost svg{width:100%;height:auto}
+
+/* Symmetric side rails keep the countdown centered in the scene, not between unequal buttons. */
+.game-only .scene-ui{
+ --hud-row:36px;
+ --hud-rail:clamp(92px,calc(58px + 7vw),146px);
+ --hud-safe:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
+ grid-template-columns:var(--hud-rail) minmax(0,1fr) var(--hud-rail);
+ grid-template-rows:var(--hud-row) max-content;
+ align-items:start;
+ padding-inline:var(--hud-safe);
+}
+.game-only .scene-ui .scene-profile{height:var(--hud-row);align-items:stretch;justify-self:start}
+.icon-kitchen.game-only .scene-ui .service-hud{
+ justify-self:center;align-self:stretch;box-sizing:border-box;
+ inline-size:min(100%,1040px);block-size:100%;min-block-size:0;
+ align-items:center;
+}
+.game-only .scene-ui .scene-action-stack .scene-session{height:var(--hud-row);align-items:stretch}
+.game-only .scene-ui .scene-action-stack .scene-session>.stall-actions{align-items:stretch}
+.icon-kitchen.game-only .scene-ui :is(.scene-profile #profileOpen,.scene-profile #friendsOpen,.scene-session #stallStart,.scene-session #pause){
+ box-sizing:border-box;height:var(--hud-row);min-height:var(--hud-row);max-height:var(--hud-row);margin-block:0;
+}
+@media(max-width:540px){
+ .game-only .scene-ui{--hud-row:32px;--hud-safe:max(5px,env(safe-area-inset-left),env(safe-area-inset-right));--hud-rail:92px}
+ .game-only .scene-ui .scene-action-stack .scene-session{gap:3px}
+}
+@media(max-width:350px){
+ .game-only .scene-ui{--hud-rail:84px}
+ .icon-kitchen.game-only .scene-ui .service-hud{grid-template-columns:minmax(0,1fr);row-gap:1px;padding-block:2px}
+}
+
+.game-only .scene-ui{
+ --hud-controls-gap:5px;
+ --hud-avatar-width:42px;
+ grid-template-rows:var(--hud-row) var(--hud-row) max-content;
+}
+.game-only .scene-ui .scene-profile{
+ grid-area:1/1/3/2;height:auto;display:grid;
+ grid-template-columns:var(--hud-avatar-width) max-content;
+ grid-template-rows:repeat(2,var(--hud-row));gap:inherit;column-gap:var(--hud-controls-gap);
+}
+.game-only .scene-ui .scene-profile #profileOpen{grid-area:1/1}
+.game-only .scene-ui .scene-profile #friendsOpen{grid-area:2/1}
+.icon-kitchen.game-only .scene-ui .scene-profile :is(#profileOpen,#friendsOpen){width:var(--hud-avatar-width)}
+.icon-kitchen.game-only .scene-ui .scene-profile #skinShopOpen{
+ grid-area:1/2;box-sizing:border-box;width:clamp(42px,calc(25px + 3.7vw),56px);min-width:0;
+ height:var(--hud-row);min-height:var(--hud-row);max-height:var(--hud-row);margin:0;
+ padding:0 3px;font-size:clamp(.66rem,1.32vw,.83rem);white-space:nowrap;
+}
+.game-only .scene-ui .guide-stack{grid-area:3/1/4/3}
+@media(max-width:540px){
+ .game-only .scene-ui{--hud-avatar-width:34px;--hud-controls-gap:3px}
+}
