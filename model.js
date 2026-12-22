@@ -333,6 +333,8 @@ function returnCarriedToWell(pan,i){
  const well=pan[i];
  if(!well||well.served||well.batter>0||well.overflow>0)return false;
  const p=pan.carried;
+ // Only a successful return to a usable well resets seasonings.
+ p.dress=[];p.dressCount={};
  p.served=false;p.tempPlate=well.tempPlate;
  p.oil=Boolean(well.oil);p.oilFilm=well.oilFilm||0;p.brushedOil=well.brushedOil;
  for(const [key,amount] of Object.entries(well.fill||{}))p.fill[key]=(p.fill[key]||0)+amount;

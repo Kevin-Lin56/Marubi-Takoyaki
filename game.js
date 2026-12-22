@@ -1050,7 +1050,7 @@ document.addEventListener("pointerup",e=>{
  if(i>=0&&K.liftFromTray(pan,d.i)){
   const hasIngredients=Boolean(pan[i]?.scatter?.length||Object.keys(pan[i]?.fill||{}).length);
   if(K.returnCarriedToWell(pan,i)){
-   setStatus(hasIngredients?"已回鍋補煎，並與鍋槽內食材結合。":"已放回鍋槽補煎。");sfx(540);paint();return;
+   setStatus(hasIngredients?"已回鍋補煎，與鍋槽食材結合並清除調味料，重新裝盤後可再調味。":"已放回鍋槽補煎，全部調味料已清除。");sfx(540);paint();return;
   }
   K.cancelTrayLift(pan);setStatus("此鍋槽已有麵糊或章魚燒，未移動。");paint();return;
  }
@@ -1129,7 +1129,7 @@ function hoverDrag(d,x,y){
 // Guidance is visual only: it never captures input or applies tools.
 const dragGuide=document.createElement("div");
 dragGuide.className="drag-lesson";dragGuide.hidden=true;dragGuide.setAttribute("aria-hidden","true");
-dragGuide.innerHTML='<svg aria-hidden="true"><path class="drag-track"/><path class="drag-arrow"/><g class="drag-gesture"><circle r="16" fill="currentColor" opacity=".20"/><path d="M-4 7V-5a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-2 7-7 7h-2c-2 0-4-2-6-5l-2-4a2 2 0 0 1 3-2z" fill="currentColor"/></g></svg><span></span><span class="drag-trash-label" hidden>垃圾桶</span>';
+dragGuide.innerHTML='<svg aria-hidden="true"><path class="drag-track"/><path class="drag-arrow"/><g class="drag-gesture"><circle r="16" fill="currentColor" opacity=".20"/><path d="M-4 7V-5a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-2 7-7 7h-2c-2 0-4-2-6-5l-2-4a2 2 0 0 1 3-2z" fill="currentColor"/></g></svg><span></span><span class="drag-trash-label" hidden>垃圾桶</span><span class="drag-reheat-label" hidden>放回鍋內</span>';
 document.body.append(dragGuide);
 let guideMotion=null,guideTimer=0,guidePinned=null;
 function hideDragGuide(){
@@ -1144,6 +1144,10 @@ function showDragGuide(e,spec,anchor=null){
  const center=el=>{const q=window.MarubiView.rect(el);return [q.left+q.width/2,q.top+q.height/2];};
  const trash=center(binTarget),card=stage.querySelector("#orderCards>.order-ticket .order-bubble");
  const delivery=spec.kind==="delivery", transfer=spec.kind==="transfer";
+ const availableWells=delivery?pan.map((p,i)=>({p,i})).filter(({p})=>!p.served&&p.batter<=0&&p.overflow<=0):[];
+ const reheatTargets=availableWells.map(({i})=>center(views[i].b)).filter(q=>q.every(Number.isFinite));
+ reheatTargets.sort((l,r)=>Math.hypot(l[0]-a[0],l[1]-a[1])-Math.hypot(r[0]-a[0],r[1]-a[1]));
+ const reheat=reheatTargets[0]||end;
  const main=delivery?(card?center(card):[stageBox.left+stageBox.width*.5,stageBox.top+stageBox.height*.29]):end;
  const bEnd=Math.hypot(main[0]-a[0],main[1]-a[1])>=42?main:[a[0]+(a[0]<stageBox.left+stageBox.width/2?42:-42),a[1]-22];
  function geometry(from,to){
@@ -1154,7 +1158,7 @@ function showDragGuide(e,spec,anchor=null){
   const point=t=>{const q=1-t;return [q*q*from[0]+2*q*t*cx+t*t*tx,q*q*from[1]+2*q*t*cy+t*t*ty];};
   return {point,line:`M ${from.join(" ")} Q ${cx} ${cy} ${tx} ${ty}`,arrow:`M ${tx-ux*wing+uy*wing*.68} ${ty-uy*wing-ux*wing*.68} Q ${tx-ux*4+uy*3} ${ty-uy*4-ux*3} ${tx} ${ty} Q ${tx-ux*4-uy*3} ${ty-uy*4+ux*3} ${tx-ux*wing-uy*wing*.68} ${ty-uy*wing+ux*wing*.68}`};
  }
- const branches=[[a,bEnd],...(delivery?[[a,trash]]:transfer?[[bEnd,trash]]:[])];
+ const branches=[[a,bEnd],...(delivery?[[a,trash],[a,reheat]]:transfer?[[bEnd,trash]]:[])];
  const paths=branches.map(([from,to])=>geometry(from,to));
  dragGuide.querySelector(".drag-track").setAttribute("d",paths.map(p=>p.line).join(" "));
  dragGuide.querySelector(".drag-arrow").setAttribute("d",paths.map(p=>p.arrow).join(" "));
@@ -1166,17 +1170,25 @@ function showDragGuide(e,spec,anchor=null){
  position(label,delivery?bEnd[0]:(a[0]+bEnd[0])*.5,delivery?bEnd[1]+22:(a[1]+bEnd[1])*.5+18);
  const binLabel=dragGuide.querySelector(".drag-trash-label");
  binLabel.hidden=branches.length<2;if(!binLabel.hidden)position(binLabel,trash[0],trash[1]+18);
+ const reheatLabel=dragGuide.querySelector(".drag-reheat-label");
+ reheatLabel.hidden=!delivery;
+ if(delivery){reheatLabel.textContent=reheatTargets.length?"放回鍋內（清除調味）":"放回鍋內（需空鍋槽）";position(reheatLabel,reheat[0],reheat[1]-28);}
  const g=dragGuide.querySelector(".drag-gesture"),move=([x,y],opacity,offset)=>({transform:`translate(${x}px,${y}px)`,opacity,offset});
  g.style.transform=`translate(${a[0]}px,${a[1]}px)`;
  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
   const along=(path,start,finish)=>Array.from({length:17},(_,i)=>move(path.point(i/16),.94,start+(finish-start)*i/16));
-  let keys=along(paths[0],0,paths.length===1?.82:.45);
-  if(delivery){keys.push(move(bEnd,0,.48),move(a,0,.49),...along(paths[1],.53,.90));}
-  else if(transfer)keys.push(...along(paths[1],.49,.90));
-  keys.push(move(branches.length>1?trash:bEnd,0,1));
-  guideMotion=g.animate(keys,{duration:branches.length===1?1050:1900,iterations:anchor?Infinity:2,easing:"ease-in-out"});
+  let keys=[];
+  if(delivery){
+   paths.forEach((path,i)=>{const start=i/3,finish=(i+1)/3-.045;if(i)keys.push(move(a,0,start));keys.push(...along(path,start+.012,finish),move(branches[i][1],0,finish+.025));});
+   keys.push(move(reheat,0,1));
+  }else{
+   keys=along(paths[0],0,paths.length===1?.82:.45);
+   if(transfer)keys.push(...along(paths[1],.49,.90));
+   keys.push(move(branches.length>1?trash:bEnd,0,1));
+  }
+  guideMotion=g.animate(keys,{duration:delivery?2900:branches.length===1?1050:1900,iterations:anchor?Infinity:2,easing:"ease-in-out"});
  }
- if(!anchor)guideTimer=setTimeout(hideDragGuide,branches.length===1?2150:3900);
+ if(!anchor)guideTimer=setTimeout(hideDragGuide,delivery?5900:branches.length===1?2150:3900);
 }
 window.addEventListener("resize",()=>{
  if(!guidePinned)return;
