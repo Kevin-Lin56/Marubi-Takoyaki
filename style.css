@@ -781,7 +781,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock{display:block;position:absolute;inset:0;pointer-events:none;z-index:5}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock button:not([data-trash]):not(.scene-fork[data-facing]){display:none}
 .icon-kitchen .workbench:has(>.stage:not(.webgl3d)) #tools [data-facing]{display:none}
-.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing]{display:grid;place-items:center;position:absolute;left:26%;top:87%;transform:translate(-50%,-50%);width:clamp(24px,7%,74px);aspect-ratio:1.45;min-height:0;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing]{display:grid;place-items:center;position:absolute;left:30.5%;top:87%;transform:translate(-50%,-50%);width:clamp(24px,7%,74px);aspect-ratio:1.45;min-height:0;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing="-1"]{left:74%}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork .needle-icon{width:92%;height:auto}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing="-1"] .needle-icon{transform:scaleX(-1)}

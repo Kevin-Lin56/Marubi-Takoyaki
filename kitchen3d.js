@@ -512,7 +512,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float r=${window.Takoyaki.WELL.radius}*sqrt(max(0.,1.-y*y));
   if(y< -1.||length(W.xz-vec2(x,z))>max(0.,r-.005))discard;
  }
- vec3 N1=normalize(N);vec3 key=normalize(vec3(-0.55,0.9,0.54));vec3 rim=normalize(vec3(0.53,0.2,-0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
+ vec3 N1=normalize(N);float forkLight=(skin<-.5&&(kind==1.0||kind==4.0))?-1.0:1.0;vec3 key=normalize(vec3(-0.55*forkLight,0.9,0.54));vec3 rim=normalize(vec3(0.53*forkLight,0.2,-0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
  float toastedCrust=0.;
  if(thermal>.001){
   vec3 dir=normalize(L);
@@ -525,7 +525,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   material=mix(cream,gold,smoothstep(.045,.39,crust));material=mix(material,toast,smoothstep(.69,.96,crust));material=mix(material,dark,smoothstep(.92,1.0,crust));
   if(kind==14.0)material=mix(base,material,smoothstep(.08,.86,crust)*max(thermal,smoothstep(.78,.96,crust)));
  }
- vec3 c=material*(shade+(tex-.5)*0.075);if(kind==1.0){c*=0.86+.14*sin(W.x*4.0+sin(W.z*2.4)+sin(W.x*41.0)*.28);c+=vec3(.025,.010,0.0)*(tex-.5);} if(kind==2.0){float p=rand(floor(L*25.0));c*=.88+.23*p; c-=max(p-.83,0.0)*vec3(.65,.49,.28); c+=material*max(L.y,0.0)*.09;}if(kind==6.0){
+ vec3 c=material*(shade+(tex-.5)*0.075);if(kind==1.0){c*=0.86+.14*sin(W.x*forkLight*4.0+sin(W.z*2.4)+sin(W.x*forkLight*41.0)*.28);c+=vec3(.025,.010,0.0)*(tex-.5);} if(kind==2.0){float p=rand(floor(L*25.0));c*=.88+.23*p; c-=max(p-.83,0.0)*vec3(.65,.49,.28); c+=material*max(L.y,0.0)*.09;}if(kind==6.0){
   vec3 cell=floor(L*30.0);
   vec3 f=fract(L*30.0);
   float r=rand(cell);
@@ -538,7 +538,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float coarse=stoneNoise(L.xz*10.+L.y*vec2(8.,5.))-.5;
   c*=1.+smoothstep(.20,.96,skin)*((tex-.5)*.21+coarse*.13+lip*.15-well*.34);
   c+=vec3(.035,.019,.004)*lip*smoothstep(.22,.86,skin);
- }if(kind==4.0){vec2 fin=vec2(W.x*116.0+W.z*2.7,W.x*251.0);
+ }if(kind==4.0){vec2 fin=vec2(W.x*forkLight*116.0+W.z*2.7,W.x*forkLight*251.0);
  #ifdef MARUBI_DERIV
  vec2 filt=1.0-smoothstep(vec2(.62),vec2(2.65),fwidth(fin));
  #else
@@ -1044,7 +1044,7 @@ function initialize(stage,wells,plate){
  const pantry=["sauce","mayo","nori","bonito","mustard","cheese","mentaiko","sesame"];
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
- const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30, forkDockX=4.58;
+ const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30, forkDockX=4.58, leftForkDockX=3.68;
  const tray=window.Takoyaki.TRAY, bin={x:-6.0,z:4.65,r:.51,y:-.05};
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13,scraperScale=1.2;
@@ -1063,7 +1063,7 @@ function initialize(stage,wells,plate){
  function utensilDock(kind,facing){
   if(kind==="oil")return world(7.68,-.55,1.03,1.42,1.42,1.42,0,.08);
   if(kind==="clean")return world(...scraperDock,scraperScale,scraperScale,scraperScale,scraperYaw);
-  const p=kind==="transfer"?transferDock:[-facing*forkDockX,-.79,3.96],f=kind==="transfer"?-1:facing;
+  const p=kind==="transfer"?transferDock:[facing===1?-leftForkDockX:forkDockX,-.79,3.96],f=kind==="transfer"?-1:facing;
   return world(...p,forkScale,forkScale,forkScale,forkYaw(f),Math.PI/2);
  }
  function utensilReturnMatrix(p,d,q,straighten){
@@ -1151,8 +1151,8 @@ function initialize(stage,wells,plate){
   const t=freeHandPose("transfer",x,y,-1,true), p=t&&planeAt(...t.screen,bin.y);
   return !!p&&Math.hypot(p.x-bin.x,p.z-bin.z)<=bin.r;
  }
- function forkModel(group,part="all",double=false){
-  const skin=skins[double?"transfer":"skewer"], opt={group,lux:luxe(skin)};
+ function forkModel(group,part="all",double=false,mirror=false){
+  const skin=skins[double?"transfer":"skewer"], opt={group,lux:luxe(skin),skin:mirror&&!double?-1:0};
   if(part!=="contact"){
   draw("peg",0,.44,0,.105,.80,.105,skin?.base||(double?[.13,.29,.25]:[.33,.155,.089]),skin?.gloss??.40,1,0,0,opt);
   draw("ball",0,.845,0,.105,.10,.105,skin?.accent||[.40,.21,.115],.38,1,0,0,opt);
@@ -1318,7 +1318,7 @@ function initialize(stage,wells,plate){
   if(!hands.some(h=>h.kind==="batter"&&!h.returning))shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(!hasHand("oil"))shadeAt(7.97,1.20,.83,.68,.62);
   if(!hasHand("clean"))shadeAt(scraperDock[0]+.11,scraperDock[2]+.10,.83,.27,.48,.13);
   shadeAt(bin.x,bin.z+.13,.66,.51,.53);
-  for(const x of [-forkDockX,forkDockX])if(hand?.kind!=="fork"||hand.facing!==-Math.sign(x))shadeAt(x+Math.sign(x)*.08,4.13,.96,.36,.50,x>0?.62:-.62);
+  for(const x of [-leftForkDockX,forkDockX])if(!hasHand("fork",-Math.sign(x)))shadeAt(x+Math.sign(x)*.08,4.13,.96,.36,.50,x>0?.62:-.62);
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
   draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,griddle?toned(griddle.base,.56):[.20,.090,.10],.71,15);
@@ -1652,7 +1652,7 @@ for(let i=0;i<8;i++){
      const pose=utensilReturnMatrix(p.group,utensilDock(kind,facing),q,straighten);
      if(kind==="oil")bottle(kind,0,0,0,1,0,pose);
      else if(kind==="clean")scraperModel(pose,"all");
-     else forkModel(pose,"all",kind==="transfer");
+     else forkModel(pose,"all",kind==="transfer",facing===1);
     }
     stage.dataset.bottlePose="";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
   }else if(hand){
@@ -1666,7 +1666,7 @@ for(let i=0;i<8;i++){
      else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part,hand.kind==="oil"&&hand.inside?pose.flex:0);
      else if(forkLike(hand.kind)){
       const transfer=hand.kind==="transfer";
-      heldModel=part=>forkModel(pose.group,part,transfer);
+      heldModel=part=>forkModel(pose.group,part,transfer,hand.facing===1);
       if(transfer&&pan.carried)drawPlated(pan.carried,pose.tip.x,pose.tip.y+.19,pose.tip.z,16);
      }
      else if(hand.kind==="clean")heldModel=part=>{if(part==="body")scraperModel(pose.group,"all");};
@@ -1787,7 +1787,7 @@ for(let i=0;i<8;i++){
   });
   for(const facing of [1,-1]){
    withHit("[data-facing='"+facing+"']",()=>{
-    if(!hasHand("fork",facing))forkModel(utensilDock("fork",facing));
+    if(!hasHand("fork",facing))forkModel(utensilDock("fork",facing),"all",false,facing===1);
    });
   }
   if(stage.querySelector("#nearbyStock [data-tool=transfer]"))withHit("[data-tool=transfer]",()=>{
