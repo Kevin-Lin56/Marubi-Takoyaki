@@ -1002,3 +1002,11 @@ body.icon-kitchen [data-stock] .stock-art::after{border-color:var(--skin-stock-t
  #skinShopClose,#skinShop .skin-filters select{min-height:29px;height:29px}
  .skin-wallet{min-height:25px;padding-block:4px}
 }
+
+/* Compatibility renderer: one directional, size-scaled shadow per visible tabletop object. */
+.icon-kitchen .stage:not(.webgl3d) .assembly .pan{box-shadow:5px 7px 10px #17100c65}
+.icon-kitchen .stage:not(.webgl3d) #plate{box-shadow:3px 5px 7px #17100c62}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork .needle-icon{filter:none}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing]{filter:drop-shadow(2px 3px 2px #17100c70)}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock [data-trash] svg{filter:drop-shadow(3px 5px 3px #17100c68)}
+.icon-kitchen .workbench:has(>.stage:not(.webgl3d)) :is(.prop-art,.stock-art,.oil-art,.toolicon){filter:drop-shadow(2px 3px 2px #17100c65)}

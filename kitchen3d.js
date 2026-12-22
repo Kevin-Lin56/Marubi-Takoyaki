@@ -470,7 +470,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   gl_FragColor=vec4(marble*relief*(1.-contact*.44)*(1.-.19*smoothstep(.47,.496,nearEdge))+vec3(.16,.135,.10)*sheen,1.);return;
  }
  if(kind==27.0||kind==28.0||kind==29.0||kind==30.0){
-  vec3 n=normalize(N),v=normalize(eye-W),light=normalize(vec3(-.47,.91,.19));
+  vec3 n=normalize(N),v=normalize(eye-W),light=normalize(vec3(-.47,.91,-.48));
   bool tub=kind==30.;
   vec2 uv=tub?L.xz*4.4:W.xz;
   float diffuse=.59+.41*max(0.,dot(n,light));
@@ -500,7 +500,9 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   gl_FragColor=vec4(c,1.);return;
  }
  if(kind==9.0){
-  float alpha=(1.0-smoothstep(.05,1.0,dot(L.xz,L.xz)))*gloss;
+  vec2 edge=abs(W.xz-vec2(0.,.05))-vec2(8.52,4.92);
+  if(length(max(edge,vec2(0.)))>.63)discard;
+  float alpha=(1.0-smoothstep(.02,1.0,dot(L.xz,L.xz)))*gloss;
   gl_FragColor=vec4(base,alpha);return;
  }
  // The iron deck hides food below its lip; only the eight real cavities remain open.
@@ -512,7 +514,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   float r=${window.Takoyaki.WELL.radius}*sqrt(max(0.,1.-y*y));
   if(y< -1.||length(W.xz-vec2(x,z))>max(0.,r-.005))discard;
  }
- vec3 N1=normalize(N);float forkLight=(skin<-.5&&(kind==1.0||kind==4.0))?-1.0:1.0;vec3 key=normalize(vec3(-0.55*forkLight,0.9,0.54));vec3 rim=normalize(vec3(0.53*forkLight,0.2,-0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
+ vec3 N1=normalize(N);float forkLight=(skin<-.5&&(kind==1.0||kind==4.0))?-1.0:1.0;vec3 key=normalize(vec3(-0.55,0.9,-0.54));vec3 rim=normalize(vec3(0.53,0.2,0.83));vec3 view=normalize(eye-W);float tex=stoneNoise(L.xz*22.0+L.y*vec2(6.3,9.8));float shade=0.39+0.52*max(dot(N1,key),0.0)+0.17*max(dot(N1,rim),0.0);float sp=pow(max(dot(N1,normalize(key+view)),0.0),mix(21.0,68.0,gloss));vec3 material=mix(base,second,smoothstep(-.28,.45,L.y)*duo);
  float toastedCrust=0.;
  if(thermal>.001){
   vec3 dir=normalize(L);
@@ -708,11 +710,29 @@ function initialize(stage,wells,plate){
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
   return [id,[v,data.length/6]]}));
- ms.spillSurface=[gl.createBuffer(),0];
+ // Retain one vertex buffer per liquid material; use the same full-resolution mesh until its inputs change.
+ let liquidCacheKey="",liquidCacheState=null,liquidCachePan=null,liquidCache=[];
+ function liquidSignature(pan,state){
+  return JSON.stringify([state?.wipeRevision||0,pan.map(p=>[p.seed,p.batter,p.served,p.half,p.turns,p.lifted,p.gel,p.wellInflow,p.filmBrown,p.overflow,p.spillReach,p.spillVector,p.spillLanes,p.bridges]),(state?.spots||[]).map(v=>[v.k,v.j,v.well,v.x,v.z,v.y,v.v,v.size,v.vx,v.vz,v.gel,v.mass,v.settle])]);
+ }
+ function cachedLiquidMeshes(pan,liquid){
+  const state=liquid?.state, key=liquidSignature(pan,state);
+  if(key===liquidCacheKey&&state===liquidCacheState&&pan===liquidCachePan)return liquidCache;
+  const spots=state?.spots||[];
+  const hasLiquid=spots.length||pan.some(p=>p.wellInflow>.0005||p.overflow>.012||p.bridges?.some(v=>v>=.012));
+  const meshes=hasLiquid?liquidMeshes(pan,spots,state?.wipeRevision?liquid.wiped:null):[];
+  for(const f of meshes){
+   const id="spillSurface:"+f.kind;f.id=id;
+   if(!ms[id])ms[id]=[gl.createBuffer(),0];
+   gl.bindBuffer(gl.ARRAY_BUFFER,ms[id][0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(f.data),gl.DYNAMIC_DRAW);ms[id][1]=f.data.length/7;delete f.data;current="";
+  }
+  liquidCacheKey=key;liquidCacheState=state;liquidCachePan=pan;liquidCache=meshes;
+  return meshes;
+ }
  ms.mayoStream=[gl.createBuffer(),0];
  ms.mayoCoat=[gl.createBuffer(),0];
  const mapW=window.Takoyaki.contactWidth,mapH=window.Takoyaki.contactHeight, mapTex=gl.createTexture();
- const mapBytes=new Uint8Array(mapW*mapH*17*4);let mapLast="";
+ const mapBytes=new Uint8Array(mapW*mapH*17*4);const mapLast=Array(17).fill(null);
  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,mapTex);gl.uniform1i(loc.contacts,0);
  for(const name of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.CLAMP_TO_EDGE);
  for(const name of ["TEXTURE_MIN_FILTER","TEXTURE_MAG_FILTER"])gl.texParameteri(gl.TEXTURE_2D,gl[name],gl.LINEAR);
@@ -733,21 +753,36 @@ function initialize(stage,wells,plate){
  }
  function uploadMap(pan){
   const pieces=[...pan,...(pan.plated??Array(8).fill(null)),pan.carried??null];
-  const token=pieces.map(p=>p?p.seed+":"+(p.contactRevision||0):"-").join("|");if(token===mapLast)return;mapLast=token;
-  for(let i=0;i<17;i++){const map=pieces[i]?.contactMap;for(let j=0;j<mapW*mapH;j++){const at=(i*mapW*mapH+j)*4;mapBytes[at]=Math.round((map?.[j]||0)*255);mapBytes[at+3]=255;}}
-  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,mapW,mapH*17,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes);
+  // Only copy and upload changed contact-map bands; all 17 retain exact texel resolution.
+  const dirty=[], stride=mapW*mapH*4;
+  for(let i=0;i<17;i++){
+   const p=pieces[i], token=p?p.seed+":"+(p.contactRevision||0):"-";
+   if(mapLast[i]===token)continue;mapLast[i]=token;dirty.push(i);
+   const map=p?.contactMap;
+   for(let j=0;j<mapW*mapH;j++){const at=i*stride+j*4;mapBytes[at]=Math.round((map?.[j]||0)*255);mapBytes[at+3]=255;}
+  }
+  for(let j=0;j<dirty.length;){
+   const first=dirty[j++];let end=first+1;
+   while(j<dirty.length&&dirty[j]===end){end++;j++;}
+   gl.texSubImage2D(gl.TEXTURE_2D,0,0,first*mapH,mapW,(end-first)*mapH,gl.RGBA,gl.UNSIGNED_BYTE,mapBytes.subarray(first*stride,end*stride));
+  }
  }
   const maxRenderbuffer=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
  canvas.dataset.nativeMSAA=String(Boolean(gl.getContextAttributes()?.antialias));
- let panFood=0, luxValue=-1;
- let last="",draws=0,spills=0,frames=0,proj=0,cam=0,w=0,h=0,current="";
+ let panFood=0;
+ let last="",draws=0,spills=0,frames=0,proj=0,cam=0,w=0,h=0,current="",cameraKey="";
  const skinKey={floor:"skinFloor",screen:"skinScreen",griddle:"skinGriddle",tray:"skinTray",bin:"skinBin",scraper:"skinScraper",skewer:"skinSkewer",transfer:"skinTransfer",brush:"skinBrush",table:"skinTable",stock:"skinStock"};
  let skins={};
  const toned=(c,s)=>c.map(v=>v*s);
  const blend=(c,d,t)=>c.map((v,i)=>v+(d[i]-v)*t);
  const luxe=skin=>skin?.rarity==="legendary";
+  const uniformCache=Object.create(null);
+  function scalar(name,value){if(uniformCache[name]!==value){uniformCache[name]=value;gl.uniform1f(loc[name],value);}}
+  function vector3(name,value){const prev=uniformCache[name];if(!prev||prev[0]!==value[0]||prev[1]!==value[1]||prev[2]!==value[2]){uniformCache[name]=[...value];gl.uniform3fv(loc[name],value);}}
+  function roughPair(value,seed){const prev=uniformCache.roughForm;if(!prev||prev[0]!==value||prev[1]!==seed){uniformCache.roughForm=[value,seed];gl.uniform2f(loc.roughForm,value,seed);}}
+  function shadowFootprint(x,z,sx,sz,height){const h=Math.max(0,height);return [x+.43*h,z+.38*h,sx+.32*h,sz+.27*h];}
  function draw(id,x,y,z,sx,sy,sz,col,g=.08,kind=0,ry=0,rz=0,extra=null){
-  const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);const surface=id==="spillSurface",stride=surface?28:24;
+  const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);const surface=id.startsWith("spillSurface:"),stride=surface?28:24;
    gl.vertexAttribPointer(pp,3,gl.FLOAT,false,stride,0);gl.vertexAttribPointer(nn,3,gl.FLOAT,false,stride,12);
    if(surface){gl.enableVertexAttribArray(cs);gl.vertexAttribPointer(cs,1,gl.FLOAT,false,stride,24);}
    else{gl.disableVertexAttribArray(cs);gl.vertexAttrib1f(cs,0);}}
@@ -757,9 +792,8 @@ function initialize(stage,wells,plate){
    if(hitSampler&&hitMesh[id])for(const [a,b,c] of hitMesh[id]){
     hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
    }
-   gl.uniform1f(loc.panFood,panFood);
-   const nextLux=extra?.lux?1:0;if(nextLux!==luxValue){gl.uniform1f(loc.lux,nextLux);luxValue=nextLux;}
-   gl.uniformMatrix4fv(loc.m,false,M);gl.uniform3fv(loc.base,col);gl.uniform3fv(loc.second,extra?.second||col);gl.uniform1f(loc.duo,extra?.second?1:0);gl.uniform1f(loc.gloss,g);gl.uniform1f(loc.kind,kind);gl.uniform1f(loc.skin,extra?.skin||0);gl.uniform2f(loc.roughForm,extra?.rough||0,(extra?.seed||0)*26);gl.uniform1f(loc.thermal,Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))gl.uniform1f(loc.contactRow,extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
+   scalar("panFood",panFood);scalar("lux",extra?.lux?1:0);
+   gl.uniformMatrix4fv(loc.m,false,M);vector3("base",col);vector3("second",extra?.second||col);scalar("duo",extra?.second?1:0);scalar("gloss",g);scalar("kind",kind);scalar("skin",extra?.skin||0);roughPair(extra?.rough||0,(extra?.seed||0)*26);scalar("thermal",Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))scalar("contactRow",extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
  }
  function convexOutline(points){
   if(points.length<3)return [];
@@ -812,7 +846,9 @@ function initialize(stage,wells,plate){
   button.style.setProperty("--hot-w",ww+"px");button.style.setProperty("--hot-h",hh+"px");button.dataset.hitOutline="mesh";hitCache.set(selector,hitLayout);
  }
  function project(x,y,z){const p=proj, t=p[3]*x+p[7]*y+p[11]*z+p[15];return [(p[0]*x+p[4]*y+p[8]*z+p[12])/t*w*.5+w*.5,h*.5-(p[1]*x+p[5]*y+p[9]*z+p[13])/t*h*.5]}
+  const placeCache=new WeakMap();
  function place(el,x,y,z,r){
+  const key=[cameraKey,x,y,z,r].join(":");if(placeCache.get(el)===key)return;placeCache.set(el,key);
   const p=project(x,y,z),a=project(x-r,y,z),b=project(x+r,y,z),c=project(x,y,z-r),d=project(x,y,z+r), s=Math.max(18,Math.hypot(a[0]-b[0],a[1]-b[1]),Math.hypot(c[0]-d[0],c[1]-d[1]));
   el.style.left=p[0].toFixed(2)+"px";el.style.top=p[1].toFixed(2)+"px";el.style.width=s.toFixed(2)+"px";el.style.height=(s*.89).toFixed(2)+"px";
  }
@@ -1221,8 +1257,8 @@ function initialize(stage,wells,plate){
   const pickedStock=stage.dataset.selectedStock||"";
   const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
   const stockLift=1-(1-stockFraction)**3;
-  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hand&&[hand.kind,hand.x-r.left,hand.y-r.top,hand.inside,hand.visible,hand.facing,hand.returning&&Math.round(hand.returning.q*200),hand.returningTool&&Math.round(hand.returningTool.q*200)],Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
-  uploadTint(liquid?.state);if(last===key)return;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
+  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  uploadTint(liquid?.state);if(last===key)return false;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
   }));
@@ -1240,6 +1276,8 @@ function initialize(stage,wells,plate){
   const vw=Math.round(w*dpr),vh=Math.round(h*dpr);
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
   canvas.dataset.pixelScale=dpr.toFixed(2);
+  const nextCamera=[w,h,angle,zoom].join(":");
+  if(cameraKey!==nextCamera){cameraKey=nextCamera;
   const deg=angle*Math.PI/180;
   const referenceAspect=16/9;
   const frameWidth=Math.min(w,h*referenceAspect),frameHeight=frameWidth/referenceAspect;
@@ -1257,6 +1295,7 @@ function initialize(stage,wells,plate){
    proj=mult(lens,look(cam,[0,.47,.43]));
    if(silhouettes.every(a=>{const [x,y]=project(...a);return x>=dx+12*margin&&x<=dx+frameWidth-12*margin&&y>=dy+10*margin&&y<=dy+frameHeight-17*margin;})&&[...[-tray.halfX,0,tray.halfX]].every(x=>project(x,-.78,tray.midZ+tray.halfZ)[1]<=dy+frameHeight-34*margin))break;
    dist*=1.058;
+  }
   }
   hitLayout=[w,h,angle,zoom,pickedSeason,Math.round(liftAmount*8),pickedStock,Math.round(stockLift*8)].join(":");
   gl.viewport(0,0,vw,vh);gl.clearColor(.28,.275,.285,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
@@ -1309,16 +1348,38 @@ function initialize(stage,wells,plate){
   // Props keep the same physical worktop coordinates on the inset marble ledges.
   // Contact shadows fall on the same slab, without raised trim or harsh borders.
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  const shadeAt=(x,z,w,d,strength,angle=0)=>draw("shade",x,-.916,z,w,1,d,[.027,.039,.049],strength,9,angle);
-  shadeAt(.07,.14,5.30,2.93,.55);shadeAt(.34,.49,4.75,2.42,.26);
-  shadeAt(.20,4.18,4.35,.95,.51);
-  if(!hasHand("transfer"))shadeAt(transferDock[0],transferDock[2],.89,.37,.42,.7);
-  for(let i=0;i<4;i++){const [x,z]=stockSpot(i);shadeAt(x+.10,z+.12,1.09,.94,.58);}
-  for(let i=0;i<8;i++){if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===pantry[i]||liftedSeasoning===pantry[i])continue;const [x,z]=pantrySpot(i);shadeAt(x+.11,z+.17,.58,.55,.42);}
-  if(!hands.some(h=>h.kind==="batter"&&!h.returning))shadeAt(batterDock[0]+.13,batterDock[2]+.17,.83,.66,.61);if(!hasHand("oil"))shadeAt(7.97,1.20,.83,.68,.62);
-  if(!hasHand("clean"))shadeAt(scraperDock[0]+.11,scraperDock[2]+.10,.83,.27,.48,.13);
-  shadeAt(bin.x,bin.z+.13,.66,.51,.53);
-  for(const x of [-leftForkDockX,forkDockX])if(!hasHand("fork",-Math.sign(x)))shadeAt(x+Math.sign(x)*.08,4.13,.96,.36,.50,x>0?.62:-.62);
+  // One soft projected footprint per prop. A light at upper left and above the table casts toward +X,+Z.
+  // Taller models cast longer, softer shadows; the local footprint retains each object's aspect and orientation.
+  const shadeAt=(x,z,sx,sz,height,strength,angle=0)=>{
+   const [cx,cz,rx,rz]=shadowFootprint(x,z,sx,sz,height);
+   draw("shade",cx,-.916,cz,rx,1,rz,[.027,.031,.037],strength,9,angle);
+  };
+  shadeAt(0,PAN_CZ,4.53,2.48,1.10,.53);
+  shadeAt(0,PAN_CZ,4.53,2.48,.10,.25);
+  shadeAt(0,tray.midZ,tray.halfX,tray.halfZ,.30,.52);
+  if(!hasHand("transfer"))shadeAt(transferDock[0],transferDock[2],.96,.20,.18,.48,-.68);
+  for(let i=0;i<4;i++){const [x,z]=stockSpot(i),lift=pickedStock===foods[i]?stockLift:0;shadeAt(x,z,.75,.76,.51+.24*lift,.53);}
+  for(let i=0;i<8;i++){
+   const k=pantry[i];if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===k||liftedSeasoning===k)continue;
+   const [x,z]=pantrySpot(i),lift=pickedSeason===k?liftAmount:0,isCup=palette[k].mesh==="cup";
+   shadeAt(x,z+.12*lift,isCup?.40:.29,isCup?.40:.29,(isCup?.39:.88)+.29*lift,isCup?.45:.51);
+  }
+  if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))shadeAt(batterDock[0],batterDock[2],.48,.43,1.55,.56);
+  if(!hasHand("oil"))shadeAt(7.68,1.03,.33,.32,1.15,.53);
+  if(!hasHand("clean"))shadeAt(scraperDock[0],scraperDock[2],.82,.29,.12,.47,scraperYaw);
+  shadeAt(bin.x,bin.z,.54,.54,.84,.55);
+  for(const x of [-leftForkDockX,forkDockX])if(!hasHand("fork",-Math.sign(x)))shadeAt(x,3.96,.98,.14,.16,.46,x>0?-.68:.68);
+  // Moving tools keep a shadow beneath their projected model, never beneath the pointer.
+  for(const hnd of hands){
+   const {kind,x,y,facing,inside}=hnd;if(hnd.visible===false)continue;
+   const pose=kind==="oil"?heldBrushPose(x,y,pan):palette[kind]?toolPose(kind,x,y,inside,pan):freeHandPose(kind,x,y,facing,kind==="clean"||inside,pan);
+   if(!pose?.group)continue;let m=pose.group;
+   if(hnd.returningTool)m=utensilReturnMatrix(m,utensilDock(kind,facing),hnd.returningTool.q,hnd.returningTool.straighten);
+   if(hnd.returning){const q=hnd.returning.q;m=m.slice();for(let i=0;i<3;i++)m[12+i]+= (batterDock[i]-m[12+i])*q;m[13]+=.32*Math.sin(q*Math.PI);}
+   if(Math.abs(m[12])>9.15||Math.abs(m[14]-.05)>5.55)continue;
+   const height=Math.max(.12,m[13]+.94), rotating=forkLike(kind)||kind==="clean";
+   shadeAt(m[12],m[14],rotating?.98:kind==="batter"?.48:.34,rotating?.19:.34,height,.39,kind==="clean"?Math.atan2(-m[2],m[0]):rotating?Math.atan2(-m[6],m[4]):0);
+  }
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
   draw("board",0,-.81,PAN_CZ,4.53,.28,2.48,griddle?toned(griddle.base,.56):[.20,.090,.10],.71,15);
@@ -1607,14 +1668,11 @@ for(let i=0;i<8;i++){
   withHit("[data-prop=batter]",()=>{if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
   let animatedBottle=null, heldModel=null, mayoSpout=null, foregroundSeasoning=null;
    const foodHudCover=[];
-   for(const f of liquidMeshes(pan,liquid?.state.spots||[],liquid?.state.wipeRevision?liquid.wiped:null)){
+   for(const f of cachedLiquidMeshes(pan,liquid)){
     const oil=f.kind==="oil", batter=f.kind==="batter";
-    const buf=ms.spillSurface[0];
-    gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(f.data),gl.DYNAMIC_DRAW);
-    ms.spillSurface[1]=f.data.length/7;current="";
     const color=oil?[.29,.244,.15]:batter?tintFilm(f.brown):palette[f.kind]?.body||[.90,.77,.52];
     panFood=2;
-    draw("spillSurface",0,0,0,1,1,1,color,oil?.88:batter?.74:.76,oil?12:batter?13:11,0,0);
+    draw(f.id,0,0,0,1,1,1,color,oil?.88:batter?.74:.76,oil?12:batter?13:11,0,0);
    }
    if(liquid){
     panFood=1;
@@ -1822,12 +1880,12 @@ for(let i=0;i<8;i++){
   }else delete canvas.dataset.carriedPlate;
   // Render the selected seasoning container last; keep internal depth testing for the model.
   if(foregroundSeasoning){gl.clear(gl.DEPTH_BUFFER_BIT);foregroundSeasoning();}
-  frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;
+  frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;return true;
  }
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};
