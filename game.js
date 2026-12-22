@@ -1414,6 +1414,8 @@ quick.addEventListener("click",()=>$("finish").click());
 
 const sceneGuides=[document.getElementById("flavorGuide"),document.getElementById("help")];
 document.addEventListener("pointerdown",e=>{
+ // The profile accordion owns its own switching. Closing a section on pointerdown moves the next summary before click.
+ if(document.getElementById("profileDialog")?.open)return;
  for(const guide of sceneGuides)if(guide.open&&!guide.contains(e.target))guide.open=false;
 },true);
 for(const guide of sceneGuides)guide.addEventListener("keydown",e=>{
