@@ -503,7 +503,7 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
  if(kind==9.0){
   vec2 edge=abs(W.xz-vec2(0.,.05))-vec2(8.52,4.92);
   if(length(max(edge,vec2(0.)))>.63)discard;
-  float alpha=(1.0-smoothstep(.02,1.0,dot(L.xz,L.xz)))*gloss;
+  float alpha=(1.0-smoothstep(.035,1.0,dot(L.xz,L.xz)))*gloss;
   gl_FragColor=vec4(base,alpha);return;
  }
  // The iron deck hides food below its lip; only the eight real cavities remain open.
@@ -781,7 +781,7 @@ function initialize(stage,wells,plate){
   function scalar(name,value){if(uniformCache[name]!==value){uniformCache[name]=value;gl.uniform1f(loc[name],value);}}
   function vector3(name,value){const prev=uniformCache[name];if(!prev||prev[0]!==value[0]||prev[1]!==value[1]||prev[2]!==value[2]){uniformCache[name]=[...value];gl.uniform3fv(loc[name],value);}}
   function roughPair(value,seed){const prev=uniformCache.roughForm;if(!prev||prev[0]!==value||prev[1]!==seed){uniformCache.roughForm=[value,seed];gl.uniform2f(loc.roughForm,value,seed);}}
-  function shadowFootprint(x,z,sx,sz,height){const h=Math.max(0,height);return [x+.43*h,z+.38*h,sx+.32*h,sz+.27*h];}
+  function shadowFootprint(x,z,sx,sz,height){const h=Math.max(0,height);return [x+.16*h,z+.14*h,sx*.98+.13*h,sz*.98+.11*h];}
  function draw(id,x,y,z,sx,sy,sz,col,g=.08,kind=0,ry=0,rz=0,extra=null){
   const [buffer,count]=ms[id];if(current!==id){current=id;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);const surface=id.startsWith("spillSurface:"),stride=surface?28:24;
    gl.vertexAttribPointer(pp,3,gl.FLOAT,false,stride,0);gl.vertexAttribPointer(nn,3,gl.FLOAT,false,stride,12);
@@ -1108,6 +1108,7 @@ function initialize(stage,wells,plate){
   return world(...p,forkScale,forkScale,forkScale,forkYaw(f),Math.PI/2);
  }
  function utensilReturnMatrix(p,d,q,straighten){
+  if(q>=1)return d;
   const m=turnMatrix(window.Takoyaki.blendOrientation(dockOrientation(p),dockOrientation(d),straighten));
   for(const start of [0,4,8]){
    const from=Math.hypot(...p.slice(start,start+3)),to=Math.hypot(...d.slice(start,start+3)),scale=from+(to-from)*q;
@@ -1116,6 +1117,25 @@ function initialize(stage,wells,plate){
   for(let i=12;i<=14;i++)m[i]=p[i]+(d[i]-p[i])*q;
   m[13]+=.32*Math.sin(q*Math.PI);
   return m;
+ }
+ function batterReturnMatrix(m,q,straighten){
+  const dock=world(...batterDock,1.29,1.29,1.29);
+  if(q>=1)return dock;
+  const mix=(a,b,t)=>a+(b-a)*t,scale=mix(Math.hypot(m[4],m[5],m[6]),1.29,q);
+  const up=norm([4,5,6].map(i=>mix(m[i]/Math.hypot(m[4],m[5],m[6]),dock[i]/1.29,straighten)));
+  const side=norm(cross(up,[0,0,1])),front=cross(side,up);
+  const p=[12,13,14].map(i=>mix(m[i],dock[i],q));p[1]+=Math.sin(q*Math.PI)*.32;
+  return [...side.map(v=>v*scale),0,...up.map(v=>v*scale),0,...front.map(v=>v*scale),0,...p,1];
+ }
+ // One definition of each footprint for both the resting dock and every animated hand.
+ function toolShadow(kind,facing=1,pose=null){
+  const specs={batter:[.48,.43,1.55,.53],oil:[.33,.32,1.15,.49],clean:[.82,.29,.12,.44],fork:[.98,.14,.16,.43],transfer:[.96,.20,.18,.45]};
+  const spec=specs[kind];if(!spec)return null;
+  const dock=kind==="batter"?world(...batterDock,1.29,1.29,1.29):utensilDock(kind,facing);
+  const m=pose||dock,[sx,sz,h,strength]=spec;
+  const lift=Math.max(0,m[13]-dock[13]),isFork=forkLike(kind);
+  const angle=kind==="clean"?Math.atan2(-m[2],m[0]):isFork?Math.atan2(-m[6],m[4]):0;
+  return [m[12],m[14],sx,sz,h+lift,strength*(1-.14*Math.min(1,lift)),angle];
  }
  function freeHandPose(kind,x,y,facing=1,using=false,pan=null){
   if(!proj)return null;
@@ -1355,37 +1375,39 @@ function initialize(stage,wells,plate){
   // Props keep the same physical worktop coordinates on the inset marble ledges.
   // Contact shadows fall on the same slab, without raised trim or harsh borders.
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  // One soft projected footprint per prop. A light at upper left and above the table casts toward +X,+Z.
-  // Taller models cast longer, softer shadows; the local footprint retains each object's aspect and orientation.
+  // Compact contact-cast footprint; use the same matrix and shape at rest, in the hand and on return.
   const shadeAt=(x,z,sx,sz,height,strength,angle=0)=>{
    const [cx,cz,rx,rz]=shadowFootprint(x,z,sx,sz,height);
    draw("shade",cx,-.916,cz,rx,1,rz,[.027,.031,.037],strength,9,angle);
   };
-  shadeAt(0,PAN_CZ,4.53,2.48,1.10,.53);
-  shadeAt(0,PAN_CZ,4.53,2.48,.10,.25);
-  shadeAt(0,tray.midZ,tray.halfX,tray.halfZ,.30,.52);
-  if(!hasHand("transfer"))shadeAt(transferDock[0],transferDock[2],.96,.20,.18,.48,-.68);
-  for(let i=0;i<4;i++){const [x,z]=stockSpot(i),lift=pickedStock===foods[i]?stockLift:0;shadeAt(x,z,.75,.76,.51+.24*lift,.53);}
+  const shadowTool=(kind,facing,m)=>{const footprint=toolShadow(kind,facing,m);if(footprint)shadeAt(...footprint);};
+  shadeAt(0,PAN_CZ,4.53,2.48,1.10,.49);
+  shadeAt(0,PAN_CZ,4.53,2.48,.10,.20);
+  shadeAt(0,tray.midZ,tray.halfX,tray.halfZ,.30,.49);
+  if(!hasHand("transfer"))shadowTool("transfer",-1);
+  for(let i=0;i<4;i++){const [x,z]=stockSpot(i),lift=pickedStock===foods[i]?stockLift:0;shadeAt(x,z+.12*lift,.75,.76,.51+.29*lift,.49);}
   for(let i=0;i<8;i++){
    const k=pantry[i];if(i===7&&stage.dataset.sesame!=="true"||hand?.kind===k||liftedSeasoning===k)continue;
    const [x,z]=pantrySpot(i),lift=pickedSeason===k?liftAmount:0,isCup=palette[k].mesh==="cup";
-   shadeAt(x,z+.12*lift,isCup?.40:.29,isCup?.40:.29,(isCup?.39:.88)+.29*lift,isCup?.45:.51);
+   shadeAt(x,z+.12*lift,isCup?.40:.29,isCup?.40:.29,(isCup?.39:.88)+.29*lift,isCup?.43:.48);
   }
-  if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))shadeAt(batterDock[0],batterDock[2],.48,.43,1.55,.56);
-  if(!hasHand("oil"))shadeAt(7.68,1.03,.33,.32,1.15,.53);
-  if(!hasHand("clean"))shadeAt(scraperDock[0],scraperDock[2],.82,.29,.12,.47,scraperYaw);
-  shadeAt(bin.x,bin.z,.54,.54,.84,.55);
-  for(const x of [-leftForkDockX,forkDockX])if(!hasHand("fork",-Math.sign(x)))shadeAt(x,3.96,.98,.14,.16,.46,x>0?-.68:.68);
-  // Moving tools keep a shadow beneath their projected model, never beneath the pointer.
+  if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))shadowTool("batter",1);
+  if(!hasHand("oil"))shadowTool("oil",1);
+  if(!hasHand("clean"))shadowTool("clean",1);
+  shadeAt(bin.x,bin.z,.54,.54,.84,.49);
+  for(const f of [1,-1])if(!hasHand("fork",f))shadowTool("fork",f);
+  const returnMatrices=new Map();
   for(const hnd of hands){
-   const {kind,x,y,facing,inside}=hnd;if(hnd.visible===false)continue;
+   const {kind,x,y,facing,inside}=hnd;
+   if(hnd.visible===false&&!hnd.returning&&!hnd.returningTool)continue;
    const pose=kind==="oil"?heldBrushPose(x,y,pan):palette[kind]?toolPose(kind,x,y,inside,pan):freeHandPose(kind,x,y,facing,kind==="clean"||inside,pan);
    if(!pose?.group)continue;let m=pose.group;
-   if(hnd.returningTool)m=utensilReturnMatrix(m,utensilDock(kind,facing),hnd.returningTool.q,hnd.returningTool.straighten);
-   if(hnd.returning){const q=hnd.returning.q;m=m.slice();for(let i=0;i<3;i++)m[12+i]+= (batterDock[i]-m[12+i])*q;m[13]+=.32*Math.sin(q*Math.PI);}
+   if(hnd.returningTool){m=utensilReturnMatrix(m,utensilDock(kind,facing),hnd.returningTool.q,hnd.returningTool.straighten);returnMatrices.set(hnd,m);}
+   if(hnd.returning){m=batterReturnMatrix(m,hnd.returning.q,hnd.returning.straighten);returnMatrices.set(hnd,m);}
    if(Math.abs(m[12])>9.15||Math.abs(m[14]-.05)>5.55)continue;
-   const height=Math.max(.12,m[13]+.94), rotating=forkLike(kind)||kind==="clean";
-   shadeAt(m[12],m[14],rotating?.98:kind==="batter"?.48:.34,rotating?.19:.34,height,.39,kind==="clean"?Math.atan2(-m[2],m[0]):rotating?Math.atan2(-m[6],m[4]):0);
+   if(forkLike(kind)||["clean","oil","batter"].includes(kind))shadowTool(kind,facing,m);
+   else if(foods.includes(kind))shadeAt(m[12],m[14],.22,.20,Math.max(.10,m[13]+.94),.35);
+   else if(palette[kind]){const cup=palette[kind].mesh==="cup";shadeAt(m[12],m[14],cup?.40:.29,cup?.40:.29,Math.max(.12,m[13]+.94)+(cup?.39:.88),.42);}
   }
   gl.depthMask(true);gl.disable(gl.BLEND);
   canvas.dataset.groundShadows="soft";
@@ -1699,22 +1721,12 @@ for(let i=0;i<8;i++){
   const heldModels=[];
   for(const hand of hands){
   if(hand?.returning){
-    const {q,straighten}=hand.returning, from=toolPose("batter",hand.x,hand.y,hand.inside);
-    if(from){
-     const dock=world(...batterDock,1.29,1.29,1.29),m=from.group;
-     const mix=(a,b,t)=>a+(b-a)*t,scale=mix(Math.hypot(m[4],m[5],m[6]),1.29,q);
-     const up=norm([4,5,6].map(i=>mix(m[i]/Math.hypot(m[4],m[5],m[6]),dock[i]/1.29,straighten)));
-     const side=norm(cross(up,[0,0,1])),front=cross(side,up);
-     const p=[12,13,14].map(i=>mix(m[i],dock[i],q));p[1]+=Math.sin(q*Math.PI)*.32;
-     const group=[...side.map(v=>v*scale),0,...up.map(v=>v*scale),0,...front.map(v=>v*scale),0,...p,1];
-     bottle("batter",0,0,0,1,0,group);
-    }
+    const group=returnMatrices.get(hand);
+    if(group)bottle("batter",0,0,0,1,0,group);
     stage.dataset.bottlePose="return";stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
    }else if(hand?.returningTool){
-    const {kind,facing,x,y,returningTool:{q,straighten}}=hand;
-    const p=kind==="oil"?heldBrushPose(x,y,pan):freeHandPose(kind,x,y,facing,kind==="clean"||hand.inside,pan);
-    if(p){
-     const pose=utensilReturnMatrix(p.group,utensilDock(kind,facing),q,straighten);
+    const {kind,facing}=hand,pose=returnMatrices.get(hand);
+    if(pose){
      if(kind==="oil")bottle(kind,0,0,0,1,0,pose);
      else if(kind==="clean")scraperModel(pose,"all");
      else forkModel(pose,"all",kind==="transfer",facing===1);
