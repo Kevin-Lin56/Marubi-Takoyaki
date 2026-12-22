@@ -400,3 +400,9 @@ body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-le
 .icon-kitchen.game-only .app{width:100%;height:100%;min-height:0;max-width:none}
 .icon-kitchen.game-only .shop-cabinet:not(:has(.stage.webgl3d))>.layout.countertop{inline-size:100%;block-size:100%;min-block-size:0;aspect-ratio:auto}
 .game-only #friendsDialog[open]{max-width:calc(var(--marubi-frame-w,100vw) - 16px)}
+
+/* One status card: selected objects on the first row, explanation on the second. */
+.icon-kitchen.game-only .scene-notices #stallNotice[hidden]{display:none!important}
+.icon-kitchen.game-only .scene-notices #toolNotice{display:grid;gap:5px;padding:7px 9px;border-radius:9px;background:var(--ui-metal-bg);color:var(--ui-metal-ink);border-color:var(--ui-metal-edge);box-shadow:var(--ui-metal-shadow)}
+.icon-kitchen.game-only .scene-notices #selectedToolNotice{font-size:.88em;font-weight:800;color:inherit;line-height:1.2;overflow-wrap:anywhere}
+.icon-kitchen.game-only .scene-notices #toolNotice #status{background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit;font-size:inherit;line-height:1.35;overflow-wrap:anywhere}

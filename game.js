@@ -466,8 +466,21 @@ const tintCanvas=document.createElement("canvas");
   }
  }
 
+ function updateSelectionNotice(){
+ const title=$("selectedToolNotice");if(!title)return;
+ const names={oil:"油刷",batter:"麵糊",turn:"燒叉",half:"半翻",transfer:"裝盤叉",clean:"清潔刮刀"};
+ function name(spec){
+  if(!spec||spec.kind==="none")return "";
+  if(spec.kind==="fill")return opt[spec.value||filling.value]||"食材";
+  if(spec.kind==="dress")return labelFor[spec.value||condiment.value]||"調味料";
+  return names[spec.kind]||"";
+ }
+ const parallel=Array.from(touchDrags.values(),d=>name(d.spec)).filter(Boolean);
+ const selected=parallel.length?parallel:[name(drag?.spec||held||{kind:active})].filter(Boolean);
+ const next=[...new Set(selected)].join("、")||"未選取物件";if(title.textContent!==next)title.textContent=next;
+ }
  function paint(){
- updateProps();paintTint();
+ updateProps();paintTint();updateSelectionNotice();
  pan.forEach((p,i)=>{const v=views[i],b=v.b;
  b.disabled=p.served||finished;b.dataset.rotation=p.spin.map(x=>Math.round(x*180/Math.PI)).join(",");b.dataset.roll=(p.visualOrientation||p.orientation||[0,0,0,1]).map(x=>x.toFixed(5)).join(",");b.dataset.gel=(p.gel||0).toFixed(3);
  b.dataset.smoke=String(!paused&&smoking(p));b.dataset.oil=p.oil&&!p.brushedOil;b.style.setProperty("--oil-coverage",p.oilFilm||0);
@@ -1558,7 +1571,11 @@ function loop(now){
  if(kitchen&&!document.hidden){if(effect&&now-effect.start>.72*1000)effect=null;kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning,touchHands);updateSeasoningGlow();stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;}
  requestAnimationFrame(loop);
 }
-const orderObserver=new ResizeObserver(alignOrderCard);
+const noticeSource=$("stallNotice");
+ if(noticeSource)new MutationObserver(()=>{
+  if(active==="none"&&!drag&&!touchDrags.size&&!held&&noticeSource.textContent.trim())setStatus(noticeSource.textContent);
+ }).observe(noticeSource,{childList:true,characterData:true,subtree:true});
+ const orderObserver=new ResizeObserver(alignOrderCard);
 orderObserver.observe(stage);orderObserver.observe(stage.querySelector(".service-hud"));
 setHeat(DEFAULT_HEAT);setTool("none");paint();requestAnimationFrame(loop);
 const quick=$("finishQuick");
