@@ -393,7 +393,7 @@
 .game-only .plated-info .recipe-icon{display:inline-grid;place-items:center;width:18px;height:18px;flex:none}
 .game-only .plated-info[data-warning=true]{border-color:#ffa69b;background:linear-gradient(135deg,#733c35,#39222b)}
 
-/* Reference composition: browser window approximately 2.11:1, fullscreen 16:9.
+/* Reference composition: 16:9 in both browser-window and fullscreen modes.
    Any excess viewport is a continuation of the selected floor material. */
 html:has(body.game-only){background:repeating-linear-gradient(90deg,#221a2370 0 1px,transparent 2px 136px),repeating-linear-gradient(0deg,#221a2370 0 1px,transparent 2px 80px),var(--skin-floor-pattern,linear-gradient(135deg,#72534f,#39323d 55%,#71534d));overflow:hidden}
 body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-left,0px);top:var(--marubi-frame-top,0px);width:var(--marubi-frame-w,100vw);height:var(--marubi-frame-h,100vh);min-width:0;min-height:0;max-width:none;margin:0;overflow:hidden;transform-origin:0 0;transform:rotate(var(--marubi-frame-angle,0deg)) translateZ(0)}

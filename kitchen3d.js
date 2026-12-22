@@ -1,4 +1,4 @@
-// Fit the two reference compositions without stretching the scene or its hit areas.
+// Always fit the same 16:9 reference composition without stretching the scene or its hit areas.
 window.MarubiView=(()=>{
  const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
  const full=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement||document.documentElement.dataset.marubiMaximized==="true");
@@ -6,7 +6,7 @@ window.MarubiView=(()=>{
  function fit(){
   const pseudo=document.documentElement.dataset.marubiMaximized==="true", vv=pseudo?window.visualViewport:null;
   const width=Math.max(1,vv?.width||window.innerWidth),height=Math.max(1,vv?.height||window.innerHeight),turn=rotated.matches;
-  const logicalW=turn?height:width,logicalH=turn?width:height,aspect=full()?16/9:1919/909;
+  const logicalW=turn?height:width,logicalH=turn?width:height,aspect=16/9;
   const w=Math.min(logicalW,logicalH*aspect),h=w/aspect,x=(logicalW-w)/2,y=(logicalH-h)/2;
   frame={width,height,turn,w,h,x,y,aspect};
   const style=document.documentElement.style;
