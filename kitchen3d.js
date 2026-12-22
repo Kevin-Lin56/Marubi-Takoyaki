@@ -1,10 +1,11 @@
 // Fit the two reference compositions without stretching the scene or its hit areas.
 window.MarubiView=(()=>{
  const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
- const full=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+ const full=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement||document.documentElement.dataset.marubiMaximized==="true");
  let frame;
  function fit(){
-  const width=Math.max(1,window.innerWidth),height=Math.max(1,window.innerHeight),turn=rotated.matches;
+  const pseudo=document.documentElement.dataset.marubiMaximized==="true", vv=pseudo?window.visualViewport:null;
+  const width=Math.max(1,vv?.width||window.innerWidth),height=Math.max(1,vv?.height||window.innerHeight),turn=rotated.matches;
   const logicalW=turn?height:width,logicalH=turn?width:height,aspect=full()?16/9:1919/909;
   const w=Math.min(logicalW,logicalH*aspect),h=w/aspect,x=(logicalW-w)/2,y=(logicalH-h)/2;
   frame={width,height,turn,w,h,x,y,aspect};
@@ -17,7 +18,7 @@ window.MarubiView=(()=>{
   document.documentElement.dataset.marubiFrame=full()?"fullscreen":"window";
  }
  fit();
- for(const event of ["resize","orientationchange"])window.addEventListener(event,fit);
+ for(const event of ["resize","orientationchange","marubi-fullscreen-layout"])window.addEventListener(event,fit);
  for(const event of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(event,fit);
  rotated.addEventListener?.("change",fit);
  window.visualViewport?.addEventListener("resize",fit);
@@ -704,7 +705,7 @@ function initialize(stage,wells,plate){
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
- const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="";
+ const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="",hitSelection=Object.create(null);
  const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
@@ -833,17 +834,21 @@ function initialize(stage,wells,plate){
  }
  function withHit(selector,renderMesh){
   const button=stage.querySelector("#nearbyStock "+selector);
-  if(!button||hitCache.get(selector)===hitLayout){renderMesh();return;}
+  const layout=hitLayout+"|"+(hitSelection[selector]||"");
+  if(!button||hitCache.get(selector)===layout){renderMesh();return;}
   const points=[];hitSampler=points;renderMesh();hitSampler=null;
   const padded=button.matches('[data-tool=turn],[data-tool=transfer],[data-scene-clean]');
   const pad=Math.max(7,Math.min(16,w*.012));
   const outline=padded?points.flatMap(([x,y])=>Array.from({length:8},(_,i)=>[x+Math.cos(i*Math.PI/4)*pad,y+Math.sin(i*Math.PI/4)*pad])):points;
-  const hull=convexOutline(outline);if(hull.length<3)return;
+  const visualHull=convexOutline(points.slice());
+  if(visualHull.length>=3)button.dataset.glowPoints=visualHull.map(([x,y])=>x.toFixed(2)+","+y.toFixed(2)).join(" ");
+  else delete button.dataset.glowPoints;
+  const hull=padded?convexOutline(outline):visualHull;if(hull.length<3)return;
   const l=Math.min(...hull.map(p=>p[0])),rr=Math.max(...hull.map(p=>p[0])),t=Math.min(...hull.map(p=>p[1])),b=Math.max(...hull.map(p=>p[1]));
   const ww=Math.max(1,rr-l),hh=Math.max(1,b-t);
   const polygon=hull.map(([x,y])=>((x-l)/ww*100).toFixed(2)+"% "+((y-t)/hh*100).toFixed(2)+"%").join(",");
   Object.assign(button.style,{left:(l+ww/2)+"px",top:(t+hh/2)+"px",clipPath:"polygon("+polygon+")"});
-  button.style.setProperty("--hot-w",ww+"px");button.style.setProperty("--hot-h",hh+"px");button.dataset.hitOutline="mesh";hitCache.set(selector,hitLayout);
+  button.style.setProperty("--hot-w",ww+"px");button.style.setProperty("--hot-h",hh+"px");button.dataset.hitOutline="mesh";hitCache.set(selector,layout);
  }
  function project(x,y,z){const p=proj, t=p[3]*x+p[7]*y+p[11]*z+p[15];return [(p[0]*x+p[4]*y+p[8]*z+p[12])/t*w*.5+w*.5,h*.5-(p[1]*x+p[5]*y+p[9]*z+p[13])/t*h*.5]}
   const placeCache=new WeakMap();
@@ -1277,7 +1282,7 @@ function initialize(stage,wells,plate){
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
   canvas.dataset.pixelScale=dpr.toFixed(2);
   const nextCamera=[w,h,angle,zoom].join(":");
-  if(cameraKey!==nextCamera){cameraKey=nextCamera;
+  if(cameraKey!==nextCamera){cameraKey=nextCamera;stage.dataset.outlineWidth=String(w);stage.dataset.outlineHeight=String(h);
   const deg=angle*Math.PI/180;
   const referenceAspect=16/9;
   const frameWidth=Math.min(w,h*referenceAspect),frameHeight=frameWidth/referenceAspect;
@@ -1297,7 +1302,9 @@ function initialize(stage,wells,plate){
    dist*=1.058;
   }
   }
-  hitLayout=[w,h,angle,zoom,pickedSeason,Math.round(liftAmount*8),pickedStock,Math.round(stockLift*8)].join(":");
+  hitLayout=cameraKey;hitSelection=Object.create(null);
+  if(pickedSeason)hitSelection["[data-prop="+pickedSeason+"]"]=String(Math.round(liftAmount*28));
+  if(pickedStock)hitSelection["[data-stock="+pickedStock+"]"]=String(Math.round(stockLift*28));
   gl.viewport(0,0,vw,vh);gl.clearColor(.28,.275,.285,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);current="";
   draw("box",0,-1.72,0,44,.15,38,[.095,.087,.083],.16,3);
   draw("tiledFloor",0,-1.64,0,1,1,1,floor?.base||[.33,.36,.41],floor?.gloss??.67,floor?25:20,0,0,{second:floor?.accent||[.68,.65,.60],skin:floor?.material,lux:luxe(floor)});
@@ -1661,7 +1668,7 @@ for(let i=0;i<8;i++){
    const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
    const grip=-.923+base*size;
    const lift=pickedSeason===k?liftAmount:0;
-   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip+.29*lift,z+.12*lift,size,.11*lift);});
+   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip+.29*lift,z+.12*lift,size,(i<4?-.17:.11)*lift);});
   }
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(!hasHand("oil"))bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
@@ -1831,7 +1838,7 @@ for(let i=0;i<8;i++){
    panFood=0;
   for(let i=0;i<4;i++){
    const name=foods[i],[x,z]=stockSpot(i);
-   withHit("[data-stock="+name+"]",()=>{const lift=pickedStock===name?stockLift:0;foodTub(name,world(x,-.663+.29*lift,z+.12*lift,1,1,1,0,.06*lift),lift);});
+   withHit("[data-stock="+name+"]",()=>{const lift=pickedStock===name?stockLift:0;foodTub(name,world(x,-.663+.29*lift,z+.12*lift,1,1,1,0,-.14*lift),lift);});
   }
   withHit("[data-trash]",()=>{
    const {x,y,z,r}=bin, skin=skins.bin;

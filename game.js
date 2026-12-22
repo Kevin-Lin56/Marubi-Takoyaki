@@ -26,7 +26,10 @@ pan=initTray();
 const plate=$("plate"), wells=$("wells"), status=$("status"), getCount=()=>pan.plated.filter(Boolean).length;
 let flow=createPour(Math.random,impactSound), solids=createBodies(Math.random,impactSound), inspected=-1;
 const button=(t)=>{let b=document.createElement("button");b.type="button";b.textContent=t;return b};
-const setStatus=(t)=>{if(status.textContent!==t)status.textContent=t};
+const wrapNotice=t=>String(t??"").split("\n").map(line=>{
+ const chars=Array.from(line),rows=[];for(let i=0;i<chars.length;i+=10)rows.push(chars.slice(i,i+10).join(""));return rows.join("\n");
+ }).join("\n");
+ const setStatus=t=>{const next=wrapNotice(t);if(status.textContent!==next)status.textContent=next;};
 const views=pan.map((p,i)=>{
  const b=button("");b.className="well";b.dataset.i=i;b.innerHTML='<span class="ball" hidden></span><span class="steam"></span><span class="char-smoke" aria-hidden="true"><i></i><i></i><i></i></span>';wells.append(b);
  const d=button("");d.className="serving";d.dataset.i=i;d.addEventListener("click",()=>{if(active==="dress")seasonSlot(i);else if(active==="none")showPlatedInfo(i)});d.innerHTML='<span class="ball" hidden></span>';plate.append(d);return {b,ball:b.firstChild,plate:d,servedBall:d.firstChild};
@@ -94,27 +97,39 @@ for(const k of keys)propButton(k,labelFor[k],$("seasoningButtons"));
 const seasoningGlow=document.createElementNS("http://www.w3.org/2000/svg","svg");
 seasoningGlow.id="seasoningGlow";
 seasoningGlow.setAttribute("aria-hidden","true");
-seasoningGlow.setAttribute("viewBox","0 0 100 100");
 seasoningGlow.setAttribute("preserveAspectRatio","none");
-seasoningGlow.hidden=true;seasoningGlow.style.display="none";
-const seasoningHalo=document.createElementNS(seasoningGlow.namespaceURI,"polygon");
-seasoningGlow.append(seasoningHalo);stage.append(seasoningGlow);
-let glowKey="";
+seasoningGlow.hidden=true;seasoningGlow.style.display="none";stage.append(seasoningGlow);
+let glowKey="",fallbackGlows=[];
 function updateSeasoningGlow(){
- const stock=active==="fill",k=stock?filling.value:active==="dress"?condiment.value:null;
- const hit=k&&stage.dataset.renderer==="webgl"?$("nearbyStock").querySelector('[data-'+(stock?"stock":"prop")+'=\"'+k+'\"]:not([hidden])'):null;
- const shape=hit?.style.clipPath,coords=shape?.match(/-?\d+(?:\.\d+)?%/g);
- if(!hit||hit.disabled||!coords||coords.length<6){
-  if(glowKey){glowKey="";seasoningGlow.style.display="none";seasoningGlow.hidden=true;delete seasoningGlow.dataset.prop;delete seasoningGlow.dataset.stock;}
-  return;
+ const near=$("nearbyStock"),chosen=new Set(),fallback=new Set();
+ function add(source){
+  if(!source)return;
+  const d=source.dataset;
+  const selector=d.stock||d.ingredient?'[data-stock="'+(d.stock||d.ingredient)+'"]':d.prop?'[data-prop="'+d.prop+'"]':d.facing?'[data-facing="'+d.facing+'"]':d.tool==="clean"?'[data-scene-clean]':d.tool?'[data-tool="'+d.tool+'"]':null;
+  const match=selector&&near.querySelector(selector);
+  if(match&&!match.disabled&&!match.classList.contains("hand-away"))chosen.add(match);
+  if(!source.classList.contains("hand-away"))fallback.add(source);
  }
- const {left,top}=hit.style,w=hit.style.getPropertyValue("--hot-w"),h=hit.style.getPropertyValue("--hot-h");
- const token=[stock,k,left,top,w,h,shape].join("|");if(token===glowKey)return;glowKey=token;
- seasoningHalo.setAttribute("points",coords.map(x=>x.slice(0,-1)).join(" "));
- Object.assign(seasoningGlow.style,{left,top,width:w,height:h,display:"block"});
- seasoningGlow.hidden=false;
- if(stock){seasoningGlow.dataset.stock=k;delete seasoningGlow.dataset.prop;}
- else{seasoningGlow.dataset.prop=k;delete seasoningGlow.dataset.stock;}
+ if(active==="fill")add(near.querySelector('[data-stock="'+filling.value+'"]'));
+ else if(active==="dress")add(near.querySelector('[data-prop="'+condiment.value+'"]'));
+ else if(active==="turn")add(near.querySelector('[data-facing="'+needleFacing+'"]'));
+ else if(active==="clean")add(near.querySelector("[data-scene-clean]"));
+ else if(active==="transfer")add(near.querySelector('[data-tool="transfer"]'));
+ else if(active==="oil"||active==="batter")add(near.querySelector('[data-prop="'+active+'"]'));
+ if(drag&&!drag.moved)add(drag.source);
+ if(guidePinned)add(guidePinned.anchor);
+ for(const d of touchDrags.values())if(!d.moved)add(d.source);
+ if(stage.dataset.renderer!=="webgl"){
+  for(const b of fallbackGlows)if(!fallback.has(b))delete b.dataset.selectionGlow;
+  fallbackGlows=[...fallback];for(const b of fallbackGlows)b.dataset.selectionGlow="true";
+ }else{for(const b of fallbackGlows)delete b.dataset.selectionGlow;fallbackGlows=[];}
+ const outlines=stage.dataset.renderer==="webgl"?[...chosen].filter(b=>b.dataset.glowPoints).map(b=>({points:b.dataset.glowPoints,kind:b.dataset.stock?"stock":"tool"})):[];
+ const width=stage.dataset.outlineWidth||"0",height=stage.dataset.outlineHeight||"0",token=outlines.length?JSON.stringify([width,height,outlines]):"";
+ if(token===glowKey)return;glowKey=token;
+ if(!token){seasoningGlow.hidden=true;seasoningGlow.style.display="none";seasoningGlow.replaceChildren();return;}
+ seasoningGlow.setAttribute("viewBox","0 0 "+width+" "+height);
+ const children=outlines.map(o=>{const polygon=document.createElementNS(seasoningGlow.namespaceURI,"polygon");polygon.setAttribute("points",o.points);polygon.dataset.kind=o.kind;return polygon;});
+ seasoningGlow.replaceChildren(...children);seasoningGlow.style.display="block";seasoningGlow.hidden=false;
 }
 function updateProps(){
  const seasoning=active==="dress"?condiment.value:"";
@@ -478,7 +493,7 @@ const tintCanvas=document.createElement("canvas");
  }
  const parallel=Array.from(touchDrags.values(),d=>name(d.spec)).filter(Boolean);
  const selected=parallel.length?parallel:[name(drag?.spec||held||{kind:active})].filter(Boolean);
- const next=[...new Set(selected)].join("、")||"未選取物件";if(title.textContent!==next)title.textContent=next;
+ const next=[...new Set(selected)].join("、")||"未選取物件";if(title.textContent!==wrapNotice(next))title.textContent=wrapNotice(next);
  }
  function paint(){
  updateProps();paintTint();updateSelectionNotice();
@@ -1576,7 +1591,7 @@ function loop(now){
 
  const returning=animateBatterReturn(now)||animateUtensilReturn(now);
  const touchHands=touchHandModels(now);
- if(kitchen){if(effect&&now-effect.start>.72*1000)effect=null;const rendered=kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning,touchHands);if(rendered)updateSeasoningGlow();
+ if(kitchen){if(effect&&now-effect.start>.72*1000)effect=null;const rendered=kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning,touchHands);if(rendered||active!=="none"||guidePinned||drag||touchDrags.size||glowKey)updateSeasoningGlow();
   if(now-diagnosticsAt>=115){diagnosticsAt=now;stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;}
  }
 }

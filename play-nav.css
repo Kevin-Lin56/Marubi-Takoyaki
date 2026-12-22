@@ -406,3 +406,9 @@ body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-le
 .icon-kitchen.game-only .scene-notices #toolNotice{display:grid;gap:5px;padding:7px 9px;border-radius:9px;background:var(--ui-metal-bg);color:var(--ui-metal-ink);border-color:var(--ui-metal-edge);box-shadow:var(--ui-metal-shadow)}
 .icon-kitchen.game-only .scene-notices #selectedToolNotice{font-size:.88em;font-weight:800;color:inherit;line-height:1.2;overflow-wrap:anywhere}
 .icon-kitchen.game-only .scene-notices #toolNotice #status{background:none;border:0;box-shadow:none;padding:0;margin:0;color:inherit;font-size:inherit;line-height:1.35;overflow-wrap:anywhere}
+
+/* Notice: a readable larger object name, small detail; explicit ten-character line breaks. */
+.icon-kitchen.game-only .scene-notices #selectedToolNotice{font-size:1.18em;font-weight:850;line-height:1.22;white-space:pre-line;word-break:break-all}
+.icon-kitchen.game-only .scene-notices #toolNotice #status{font-size:.84em;line-height:1.38;white-space:pre-line;word-break:break-all}
+
+.icon-kitchen.game-only .scene-action-stack .scene-notices{width:calc(11.8em + 18px)}

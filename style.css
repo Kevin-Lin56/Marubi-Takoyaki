@@ -1010,3 +1010,16 @@ body.icon-kitchen [data-stock] .stock-art::after{border-color:var(--skin-stock-t
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing]{filter:drop-shadow(2px 3px 2px #17100c70)}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock [data-trash] svg{filter:drop-shadow(3px 5px 3px #17100c68)}
 .icon-kitchen .workbench:has(>.stage:not(.webgl3d)) :is(.prop-art,.stock-art,.oil-art,.toolicon){filter:drop-shadow(2px 3px 2px #17100c65)}
+
+/* Selection outline is projected from the actual unpadded model meshes, in stage units. */
+#seasoningGlow{inset:0;width:100%;height:100%;transform:none;z-index:4;overflow:visible;pointer-events:none}
+#seasoningGlow polygon{stroke-width:clamp(1.5px,.25vw,2.65px);fill:none;stroke:#fff3a8;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round}
+#seasoningGlow polygon[data-kind=stock]{stroke-width:clamp(1.8px,.28vw,2.9px)}
+.icon-kitchen :is(button[data-selection-glow=true]) :is(.toolicon,.prop-art,.stock-art,.oil-art,.needle-icon){filter:drop-shadow(0 0 2px #fff3a8) drop-shadow(0 0 4px #ffc33b);}
+.icon-kitchen .stage:not(.webgl3d) [data-selection-glow=true]{filter:drop-shadow(0 0 3px #ffc33b)}
+
+/* Apply glow only to the small outline, not the full-screen SVG surface. */
+#seasoningGlow{filter:none}
+#seasoningGlow polygon{filter:drop-shadow(0 0 2px #f9bd39) drop-shadow(0 0 4px #ffd86ab5)}
+
+.icon-kitchen .workbench:has(>.stage:not(.webgl3d)) [data-stock][aria-pressed=true] .stock-art,.icon-kitchen .workbench:has(>.stage:not(.webgl3d)) #seasoningButtons :is([data-prop=mayo],[data-prop=sauce],[data-prop=nori],[data-prop=bonito])[aria-pressed=true] .prop-art{transform:translateY(-2px) rotate(8deg);transform-origin:center bottom}
