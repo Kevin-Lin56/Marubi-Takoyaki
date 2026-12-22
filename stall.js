@@ -287,6 +287,17 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  }));
  const shop=$("skinShop"),shopOpen=$("skinShopOpen"),category=$("skinCategory"),tier=$("skinTier"),cards=$("skinCards"),shopStatus=$("skinShopStatus");
  let previewing=false;
+ const resultBox=document.createElement("dialog"), resultTitle=document.createElement("strong"), resultBody=document.createElement("p"), resultClose=button("確定");
+ resultBox.className="shop-result";resultTitle.id="shopResultTitle";resultBody.id="shopResultBody";
+ resultBox.setAttribute("aria-labelledby",resultTitle.id);resultBox.setAttribute("aria-describedby",resultBody.id);
+ resultClose.type="button";resultClose.onclick=()=>resultBox.close();resultBox.append(resultTitle,resultBody,resultClose);shop.after(resultBox);
+ function shopResult(kind,title,message){
+  shopStatus.textContent=message;
+  if(!shop.open)return;
+  resultBox.dataset.kind=kind;resultTitle.textContent=title;resultBody.textContent=message;
+  if(!resultBox.open)resultBox.showModal();
+ }
+
  const fmt=new Intl.NumberFormat("zh-TW"),coins=n=>"$"+fmt.format(n);
  const setDisplay=(id,value)=>{const n=$(id);if(n&&n.textContent!==value)n.textContent=value;};
  const wallet=()=>{
@@ -294,10 +305,10 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  };
  function sizeShop(){
   // Fit one uniformly scaled copy of the game frame into the viewport.
-  const cabinet=stage.closest(".shop-cabinet"),r=cabinet?.getBoundingClientRect();
+  const cabinet=stage.closest(".shop-cabinet"),r=window.MarubiView.rect(cabinet);
   if(!r?.width||!r.height)return;
   const viewport=window.visualViewport;
-  const w=viewport?.width||window.innerWidth,h=viewport?.height||window.innerHeight;
+  const w=window.MarubiView.w(),h=window.MarubiView.h();
   const narrow=w<=680&&h>w, offset=narrow?0:Math.min(h*.025,20), inset=narrow?12:20;
   const scale=Math.min(narrow?.95:.82,(w-inset)/r.width,(h-inset-2*offset)/r.height);
   shop.style.setProperty("--shop-frame-w",Math.floor(r.width*scale)+"px");
@@ -327,9 +338,9 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
    act.onclick=()=>{
     const result=skins.transact(state,key,item.id);
-    if(!result.ok){shopStatus.textContent="總資產不足，還差 "+coins(item.price-state.money)+"。沒有扣款。";return;}
+    if(!result.ok){shopResult("error","購買失敗","總資產不足，還差 "+coins(item.price-state.money)+"。沒有扣款。");return;}
     skins.apply(stage,state.cosmetics);save();
-    shopStatus.textContent=result.paid?"已花費 "+coins(result.paid)+" 購買並套用「"+item.name+"」。":"已套用「"+item.name+"」。";
+    if(result.paid)shopResult("success","購買成功","已花費 "+coins(result.paid)+" 購買並套用「"+item.name+"」。");else shopStatus.textContent="已套用「"+item.name+"」。";
     renderShop(item.id);
    };
    const demo=button("試看");demo.type="button";demo.dataset.skinPreview=String(item.id);demo.disabled=isActive;

@@ -2,7 +2,7 @@
 (()=>{
  const byId=id=>document.getElementById(id);
  const member=location.pathname.startsWith("/game/");
- byId("profileName").textContent=member?"帳號玩家":"訪客";
+ byId("profileName").textContent=member?"讀取中…":"訪客";
  const home=byId("gameHome"),admin=byId("gameAdmin"),navStatus=byId("accountNavStatus");
  let signingOut=false;
  const me=async()=>{
@@ -13,7 +13,7 @@
  async function showRole(){
   if(!member||!admin)return;
   admin.hidden=true;
-  try{const {player}=await me();admin.hidden=!(player&&(player.admin===true||player.admin===1));}catch{}
+  try{const {player}=await me();byId("profileName").textContent=player?.handle||"請重新登入";admin.hidden=!(player&&(player.admin===true||player.admin===1));}catch{byId("profileName").textContent="暫時無法讀取帳號";}
  }
  if(member&&home?.dataset.home){
   home.addEventListener("click",async event=>{
@@ -38,6 +38,10 @@
   panel.querySelector("[data-close-dialog]").onclick=()=>panel.close();
   panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
  }
+ const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details")];
+ for(const section of profileSections)section.addEventListener("toggle",()=>{
+   if(section.open)for(const other of profileSections)if(other!==section)other.open=false;
+ });
  const animals=[["🐱","小貓","#ffd898"],["🐶","小狗","#eac1a9"],["🐰","小兔","#f8cde2"],["🐼","熊貓","#d6e1e6"],["🦊","狐狸","#ffbd87"],["🐻","小熊","#d9af9a"],["🐨","無尾熊","#cedbf3"],["🐸","青蛙","#c5e79d"],["🐹","倉鼠","#ffe4a6"],["🐧","企鵝","#abdbef"]];
  const storage="marubi.avatar."+(member?"member":"guest");
  let selected=0;try{const n=Number(localStorage.getItem(storage));if(Number.isInteger(n)&&animals[n])selected=n;}catch{}
@@ -72,8 +76,8 @@
  function task(fn){return async()=>{if(busy===alive)return;const epoch=alive;busy=epoch;notice.textContent="";try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{if(busy===epoch)busy=-1;}}}
  const active=epoch=>dialog.open&&epoch===alive;
  function anchor(){
-  const rect=trigger.getBoundingClientRect(),x=Math.max(8,Math.min(rect.left,innerWidth-dialog.offsetWidth-8)),y=rect.bottom+6;
-  dialog.style.left=x+"px";dialog.style.top=y+"px";dialog.style.maxHeight=Math.max(92,innerHeight-y-8)+"px";
+  const rect=window.MarubiView.rect(trigger),x=Math.max(8,Math.min(rect.left,window.MarubiView.w()-dialog.offsetWidth-8)),y=rect.bottom+6;
+  dialog.style.left=x+"px";dialog.style.top=y+"px";dialog.style.maxHeight=Math.max(92,window.MarubiView.h()-y-8)+"px";
  }
  function collapse(focus=false){
   if(!dialog.open)return;
@@ -115,11 +119,7 @@
 })();
 
 (()=>{
- const $=id=>document.getElementById(id), b=$("fullscreenGame"), gate=$("landscapeGate"), note=$("fullscreenNote");
- const portrait=matchMedia("(orientation: portrait)");
- const app=document.querySelector("main.app");
- function align(){const block=portrait.matches;gate.hidden=!block;app.inert=block;
-  for(const dialog of document.querySelectorAll("dialog"))if(dialog.open){dialog.inert=block;if(!block)dialog.removeAttribute("inert");}}
+ const $=id=>document.getElementById(id), b=$("fullscreenGame"), note=$("fullscreenNote");
  function sync(){const full=Boolean(document.fullscreenElement||document.webkitFullscreenElement);
   b.setAttribute("aria-pressed",String(full));b.title=full?"退出全螢幕":"全螢幕遊玩";b.setAttribute("aria-label",b.title);}
  let timer;
@@ -131,10 +131,9 @@
    const root=document.documentElement, enter=root.requestFullscreen||root.webkitRequestFullscreen;
    if(!enter){hint();return;}
    await enter.call(root);
-   try{if(screen.orientation?.lock)await screen.orientation.lock("landscape");}catch{}
   }sync();
  }catch{hint();}};
- portrait.addEventListener("change",align);document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);align();sync();
+ document.addEventListener("fullscreenchange",sync);document.addEventListener("webkitfullscreenchange",sync);sync();
 })();
 
 (()=>{

@@ -1,3 +1,21 @@
+// Map the natural browser viewport to the rotated landscape play surface.
+window.MarubiView=(()=>{
+ const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
+ const width=()=>window.innerWidth,height=()=>window.innerHeight;
+ const rect=el=>{
+  const r=el?.getBoundingClientRect();
+  if(!r||!rotated.matches)return r;
+  const left=r.top,top=width()-r.right;
+  return {left,top,right:r.bottom,bottom:width()-r.left,width:r.height,height:r.width};
+ };
+ return {
+  rect,
+  w:()=>rotated.matches?height():width(),h:()=>rotated.matches?width():height(),
+  x:e=>rotated.matches?e.clientY:e.clientX,y:e=>rotated.matches?width()-e.clientX:e.clientY,
+  rawX:(x,y)=>rotated.matches?width()-y:x,rawY:(x,y)=>rotated.matches?x:y,
+  at:(x,y)=>rotated.matches?document.elementFromPoint(width()-y,x):document.elementFromPoint(x,y)
+ };
+})();
 "use strict";
 (()=>{
 const TAU=2*Math.PI, vec=(a,b)=>a.map((v,i)=>v-b[i]), dot=(a,b)=>a.reduce((q,v,i)=>q+v*b[i],0),
@@ -736,9 +754,9 @@ function initialize(stage,wells,plate){
  const maskedHud=new Set();
  function clearHudMask(el){if(maskedHud.delete(el))el.style.clipPath="";}
  function localHudRects(){
-  const origin=stage.getBoundingClientRect();
+  const origin=window.MarubiView.rect(stage);
   return hudLabels.map(el=>{
-   const r=el.getBoundingClientRect?.();
+   const r=window.MarubiView.rect(el);
    return [el,r&&{x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height}];
   });
  }
@@ -779,7 +797,7 @@ function initialize(stage,wells,plate){
  }
  function planeAt(clientX,clientY,y){
   if(!proj||!w||!h)return null;
-  const r=stage.getBoundingClientRect(),nx=2*(clientX-r.left)/w-1,ny=1-2*(clientY-r.top)/h,p=proj;
+  const r=window.MarubiView.rect(stage),nx=2*(clientX-r.left)/w-1,ny=1-2*(clientY-r.top)/h,p=proj;
   const a=p[0]-nx*p[3], b=p[8]-nx*p[11], c=nx*(p[7]*y+p[15])-(p[4]*y+p[12]);
   const d=p[1]-ny*p[3], e=p[9]-ny*p[11], f=ny*(p[7]*y+p[15])-(p[5]*y+p[13]),det=a*e-b*d;if(Math.abs(det)<1e-6)return null;
   const x=(c*e-b*f)/det,z=(a*f-c*d)/det;
@@ -796,7 +814,7 @@ function initialize(stage,wells,plate){
   if(kind==="oil"){
    const {size}=propRest(kind),up=norm([-.23,-.962,.12]),side=norm(cross(up,[0,0,1])),front=cross(side,up);
    const grip=-.275,gy=window.Takoyaki.TOOL_PLANE_Y-up[1]*(.58-grip)*size, g=planeAt(clientX,clientY,gy);if(!g)return null;
-   const org=[g.x,gy,g.z].map((v,i)=>v-up[i]*grip*size),tip=org.map((v,i)=>v+up[i]*.58*size),r=stage.getBoundingClientRect();
+   const org=[g.x,gy,g.z].map((v,i)=>v-up[i]*grip*size),tip=org.map((v,i)=>v+up[i]*.58*size),r=window.MarubiView.rect(stage);
    const K=window.Takoyaki,len=Math.hypot(front[0],front[2])||1;
    const dims={dx:front[0]/len,dz:front[2]/len,width:.146*size*K.BRUSH_SPREAD.width,depth:.067*size*K.BRUSH_SPREAD.depth};
    const contact=K.toolTouchesPan(tip[0],tip[2],dims);
@@ -821,7 +839,7 @@ function initialize(stage,wells,plate){
   const localX=meta.mesh==="cup"?.46:0;
   const grip=[g.x,gy,g.z], origin=grip.map((v,i)=>v-up[i]*gy0*size);
   const tip=origin.map((v,i)=>v+(up[i]*lip+side[i]*localX)*size);
-  const at=project(tip[0],.18,tip[2]),spout=project(...tip),rect=stage.getBoundingClientRect();
+  const at=project(tip[0],.18,tip[2]),spout=project(...tip),rect=window.MarubiView.rect(stage);
   const group=[...side.map(v=>v*size),0,...up.map(v=>v*size),0,...front.map(v=>v*size),0,...origin,1];
   return {group,tip:{x:tip[0],y:tip[1],z:tip[2]},screen:at.map((v,i)=>v+(i===0?rect.left:rect.top)),mouth:spout.map((v,i)=>v+(i===0?rect.left:rect.top))};
  }
@@ -1006,7 +1024,7 @@ function initialize(stage,wells,plate){
  const foods=["octo","cabbage","onion","scallion"];
  const worldDepthProp=k=>pantry.includes(k);
  const forkYaw=f=>f===1?.68:Math.PI-.68, forkScale=.75*1.30;
- const tray=window.Takoyaki.TRAY, bin={x:-4.93,z:5.02,r:.51,y:-.05};
+ const tray=window.Takoyaki.TRAY, bin={x:-4.02,z:4.65,r:.51,y:-.05};
  const transferDock=[6.24,-.79,1.88], forkLike=k=>k==="fork"||k==="transfer";
  const batterDock=[7.25,-.158,4.13],scraperDock=[8.10,-.899,-1.82],scraperYaw=.13,scraperScale=1.2;
  const propRest=k=>k==="oil"?{size:1.42,tilt:.08}:k==="batter"?{size:1.29,tilt:0}:{size:palette[k].mesh==="cup"?.82:.73,tilt:0};
@@ -1064,12 +1082,12 @@ function initialize(stage,wells,plate){
    contact=K.toolTouchesPan(tip[0],tip[2],dims);
    foot={...dims,y:tip[1],planar:true};
   }
-  const at=project(tip[0],forkLike(kind)||kind==="clean"?tip[1]:.18,tip[2]), r=stage.getBoundingClientRect();
+  const at=project(tip[0],forkLike(kind)||kind==="clean"?tip[1]:.18,tip[2]), r=window.MarubiView.rect(stage);
   return {group:M,tip:{x:tip[0],y:tip[1],z:tip[2]},foot,contact,screen:[r.left+at[0],r.top+at[1]]};
  }
  function transferWellAt(x,y,pan){
   const t=freeHandPose("transfer",x,y,-1,true,pan);if(!t)return null;
-  const r=stage.getBoundingClientRect();
+  const r=window.MarubiView.rect(stage);
   // Each drawn steel point, rather than the pointer or wooden handle, can hook a piece.
   const hits=[];
   for(const side of [-.102,.102]){
@@ -1104,7 +1122,7 @@ function initialize(stage,wells,plate){
   if(!proj||!Number(stage.dataset.guests))return false;
   const [cx,cy]=project(0,.61,-5.82),[edge]=project(.86,.61,-5.82);
   const [,top]=project(0,1.78,-5.89),[,bottom]=project(0,-1.12,-5.57);
-  const r=stage.getBoundingClientRect(),localX=x-r.left,localY=y-r.top;
+  const r=window.MarubiView.rect(stage),localX=x-r.left,localY=y-r.top;
   const h=Math.max(12,(bottom-top)*.5),mid=(top+bottom)*.5;
   return ((localX-cx)/Math.max(12,Math.abs(edge-cx)))**2+((localY-mid)/h)**2<=1;
  }
@@ -1164,7 +1182,7 @@ function initialize(stage,wells,plate){
   }
  }
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null){
-  const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
+  const r=window.MarubiView.rect(stage);if(!r.width||!r.height)return;
   const scalePref=devicePixelRatio||1;
   const reaction=stage.dataset.guestReaction||"", reactionAge=Math.max(0,now-(Number(stage.dataset.guestReactionAt)||now)), exits=stage.dataset.guestReactionExit==="true";
   const motion=!!reaction&&!reduce.matches, movePhase=motion?Math.floor(reactionAge/49):0;
@@ -1559,7 +1577,7 @@ for(let i=0;i<8;i++){
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(hand?.kind!=="oil")bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
   withHit("[data-prop=batter]",()=>{if(hand?.kind!=="batter"&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
-  let animatedBottle=null, heldModel=null, mayoSpout=null;
+  let animatedBottle=null, heldModel=null, mayoSpout=null, foregroundSeasoning=null;
    for(const f of liquidMeshes(pan,liquid?.state.spots||[],liquid?.state.wipeRevision?liquid.wiped:null)){
     const oil=f.kind==="oil", batter=f.kind==="batter";
     const buf=ms.spillSurface[0];
@@ -1609,10 +1627,9 @@ for(let i=0;i<8;i++){
   }else if(hand){
     const container=Boolean(palette[hand.kind]), pose=hand.visible?(container?(hand.kind==="oil"?heldBrushPose(hand.x,hand.y,pan):toolPose(hand.kind,hand.x,hand.y,hand.inside,pan)):freeHandPose(hand.kind,hand.x,hand.y,hand.facing,hand.kind==="clean"||hand.inside,pan)):null;
     if(pose){
-     // Seasonings and ingredient portions use the opaque scene's original depth.
-     // Only tools that need to remain legible while working use the foreground pass.
+     // Keep a held seasoning container above all food and garnish geometry.
      if(worldDepthProp(hand.kind)){
-      bottle(hand.kind,0,0,0,1,0,pose.group);
+      foregroundSeasoning=()=>bottle(hand.kind,0,0,0,1,0,pose.group);
       if(hand.kind==="mayo"&&hand.inside)mayoSpout=[pose.tip.x,pose.tip.y,pose.tip.z];
      }
      else if(container)heldModel=part=>bottle(hand.kind,0,0,0,1,0,pose.group,part,hand.kind==="oil"&&hand.inside?pose.flex:0);
@@ -1683,7 +1700,7 @@ for(let i=0;i<8;i++){
    const scale=.74,tilt=(dry?-2.16:-2.48)*(.52+.48*rise)+shake, y=.72+.30*rise+Math.abs(shake)*.44;
    const spout=servingKey==="bonito"?.08:dry?.53:.78;
    const gx=x+Math.sin(tilt)*scale*spout+shake;
-   if(effect.kind==="serve-spice"||!hand?.visible)bottle(servingKey,gx,y,z,scale,tilt);
+   if(effect.kind==="serve-spice"||!hand?.visible)foregroundSeasoning=()=>bottle(servingKey,gx,y,z,scale,tilt);
    const surface=toppingTargets.get(servingSlot), from=mayoSpout||[gx-Math.sin(tilt)*scale*spout,y+Math.cos(tilt)*scale*spout,z];
    if(!dry){
     const at=surface(Math.sin(t*TAU*1.6)*.22,Math.cos(t*TAU*1.25)*.11),to=[at.x,at.y,at.z];
@@ -1743,7 +1760,7 @@ for(let i=0;i<8;i++){
   if(!heldModel&&animatedBottle)heldModel=part=>bottle(...animatedBottle,null,part);
   if(heldModel){
    // Only the working end shares the world's depth; the body has its own depth pass.
-   const rects=localHudRects(),stageRect=stage.getBoundingClientRect(),grip=hand?.visible?[hand.x-stageRect.left,hand.y-stageRect.top]:null;
+   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage),grip=hand?.visible?[hand.x-stageRect.left,hand.y-stageRect.top]:null;
    const nearby=rects.some(([,r])=>r&&(!grip||grip[0]>r.x-170&&grip[0]<r.x+r.w+170&&grip[1]>r.y-170&&grip[1]<r.y+r.h+170));
    let covered=[];
    if(nearby)hitSampler=covered;
@@ -1755,7 +1772,7 @@ for(let i=0;i<8;i++){
   }else if(maskedHud.size)maskHud([],[]);
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];
   if(carryFood&&Number.isInteger(carryIndex)&&stage.dataset.deliveryX!=null&&stage.dataset.deliveryY!=null){
-   const r=stage.getBoundingClientRect(),[x,z]=window.Takoyaki.trayPosition(carryIndex);
+   const r=window.MarubiView.rect(stage),[x,z]=window.Takoyaki.trayPosition(carryIndex);
    const px=Number(stage.dataset.deliveryX)-r.left,py=Number(stage.dataset.deliveryY)-r.top;
    if(Number.isFinite(px)&&Number.isFinite(py)){
     const sy=.279+.115*(carryFood.roundness||0),[originX,originY]=project(x,-.24+(sy-.38)*.48,z);
@@ -1767,12 +1784,14 @@ for(let i=0;i<8;i++){
     canvas.dataset.carriedPlate="true";
    }
   }else delete canvas.dataset.carriedPlate;
+  // Render the selected seasoning container last; keep internal depth testing for the model.
+  if(foregroundSeasoning){gl.clear(gl.DEPTH_BUFFER_BIT);foregroundSeasoning();}
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;
  }
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=stage.getBoundingClientRect(),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
+ return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")render(...args)}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

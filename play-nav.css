@@ -196,7 +196,7 @@
 #landscapeGate>div{border-radius:16px;border:1px solid #dcb580;padding:18px;background:linear-gradient(150deg,#594735,#25202b 52%,#3e302c);box-shadow:0 12px 34px #0009,inset 0 1px 2px #f7d5a485}
 #landscapeGate strong{display:block;font-size:clamp(1rem,6vw,1.45rem)}#landscapeGate span{font-size:2rem}#landscapeGate p{margin-bottom:0}
 #fullscreenNote{inset:auto auto 52px 10px;max-width:calc(100vw - 20px);padding:7px 10px;border:1px solid #ad916b;border-radius:9px;pointer-events:none}
-@media (orientation:portrait){.game-only .app{visibility:hidden}.game-only dialog[open]{visibility:hidden}}
+
 
 .game-only .workbench,.game-only #stage,.game-only #stage *{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .game-only dialog:not(.game-metal-dialog) .skin-scroll,.game-only .profile-panel{touch-action:pan-y}
@@ -364,3 +364,25 @@
  .icon-kitchen.game-only .scene-ui .service-hud .shift-meter{height:5px}
 }
 
+
+/* The entire play surface keeps its desktop anchors when the phone is upright. */
+@media (orientation:portrait) and (pointer:coarse){
+ .game-only{position:fixed;inset:0 auto auto 100%;width:100dvh;height:100dvw;min-height:0;max-width:none;overflow:hidden;transform-origin:0 0;transform:rotate(90deg)}
+ .icon-kitchen.game-only .app{width:100%;height:100%;max-width:none}
+ .game-only dialog:modal{max-width:calc(100dvh - 24px);max-height:calc(100dvw - 16px);transform:rotate(90deg)}
+ .game-only #skinShop:modal{max-width:calc(100dvh - 24px);max-height:calc(100dvw - 16px);transform:rotate(90deg) translateY(var(--shop-frame-offset,0px))}
+ .game-only #fullscreenNote{max-width:calc(100dvh - 20px)}
+ .game-only #friendsDialog[open]{width:min(315px,calc(100dvh - 16px))}
+}
+
+.game-only #profileDialog .appearance{grid-template-columns:1fr}
+.game-only #profileDialog .appearance>.audio-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.game-only #profileDialog .profile-identity{grid-template-columns:minmax(0,1fr) auto auto}
+.game-only #friendsDialog{font-size:.88rem}
+.game-only #friendsDialog button,.game-only #friendsDialog input{font-size:.86rem}
+.game-only #friendsDialog h3{font-size:.88rem!important}
+.game-only #friendInbox #friendInboxTitle{margin:0 0 5px;padding:0}
+.game-only .shop-result{color:#fff;background:#183e32;border:2px solid #83dfb2;border-radius:13px;max-width:min(380px,80%);padding:16px 20px;z-index:120;text-align:center}
+.game-only .shop-result[data-kind="error"]{background:#552427;border-color:#ffaaaa}
+.game-only .shop-result::backdrop{background:#0007}
+.game-only .shop-result p{margin:.6rem 0 .85rem}

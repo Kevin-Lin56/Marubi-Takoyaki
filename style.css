@@ -688,7 +688,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen #objectGhost[data-shape=transfer]::before,.icon-kitchen #objectGhost[data-shape=transfer]::after{display:none}
 .icon-kitchen #objectGhost[data-shape=transfer] .transfer-needle{display:block;position:absolute;left:-13px;top:-41px;width:80px;height:56px;transform-origin:13px 41px;transform:scale(var(--needle-scale,1))}
 .icon-kitchen #objectGhost[data-shape=transfer].carrying::after{content:"";display:block;position:absolute;top:calc(-44px * var(--needle-scale));left:calc(48px * var(--needle-scale));width:calc(25px * var(--needle-scale));height:calc(25px * var(--needle-scale));border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffdf95,#bc632d 67%,#602510)}
-.season-shake{position:absolute;pointer-events:none;z-index:8;display:grid;justify-items:center;transform:translate(-50%,-70%);height:61px;width:54px}
+.season-shake{position:absolute;pointer-events:none;z-index:35;display:grid;justify-items:center;transform:translate(-50%,-70%);height:61px;width:54px}
 .season-shake .prop-art{width:45px;height:48px;align-self:start;animation:marubi-season .56s ease-out both}
 .season-stream{position:absolute;top:32px;left:50%;width:5px;height:21px;border-radius:50%;animation:marubi-fall .11s .16s alternate 4 both}
 .season-stream.grain{width:3px;height:4px;box-shadow:-5px 5px 0 currentColor,3px 7px 0 currentColor,-2px 14px 0 currentColor;color:#d6a37b}
@@ -780,7 +780,7 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .stage:not(.webgl3d) #plate .serving{min-height:0;height:100%;width:100%;padding:0;aspect-ratio:auto}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock{display:block;position:absolute;inset:0;pointer-events:none;z-index:5}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock button:not([data-trash]){display:none}
-.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:23%;top:88%;transform:translate(-50%,-50%);width:clamp(24px,6%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
+.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:28%;top:83.7%;transform:translate(-50%,-50%);width:clamp(24px,6%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
 .icon-kitchen .stage:not(.webgl3d) [data-trash] svg{width:100%;height:auto}
 .icon-kitchen #rightTools button[data-tool=transfer] .needle-icon{transform:scaleX(-1)}
 

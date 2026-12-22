@@ -9,7 +9,6 @@ document.addEventListener("pointerdown",e=>{
  if(!s?.isCollapsed&&gameSurface(s.anchorNode?.parentElement))s.removeAllRanges();
 },true);
 const {newPan,step,apply,score,canTurn,turn360,turnDragged,cameraRollFrame,blendOrientation,fromSpin,rotateQ,foodVisibleOffset,panSizzle,skewerContact,skewerDragContact,skewerTap,createPour,createBodies,setpointHeat,MAX_HEAT,PREHEAT,CHAR_HEAT,smoking,DEFAULT_HEAT,panLanding,SCRAPER_RADIUS,cleanPanAt,materials}=window.Takoyaki;
-const themeItems=[["blue","藍科技","#78ddf4"],["purple","紫極光","#c8adff"],["pink","粉泡泡","#ffb8d7"],["green","綠自然","#a9ecad"],["black","黑宇宙","#bfc8e4"]];
 const tools=[["oil","▧","刷油"],["batter","◒","倒麵糊"],["fill","◆","加料"],["half","◐","半翻"],["turn","⟳","燒叉"],["transfer","↘","裝盤叉"],["dress","✦","淋醬"],["clean","▰","橡皮刮刀"]];
 const opt={octo:"章魚",cabbage:"高麗菜",onion:"洋蔥",scallion:"青蔥",sauce:"章魚燒醬",mayo:"美乃滋",nori:"海苔粉",bonito:"柴魚片"};
 function persist(k,v){try{localStorage.setItem("marubi."+k,v)}catch{}}
@@ -122,7 +121,7 @@ function updateProps(){
 condiment.addEventListener("change",()=>setTool("dress"));
 const dials=[$("heatDial"),$("grillDial")];
 function angleFrom(e,control){
- const r=control.getBoundingClientRect(),x=e.clientX-(r.left+r.width/2),y=e.clientY-(r.top+r.height/2);
+ const r=window.MarubiView.rect(control),x=window.MarubiView.x(e)-(r.left+r.width/2),y=window.MarubiView.y(e)-(r.top+r.height/2);
  return x*x+y*y<Math.max(12,r.width*r.width*.023)?null:Math.atan2(x,-y)*180/Math.PI;
 }
 const heatOutputs=() => [$("grillHeatReading"),$("heatReading"),$("heatIndicator")];
@@ -142,13 +141,13 @@ for(const control of dials){
  control.addEventListener("pointerdown",e=>{
   if(e.button!==0||!e.isPrimary||grip)return;
   e.preventDefault();e.stopPropagation();clearPickup();stopNeedle();
-  const angle=angleFrom(e,control),width=control.getBoundingClientRect().width;
-  grip={id:e.pointerId,last:angle,x:e.clientX,y:e.clientY,start:heat,value:heat,width,delta:0,linear:angle===null,moved:false};
+  const angle=angleFrom(e,control),width=window.MarubiView.rect(control).width;
+  grip={id:e.pointerId,last:angle,x:window.MarubiView.x(e),y:window.MarubiView.y(e),start:heat,value:heat,width,delta:0,linear:angle===null,moved:false};
   control.setPointerCapture(e.pointerId);control.focus({preventScroll:true});
  });
  control.addEventListener("pointermove",e=>{
   if(grip?.id!==e.pointerId)return;
-  const g=grip,dx=e.clientX-g.x,dy=e.clientY-g.y;
+  const g=grip,dx=window.MarubiView.x(e)-g.x,dy=window.MarubiView.y(e)-g.y;
   if(!g.moved&&Math.hypot(dx,dy)<3)return;
   g.moved=true;
   if(g.linear)g.delta=(dx-dy)*108/Math.max(32,g.width);
@@ -209,12 +208,7 @@ function setHeat(i){
  dialPreview(c,false);$("heatText").textContent=name;
  $("hotbar").dataset.lit=String(c>0);stage.style.setProperty("--fire",fraction);
 }
-function setTheme(t){if(!themeItems.some(it=>it[0]===t))t="blue";document.body.dataset.theme=t;persist("theme",t);for(const b of $("themeList").children)b.setAttribute("aria-pressed",b.dataset.theme===t)}
-for(const [id,title,color] of themeItems){const b=button(title);b.dataset.theme=id;const sw=document.createElement("i");sw.className="swatch";sw.style.setProperty("--sw",color);b.prepend(sw);b.onclick=()=>{setTheme(id);$("themes").open=false;$("themes").querySelector("summary").focus()};$("themeList").append(b)}
-function setMode(m){document.body.dataset.mode=m==="light"?"light":"dark";const bright=m==="light";$("mode").textContent=bright?"☀":"☾";$("mode").title=bright?"目前亮色模式":"目前暗色模式";$("mode").setAttribute("aria-label",$("mode").title+"，切換亮暗模式");persist("mode",m)}
-$("mode").onclick=()=>setMode(document.body.dataset.mode==="light"?"dark":"light");
-document.addEventListener("pointerdown",e=>{for(const id of ["themes"]){const p=$(id);if(p.open&&!p.contains(e.target))p.open=false;}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const id of ["themes"]){const p=$(id);if(p.open){p.open=false;p.querySelector("summary").focus();}}if(e.shiftKey&&e.code==="KeyF"&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();setPause(!paused);}});
+document.addEventListener("keydown",e=>{if(e.shiftKey&&e.code==="KeyF"&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();setPause(!paused);}});
 $("left").onclick=()=>{angle=Math.max(-42,angle-12);$("assembly").style.setProperty("--yaw",angle+"deg")};
 $("right").onclick=()=>{angle=Math.min(42,angle+12);$("assembly").style.setProperty("--yaw",angle+"deg")};
 $("zoom").onclick=()=>{zoom=!zoom;$("zoom").setAttribute("aria-pressed",zoom);$("assembly").style.setProperty("--zoom",zoom?"1.1":"1")};
@@ -429,14 +423,14 @@ const tintCanvas=document.createElement("canvas");
  }
  function fallbackFascia(){
   if(stage.dataset.renderer==="webgl")return;
-  const p=$("wells").getBoundingClientRect(),r=stage.getBoundingClientRect();
+  const p=window.MarubiView.rect($("wells")),r=window.MarubiView.rect(stage);
   if(p.width<10)return;
   const left=p.left-r.left,right=p.right-r.left,span=right-left;
   const L=window.Takoyaki.fasciaLayout(left,right,left+span*.76,span*.075);
-  const fire=$("hotbar").getBoundingClientRect(), y=fire.top+fire.height/2-r.top;
-  const tray=plate.getBoundingClientRect(),count=$("count");
+  const fire=window.MarubiView.rect($("hotbar")), y=fire.top+fire.height/2-r.top;
+  const tray=window.MarubiView.rect(plate),count=$("count");
   count.style.left=(tray.left-r.left+tray.width/2)+"px";count.style.top=(tray.bottom-r.top+7)+"px";
-  const fasciaY=stage.querySelector(".pan").getBoundingClientRect().bottom-r.top+3;
+  const fasciaY=window.MarubiView.rect(stage.querySelector(".pan")).bottom-r.top+3;
   const dial=$("stageHeat");
   dial.style.left=L.dial+"px";dial.style.top=y+"px";dial.dataset.fireLineY=y.toFixed(3);
   dial.style.setProperty("--grill-size",L.size+"px");
@@ -449,19 +443,19 @@ const tintCanvas=document.createElement("canvas");
  function alignOrderCard(){
   const card=stage.querySelector("#orderCards>.order-ticket"),timer=stage.querySelector(".service-hud");
   if(!card||!timer)return;
-  const area=stage.getBoundingClientRect(),bar=timer.getBoundingClientRect();
+  const area=window.MarubiView.rect(stage),bar=window.MarubiView.rect(timer);
   const floor=Math.ceil(bar.bottom-area.top-stage.clientTop+12);
   const fixed=(stage.dataset.renderer==="webgl");
   if(fixed){
    // Anchor the top edge, not the projected bottom: wrapping can no longer push text up.
-   const height=Math.ceil(card.getBoundingClientRect().height);
+   const height=Math.ceil(window.MarubiView.rect(card).height);
    const bottomLimit=Math.max(floor,stage.clientHeight-height-8);
    for(const [key,value] of [["--order-floor",floor],["--order-limit",bottomLimit],["--order-height",height]]){
     if(card.style.getPropertyValue(key)!==value+"px")card.style.setProperty(key,value+"px");
    }
   }else{
    const prev=parseFloat(card.style.getPropertyValue("--order-fallback-offset"))||0;
-   const offset=Math.max(0,Math.ceil(bar.bottom+12-card.getBoundingClientRect().top+prev));
+   const offset=Math.max(0,Math.ceil(bar.bottom+12-window.MarubiView.rect(card).top+prev));
    if(card.style.getPropertyValue("--order-fallback-offset")!==offset+"px")card.style.setProperty("--order-fallback-offset",offset+"px");
   }
  }
@@ -507,7 +501,7 @@ let scrub=null;
  function scraperPoint(x,y){
   if(stage.dataset.renderer==="webgl"){
    const pose=kitchen?.freeHandPose?.("clean",x,y,1,true,pan);
-   const node=document.elementFromPoint(...(pose?.screen||[x,y]));
+   const node=window.MarubiView.at(...(pose?.screen||[x,y]));
    return pose?.contact&&node?.closest("#stage")&&!node.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.guide-stack")?{...pose.tip,foot:pose.foot}:null;
   }
   return fallbackHead("clean",x,y);
@@ -536,7 +530,7 @@ const objectNameTarget="#nearbyStock button,#propButtons button,#stockHotspots b
 let tablePress=null,nameTimeout=0, tabletopClicks=0, tabletopScrub=null;
 function hideTableName(){clearTimeout(nameTimeout);tableName.hidden=true;}
 function showTableName(b){
- hideTableName();const r=b.getBoundingClientRect(), W=window.innerWidth;
+ hideTableName();const r=window.MarubiView.rect(b), W=window.MarubiView.w();
  tableName.textContent=b.getAttribute("aria-label")||"";tableName.hidden=false;
  const half=tableName.offsetWidth*.5+5;
  tableName.style.left=Math.max(half,Math.min(W-half,r.left+r.width/2))+"px";
@@ -552,7 +546,7 @@ document.addEventListener("pointerdown",e=>{
  if(b?.dataset.tool==="transfer")return; // start the fork drag from the native pointerdown
  if(!b||b.disabled||e.button!==0||!e.isPrimary||tablePress||tabletopScrub||e.__startTableDrag)return;
  hideTableName();tabletopClicks=0;
- const t={b,id:e.pointerId,x:e.clientX,y:e.clientY,type:e.pointerType,named:false,start:performance.now()};
+ const t={b,id:e.pointerId,x:window.MarubiView.x(e),y:window.MarubiView.y(e),type:e.pointerType,named:false,start:performance.now()};
  tablePress=t;
  const spec=describe(b);
  if(t.type!=="touch"&&!paused&&!finished&&spec&&dragOnly(spec.kind)&&!guidePinned)showDragGuide(e,spec);
@@ -563,20 +557,20 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("pointermove",e=>{
  const t=tablePress;
  if(!t||t.id!==e.pointerId)return;
- if(t.named||Math.hypot(t.x-e.clientX,t.y-e.clientY)<7){e.stopImmediatePropagation();return;}
+ if(t.named||Math.hypot(t.x-window.MarubiView.x(e),t.y-window.MarubiView.y(e))<7){e.stopImmediatePropagation();return;}
  clearTablePress(true);hideTableName();
  
- const initial=new PointerEvent("pointerdown",{bubbles:true,cancelable:true,composed:true,pointerId:t.id,isPrimary:true,pointerType:t.type,button:0,buttons:1,clientX:t.x,clientY:t.y});
+ const initial=new PointerEvent("pointerdown",{bubbles:true,cancelable:true,composed:true,pointerId:t.id,isPrimary:true,pointerType:t.type,button:0,buttons:1,clientX:window.MarubiView.rawX(t.x,t.y),clientY:window.MarubiView.rawY(t.x,t.y)});
  Object.defineProperty(initial,"__startTableDrag",{value:true});t.b.dispatchEvent(initial);
 },true);
 document.addEventListener("pointerup",e=>{
- if(tabletopScrub?.pid===e.pointerId){tabletopScrub=null;endScrub();if(active==="clean")showScraper(e.clientX,e.clientY,null);tabletopClicks=performance.now()+500;e.preventDefault();e.stopImmediatePropagation();return;}
+ if(tabletopScrub?.pid===e.pointerId){tabletopScrub=null;endScrub();if(active==="clean")showScraper(window.MarubiView.x(e),window.MarubiView.y(e),null);tabletopClicks=performance.now()+500;e.preventDefault();e.stopImmediatePropagation();return;}
  const t=tablePress;
  if(!t||t.id!==e.pointerId)return;
  clearTablePress();tabletopClicks=performance.now()+500;
  if(t.named){nameTimeout=setTimeout(hideTableName,1600);}
  else if(t.type!=="touch"||performance.now()-t.start<600){
-  lastPointer={x:e.clientX,y:e.clientY};t.b.click();
+  lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};t.b.click();
   const spec=describe(t.b);if(!paused&&!finished&&spec&&dragOnly(spec.kind))showDragGuide(e,spec,t.b);
  }
  e.preventDefault();e.stopImmediatePropagation();
@@ -602,11 +596,11 @@ function setHandMarker(id=""){
 }
 function nearIron(x,y){
  if(stage.dataset.renderer==="webgl")return Boolean(kitchen?.panNear(x,y));
- const r=$("wells").getBoundingClientRect(),K=window.Takoyaki;
+ const r=window.MarubiView.rect($("wells")),K=window.Takoyaki;
  return !!r.width&&!!r.height&&K.panWorkArea((x-r.left)/r.width*2*K.PAN_X-K.PAN_X,(y-r.top)/r.height*2*K.PAN_Z+K.PAN_FRONT);
 }
 function handModel(kind,x,y,inside,facing=0){
- const r=stage.getBoundingClientRect();
+ const r=window.MarubiView.rect(stage);
  const inView=x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;
  const visible=stage.dataset.renderer==="webgl"&&inView;
  handBottle={kind,x,y,inside:Boolean(kind==="clean"||kind==="oil"?inside:inside||nearIron(x,y)),visible,facing};
@@ -627,7 +621,7 @@ function stopBatterReturn(){
 function startBatterReturn(from,source){
  if(!from||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  const in3D=stage.dataset.renderer==="webgl";
- const target=source.querySelector(".prop-art")||source, b=target.getBoundingClientRect();
+ const target=source.querySelector(".prop-art")||source, b=window.MarubiView.rect(target);
  if(!in3D&&(!b.width||!b.height))return;
  const distance=Math.hypot(from.x-b.left-b.width/2,from.y-b.top-b.height/2);
  batterReturn={from,source,last:performance.now(),elapsed:0,ms:Math.min(420,Math.max(240,220+distance*.37))};
@@ -642,7 +636,7 @@ function animateBatterReturn(now){
  if(t===1||document.hidden){stopBatterReturn();setHandMarker();ghost.hidden=true;return null;}
  const q=1-Math.pow(1-t,3),straighten=1-Math.pow(1-Math.min(1,t*1.38),3);
  if(stage.dataset.renderer==="webgl")return {...r.from,returning:{q,straighten},visible:true};
- const b=(r.source.querySelector(".prop-art")||r.source).getBoundingClientRect();
+ const b=window.MarubiView.rect((r.source.querySelector(".prop-art")||r.source));
  const x=r.from.x+(b.left+b.width*.5-r.from.x)*q;
  const y=r.from.y+(b.top+b.height*.90-r.from.y)*q-Math.sin(q*Math.PI)*13;
  ghost.hidden=false;ghost.style.left=x+"px";ghost.style.top=y+"px";
@@ -660,7 +654,7 @@ function stopUtensilReturn(){
 function startUtensilReturn(from,source){
  if(!from||!returnArt[from.kind]||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  const webgl=stage.dataset.renderer==="webgl", target=source.querySelector(dockArt[from.kind])||source;
- const b=target.getBoundingClientRect(),art=webgl?null:ghost.querySelector(returnArt[from.kind]);
+ const b=window.MarubiView.rect(target),art=webgl?null:ghost.querySelector(returnArt[from.kind]);
  if(!webgl&&(!art||!b.width||!b.height))return;
  const distance=Math.hypot(from.x-b.left-b.width/2,from.y-b.top-b.height/2);
  const transform=art&&getComputedStyle(art).transform;
@@ -675,7 +669,7 @@ function animateUtensilReturn(now){
  if(t===1||document.hidden){stopUtensilReturn();setHandMarker();ghost.hidden=true;return null;}
  const q=1-(1-t)**3,straighten=1-(1-Math.min(1,t*1.38))**3;
  if(stage.dataset.renderer==="webgl")return {...r.from,returningTool:{q,straighten},visible:true};
- const b=r.target.getBoundingClientRect(),[u,v]=dockAnchor[r.from.kind];
+ const b=window.MarubiView.rect(r.target),[u,v]=dockAnchor[r.from.kind];
  const x=r.from.x+(b.left+b.width*u-r.from.x)*q,y=r.from.y+(b.top+b.height*v-r.from.y)*q-Math.sin(q*Math.PI)*13;
  if(r.art){
   const scale=1+(b.width/(r.art.offsetWidth||b.width)-1)*q;
@@ -730,14 +724,14 @@ function carryAt(spec,point){
 const interactiveSurface="button,[role=button],[role=slider],a,input,select,textarea,summary,dialog, .order-ticket, .stage-heat, .scene-rail, .stall-actions";
 let emptyPress=null;
 function fallbackTableAt(x,y){
- const r=stage.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top+r.height*.22&&y<=r.bottom;
+ const r=window.MarubiView.rect(stage);return x>=r.left&&x<=r.right&&y>=r.top+r.height*.22&&y<=r.bottom;
 }
 function availableSurface(x,y,target){
  if(!target?.closest(".app")||target.closest(interactiveSurface))return false;
  if(!target.closest("#stage"))return true;
  if(target.closest(".well,.serving")||panPoint(x,y,target))return false;
  if(active==="clean"&&scraperPoint(x,y))return false;
- const rect=$("plate").getBoundingClientRect();
+ const rect=window.MarubiView.rect($("plate"));
  if(stage.dataset.renderer==="webgl"){
   if(kitchen?.plateAt?.(x,y))return false;
  }else if(x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom)return false;
@@ -755,20 +749,20 @@ function deselect(){
 document.addEventListener("pointerdown",e=>{
  if(e.button!==0||!e.isPrimary||emptyPress||drag||down||freeStroke||scrub||needleGrip||paused||finished||(active==="none"&&!guidePinned))return;
 
- if(active==="dress"||!availableSurface(e.clientX,e.clientY,e.target))return;
- emptyPress={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+ if(active==="dress"||!availableSurface(window.MarubiView.x(e),window.MarubiView.y(e),e.target))return;
+ emptyPress={id:e.pointerId,x:window.MarubiView.x(e),y:window.MarubiView.y(e),moved:false};
  e.preventDefault();e.stopImmediatePropagation();
 },true);
 document.addEventListener("pointermove",e=>{
  if(emptyPress?.id!==e.pointerId)return;
- if(Math.hypot(e.clientX-emptyPress.x,e.clientY-emptyPress.y)>7)emptyPress.moved=true;
+ if(Math.hypot(window.MarubiView.x(e)-emptyPress.x,window.MarubiView.y(e)-emptyPress.y)>7)emptyPress.moved=true;
  e.stopImmediatePropagation();
 },true);
 document.addEventListener("pointerup",e=>{
  if(emptyPress?.id!==e.pointerId)return;
  const click=emptyPress;emptyPress=null;
- const target=document.elementFromPoint(e.clientX,e.clientY);
- if(!click.moved&&Math.hypot(e.clientX-click.x,e.clientY-click.y)<=7&&availableSurface(e.clientX,e.clientY,target)){hideDragGuide();deselect();}
+ const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e));
+ if(!click.moved&&Math.hypot(window.MarubiView.x(e)-click.x,window.MarubiView.y(e)-click.y)<=7&&availableSurface(window.MarubiView.x(e),window.MarubiView.y(e),target)){hideDragGuide();deselect();}
  e.preventDefault();e.stopImmediatePropagation();
 },true);
 document.addEventListener("pointercancel",e=>{if(emptyPress?.id===e.pointerId)emptyPress=null;},true);
@@ -792,20 +786,20 @@ document.addEventListener("click",e=>{
 },true);
 
 document.addEventListener("pointerdown",e=>{
- lastPointer={x:e.clientX,y:e.clientY};
+ lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};
  if(held&&!e.target.closest(sources)&&!paused&&!finished){
-  const {el,point}=dropTarget(e.clientX,e.clientY,held);
+  const {el,point}=dropTarget(window.MarubiView.x(e),window.MarubiView.y(e),held);
   const operate=e.target.closest("#stage")&&!e.target.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.guide-stack");
   if(panTool(held.kind)&&operate&&(containerTool(held.kind)||e.pointerType==="mouse")){
    if(e.button!==0||!e.isPrimary)return;
    if(e.pointerType==="mouse")mouseMaterial=e.pointerId;
    carryPt=null;
-   showPickup(held,e.clientX,e.clientY,Boolean(point||el&&held.kind==="dress"));
+   showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),Boolean(point||el&&held.kind==="dress"));
    if(held.kind==="dress"&&el)perform(Number(el.dataset.i),"dress",.51,true);
    else carryAt(held,point);
    e.preventDefault();e.stopImmediatePropagation();
   }else if(e.pointerType!=="mouse"){
-   showPickup(held,e.clientX,e.clientY,!!point||(!liquidTool(held.kind)&&canDrop({spec:held},el)));
+   showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),!!point||(!liquidTool(held.kind)&&canDrop({spec:held},el)));
    if(carriedPour){carriedPour=false;if(!point)flow.stop();}
   }
  }
@@ -814,21 +808,21 @@ document.addEventListener("click",e=>{
  const b=e.target.closest(sources);
  if(!b||b.disabled||paused||finished)return;
  const spec=describe(b);if(!spec||dragOnly(spec.kind)||spec.kind==="dress")return;
- const r=b.getBoundingClientRect();
+ const r=window.MarubiView.rect(b);
  pick(spec,e.detail&&lastPointer?lastPointer.x:r.left+r.width/2,e.detail&&lastPointer?lastPointer.y:r.top+r.height/2);
 });
 document.addEventListener("pointermove",e=>{
- lastPointer={x:e.clientX,y:e.clientY};
+ lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};
  if(!held||drag||paused||finished||!e.isPrimary)return;
  if(e.pointerType==="mouse"&&(mouseMaterial!==e.pointerId||!(e.buttons&1))){
   mouseMaterial=null;
   if(carriedPour||flow.state.outlet&&flow.state.queue)flow.stop();
   carriedPour=false;carryPt=null;
-  showPickup(held,e.clientX,e.clientY,false);
+  showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),false);
   return;
  }
- const {el,point}=dropTarget(e.clientX,e.clientY,held);
- showPickup(held,e.clientX,e.clientY,!!point||(!liquidTool(held.kind)&&canDrop({spec:held},el)));
+ const {el,point}=dropTarget(window.MarubiView.x(e),window.MarubiView.y(e),held);
+ showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),!!point||(!liquidTool(held.kind)&&canDrop({spec:held},el)));
  if(!point)carryAt(held,null);
  if(!down&&!freeStroke)carryAt(held,point);
 },{passive:true});
@@ -839,7 +833,7 @@ for(const kind of ["pointerup","pointercancel"])document.addEventListener(kind,e
  if(e.pointerType==="mouse")mouseMaterial=null;
  if(carriedPour){if(e.type==="pointercancel"||!flow.state.outlet)flow.stop();carriedPour=false;}
  carryPt=null;
- if(held&&!paused)showPickup(held,e.clientX,e.clientY,Boolean(flow.state.outlet&&flow.state.queue&&handBottle?.inside));
+ if(held&&!paused)showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),Boolean(flow.state.outlet&&flow.state.queue&&handBottle?.inside));
 },true);
 function describe(b){
  const k=b.dataset.prop;
@@ -854,15 +848,15 @@ function panPoint(x,y,source){
  if(source?.closest(".scene-rail,.stock-hotspots,.dial-panel,.guest-layer,.stage-heat,.scene-ui"))return null;
  if(!source?.closest("#stage"))return null;
  if(kitchen&&stage.dataset.renderer==="webgl")return kitchen.panAt(x,y);
- const b=$("wells").getBoundingClientRect();if(x<b.left||x>b.right||y<b.top||y>b.bottom)return null;
+ const b=window.MarubiView.rect($("wells"));if(x<b.left||x>b.right||y<b.top||y>b.bottom)return null;
  const {PAN_X,PAN_Z,PAN_FRONT}=window.Takoyaki;
  return {x:(x-b.left)/b.width*2*PAN_X-PAN_X,z:(y-b.top)/b.height*2*PAN_Z+PAN_FRONT};
 }
 function fallbackHead(kind,x,y){
  const blade=kind==="clean",[bx,by]=blade?[x-56.4,y+7.2]:[x-5,y+45];
- const p=panPoint(bx,by,document.elementFromPoint(bx,by));if(!p)return null;
+ const p=panPoint(bx,by,window.MarubiView.at(bx,by));if(!p)return null;
  if(blade)return {...p,foot:{dx:1,dz:0,width:.324,depth:.12,blade:true}};
- const b=$("wells").getBoundingClientRect(),{PAN_X,PAN_Z}=window.Takoyaki;
+ const b=window.MarubiView.rect($("wells")),{PAN_X,PAN_Z}=window.Takoyaki;
  // Map the visible bristle tip width (38 px) to the CSS fallback pan.
  return {...p,foot:{dx:0,dz:1,width:21*2*PAN_X/b.width,depth:4.5*2*PAN_Z/b.height}};
 }
@@ -877,18 +871,18 @@ function dropTarget(x,y,spec){
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.("oil",x,y,true,pan):null;
   if(stage.dataset.renderer==="webgl"){
    if(!pose?.contact)return {el:null,point:null};
-   const at=document.elementFromPoint(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.guide-stack");
+   const at=window.MarubiView.at(...pose.screen),blocked=!at?.closest("#stage")||at.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.guide-stack");
    const tip=pose.tip;
    return {el:null,point:!blocked?{...tip,foot:pose.foot}:null};
   }
   return {el:null,point:fallbackHead("oil",x,y)};
  }
  if(containerTool(kind)){
-  const rect=stage.getBoundingClientRect();
+  const rect=window.MarubiView.rect(stage);
   if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return {el:null,point:null};
   const pose=stage.dataset.renderer==="webgl"?kitchen?.toolPose?.(heldKind(spec),x,y,true):null;
   if(pose){
-   const [u,v]=pose.screen, surface=document.elementFromPoint(u,v);
+   const [u,v]=pose.screen, surface=window.MarubiView.at(u,v);
    if(surface?.closest(".stage-heat,.order-ticket,.nearby-stock button,.scene-action-stack,.guide-stack"))return {el:null,point:null};
    const {x,z}=pose.tip;
    const i=panLanding(x,z).i;
@@ -898,7 +892,7 @@ function dropTarget(x,y,spec){
   }
   [x,y]=kind==="batter"?[x-47,y-6]:window.Takoyaki.needleTip(x,y,needleScale()*.65,-1);
  }
- const source=document.elementFromPoint(x,y), serving=source?.closest(".serving[data-i]:not(:disabled)");
+ const source=window.MarubiView.at(x,y), serving=source?.closest(".serving[data-i]:not(:disabled)");
  if(kind==="dress"&&serving)return {el:serving,point:null};
  const el=source?.closest(".well[data-i]:not(:disabled)")||null;
  return {el,point:panTool(kind)?panPoint(x,y,source):null};
@@ -952,7 +946,7 @@ function seasonSlot(slot){
  let node;
  if(stage.dataset.renderer!=="webgl"){
   node=document.createElement("span");node.className="season-shake";
-  const a=views[slot].plate.getBoundingClientRect(),b=stage.getBoundingClientRect();
+  const a=window.MarubiView.rect(views[slot].plate),b=window.MarubiView.rect(stage);
   node.style.left=a.left-b.left+a.width*.5+"px";node.style.top=a.top-b.top+a.height*.15+"px";
   const stream=document.createElement("i");stream.style.backgroundColor=shellColors[key];stream.className=materials[key]?.phase==="liquid"||key==="cheese"||key==="mentaiko"?"season-stream liquid":"season-stream grain";
   node.append(propArt(key),stream);stage.append(node);
@@ -967,15 +961,15 @@ function seasonSlot(slot){
 }
 let deliveryDrag=null, deliveryClick=null;
 function plateTrashTarget(e){
- const target=document.elementFromPoint(e.clientX,e.clientY);
+ const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e));
  return !!target&&binTarget.contains(target);
 }
 function deliveryTarget(e,id){
- const target=document.elementFromPoint(e.clientX,e.clientY);
+ const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e));
  if(!target||!stage.contains(target)||target.closest(".service-hud,.scene-action-stack,.guide-stack,.scene-profile"))return false;
  const card=stage.querySelector("#orderCards>.order-ticket");
  if(Number(card?.dataset.order)!==id)return false;
- return card.contains(target)||stage.dataset.renderer==="webgl"&&kitchen?.guestAt?.(e.clientX,e.clientY);
+ return card.contains(target)||stage.dataset.renderer==="webgl"&&kitchen?.guestAt?.(window.MarubiView.x(e),window.MarubiView.y(e));
 }
 function trayDropSlot(target){
  const b=target?.closest(".serving[data-i]");
@@ -998,22 +992,22 @@ function dropDelivery(){
 plate.addEventListener("pointerdown",e=>{
  const b=e.target.closest(".serving"),i=Number(b?.dataset.i),food=pan.plated[i],id=stall?.playing()?stall.state.orders[0]?.id:null;
  if(!b||!food||e.button!==0||!e.isPrimary||active!=="none"||drag||deliveryDrag||seasonPending||paused||finished)return;
- deliveryDrag={pid:e.pointerId,source:b,i,food,id,x:e.clientX,y:e.clientY,moved:false,mark:null};
+ deliveryDrag={pid:e.pointerId,source:b,i,food,id,x:window.MarubiView.x(e),y:window.MarubiView.y(e),moved:false,mark:null};
  b.setPointerCapture(e.pointerId);
 });
 document.addEventListener("pointermove",e=>{
  const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
- if(!d.moved&&Math.hypot(d.x-e.clientX,d.y-e.clientY)<7)return;
+ if(!d.moved&&Math.hypot(d.x-window.MarubiView.x(e),d.y-window.MarubiView.y(e))<7)return;
  if(!d.moved){
   hideDragGuide();d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
   const mark=document.createElement("span");mark.className="delivery-ghost";mark.setAttribute("aria-hidden","true");
-  const source=d.source.getBoundingClientRect(),art=document.createElement("span");
+  const source=window.MarubiView.rect(d.source),art=document.createElement("span");
   art.className="delivery-art serving";art.append(...Array.from(d.source.children,c=>c.cloneNode(true)));
   mark.style.width=source.width+"px";mark.style.height=source.height+"px";mark.append(art);
   document.body.append(mark);d.mark=mark;
  }
- const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);d.mark.style.left=e.clientX+"px";d.mark.style.top=e.clientY+"px";
- stage.dataset.deliveryX=String(e.clientX);stage.dataset.deliveryY=String(e.clientY);
+ const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);d.mark.style.left=window.MarubiView.x(e)+"px";d.mark.style.top=window.MarubiView.y(e)+"px";
+ stage.dataset.deliveryX=String(window.MarubiView.x(e));stage.dataset.deliveryY=String(window.MarubiView.y(e));
  stage.dataset.deliveryTarget=String(hit);stage.dataset.deliveryTrash=String(trash);e.preventDefault();
 },{passive:false});
 document.addEventListener("pointerup",e=>{
@@ -1023,11 +1017,11 @@ document.addEventListener("pointerup",e=>{
  const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);dropDelivery();
  if(paused||finished||pan.plated[d.i]!==d.food)return;
  if(trash){
-  pan.plated[d.i]=null;showDiscardFX([e.clientX,e.clientY]);sfx("discard");
+  pan.plated[d.i]=null;showDiscardFX([window.MarubiView.x(e),window.MarubiView.y(e)]);sfx("discard");
   setStatus("已從裝盤處丟棄 1 顆章魚燒。");paint();return;
  }
  if(hit){if(stall.deliverPiece(d.id,d.food))setStatus("已交付 1 顆章魚燒。");return;}
- const target=document.elementFromPoint(e.clientX,e.clientY), slot=trayDropSlot(target);
+ const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e)), slot=trayDropSlot(target);
  if(slot>=0){
   if(slot!==d.i){
    [pan.plated[d.i],pan.plated[slot]]=[pan.plated[slot],d.food];
@@ -1035,7 +1029,7 @@ document.addEventListener("pointerup",e=>{
   }
   return;
  }
- const i=reheatDropSlot(e.clientX,e.clientY,target),K=window.Takoyaki;
+ const i=reheatDropSlot(window.MarubiView.x(e),window.MarubiView.y(e),target),K=window.Takoyaki;
  if(i>=0&&K.liftFromTray(pan,d.i)){
   const hasIngredients=Boolean(pan[i]?.scatter?.length||Object.keys(pan[i]?.fill||{}).length);
   if(K.returnCarriedToWell(pan,i)){
@@ -1057,13 +1051,13 @@ function tipSlot(x,y){
  if(stage.dataset.renderer==="webgl"){
   const slot=kitchen?.plateSlotAt?.(x,y);return Number.isInteger(slot)?slot:-1;
  }
- const pt=utensilPoint("transfer",x,y),e=document.elementFromPoint(...pt)?.closest(".serving");
+ const pt=utensilPoint("transfer",x,y),e=window.MarubiView.at(...pt)?.closest(".serving");
  return e?Number(e.dataset.i):-1;
 }
 let activeDiscardFX=null;
 function showDiscardFX(from){
  activeDiscardFX?.remove();
- const bin=binTarget.getBoundingClientRect();
+ const bin=window.MarubiView.rect(binTarget);
  if(!bin.width||!bin.height)return;
  const x=bin.left+bin.width*.5,y=bin.top+bin.height*.30;
  const fx=document.createElement("span");fx.className="discard-fx";fx.setAttribute("aria-hidden","true");
@@ -1075,7 +1069,7 @@ function showDiscardFX(from){
  setTimeout(()=>{fx.remove();if(activeDiscardFX===fx)activeDiscardFX=null;},560);
 }
 function handleUtensil(d,e,ending=false){
- const {kind}=d.spec,{clientX:x,clientY:y}=e;
+ const {kind}=d.spec,x=window.MarubiView.x(e),y=window.MarubiView.y(e);
  if(!dragOnly(kind))return false;
  if(kind==="turn"){needleStroke(e,ending);return true;}
  if(kind==="clean"){const pt=scraperPoint(x,y);showScraper(x,y,pt,!!pt);scrubAt(pt);return true;}
@@ -1091,7 +1085,7 @@ function handleUtensil(d,e,ending=false){
  ghost.classList.toggle("carrying",Boolean(pan.carried));
  const K=window.Takoyaki, slot=tipSlot(x,y), point=utensilPoint("transfer",x,y);
  if(pan.carried){
-  const isTrash=stage.dataset.renderer==="webgl"?kitchen?.trashAt(x,y):binTarget.contains(document.elementFromPoint(...point));
+  const isTrash=stage.dataset.renderer==="webgl"?kitchen?.trashAt(x,y):binTarget.contains(window.MarubiView.at(...point));
   const old=isTrash?K.discardCarried(pan):K.placeOnTray(pan,slot);
   if(old>=0){
    flow.clearWellOil(old);
@@ -1127,10 +1121,10 @@ function hideDragGuide(){
 function showDragGuide(e,spec,anchor=null){
  hideDragGuide();
  if(anchor){guidePinned={spec,anchor};dragGuide.dataset.persistent="true";}
- const panBox=stage.querySelector(".pan").getBoundingClientRect(),stageBox=stage.getBoundingClientRect();
- const a=[e.clientX,e.clientY], raw=kitchen?.projectPanPoint(0,0);
+ const panBox=window.MarubiView.rect(stage.querySelector(".pan")),stageBox=window.MarubiView.rect(stage);
+ const a=[window.MarubiView.x(e),window.MarubiView.y(e)], raw=kitchen?.projectPanPoint(0,0);
  const end=raw||[panBox.left+panBox.width/2,panBox.top+panBox.height*.46];
- const center=el=>{const q=el.getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2];};
+ const center=el=>{const q=window.MarubiView.rect(el);return [q.left+q.width/2,q.top+q.height/2];};
  const trash=center(binTarget),card=stage.querySelector("#orderCards>.order-ticket .order-bubble");
  const delivery=spec.kind==="delivery", transfer=spec.kind==="transfer";
  const main=delivery?(card?center(card):[stageBox.left+stageBox.width*.5,stageBox.top+stageBox.height*.29]):end;
@@ -1151,7 +1145,7 @@ function showDragGuide(e,spec,anchor=null){
  const label=dragGuide.querySelector("span");
  const hint={oil:"拖曳刷頭抹油",batter:"拖曳倒入麵糊",turn:"拖曳叉尖翻面",transfer:"裝盤叉：先挑起，再裝盤或丟棄",clean:"拖曳刀頭清理鍋面"};
  label.textContent=delivery?(card?"交付客人":"營業時可交付客人"):hint[spec.kind]||"按住並拖移";dragGuide.hidden=false;
- function position(el,x,y){const half=el.offsetWidth/2;el.style.left=Math.min(innerWidth-half-8,Math.max(half+8,x))+"px";el.style.top=Math.min(innerHeight-38,Math.max(8,y))+"px";}
+ function position(el,x,y){const half=el.offsetWidth/2;el.style.left=Math.min(window.MarubiView.w()-half-8,Math.max(half+8,x))+"px";el.style.top=Math.min(window.MarubiView.h()-38,Math.max(8,y))+"px";}
  position(label,delivery?bEnd[0]:(a[0]+bEnd[0])*.5,delivery?bEnd[1]+22:(a[1]+bEnd[1])*.5+18);
  const binLabel=dragGuide.querySelector(".drag-trash-label");
  binLabel.hidden=branches.length<2;if(!binLabel.hidden)position(binLabel,trash[0],trash[1]+18);
@@ -1169,8 +1163,8 @@ function showDragGuide(e,spec,anchor=null){
 }
 window.addEventListener("resize",()=>{
  if(!guidePinned)return;
- const {spec,anchor}=guidePinned, r=anchor.getBoundingClientRect();
- if(r.width&&r.height)showDragGuide({clientX:r.left+r.width/2,clientY:r.top+r.height/2},spec,anchor);
+ const {spec,anchor}=guidePinned, r=window.MarubiView.rect(anchor);
+ if(r.width&&r.height)showDragGuide({clientX:window.MarubiView.rawX(r.left+r.width/2,r.top+r.height/2),clientY:window.MarubiView.rawY(r.left+r.width/2,r.top+r.height/2)},spec,anchor);
 });
 function endDrag(cancel=false){
  const d=drag;if(!d)return null;drag=null;if(d.moved||!guidePinned)hideDragGuide();
@@ -1189,13 +1183,13 @@ document.addEventListener("pointerdown",e=>{
  clearPickup();
  if(dragOnly(spec.kind))setTool("none");
  const capture=["transfer","batter"].includes(spec.kind)?stage:b;
- drag={pid:e.pointerId,source:b,capture,spec,x:e.clientX,y:e.clientY,moved:false,target:null};
- if(dragOnly(spec.kind)){if(!e.__startTableDrag&&!guidePinned)showDragGuide(e,spec);}else showPickup(spec,e.clientX,e.clientY,false);
+ drag={pid:e.pointerId,source:b,capture,spec,x:window.MarubiView.x(e),y:window.MarubiView.y(e),moved:false,target:null};
+ if(dragOnly(spec.kind)){if(!e.__startTableDrag&&!guidePinned)showDragGuide(e,spec);}else showPickup(spec,window.MarubiView.x(e),window.MarubiView.y(e),false);
  if(dragOnly(spec.kind)||e.pointerType!=="mouse")capture.setPointerCapture(e.pointerId);
 });
 document.addEventListener("pointermove",e=>{
  if(!drag||e.pointerId!==drag.pid)return;
- if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+ if(!drag.moved&&Math.hypot(window.MarubiView.x(e)-drag.x,window.MarubiView.y(e)-drag.y)<6)return;
  if(!drag.moved){
   hideDragGuide();drag.moved=true;ghost.hidden=false;
   ghost.style.setProperty("--ghost-color",drag.spec.color??"#ddb07c");ghost.dataset.shape=drag.spec.shape??"tool";
@@ -1207,7 +1201,7 @@ document.addEventListener("pointermove",e=>{
   }
   setStatus(drag.spec.kind==="transfer"?"用叉尖挑起成品，再拖到裝盤處空位或左側垃圾桶。":"拖到鍋面上要使用的位置。");
  }
- e.preventDefault();if(!handleUtensil(drag,e))hoverDrag(drag,e.clientX,e.clientY);
+ e.preventDefault();if(!handleUtensil(drag,e))hoverDrag(drag,window.MarubiView.x(e),window.MarubiView.y(e));
 },{passive:false});
 document.addEventListener("pointerup",e=>{
  if(!drag||e.pointerId!==drag.pid)return;
@@ -1221,7 +1215,7 @@ document.addEventListener("pointerup",e=>{
   else startUtensilReturn(from,d.source);
   paint();e.preventDefault();return;
  }
- const {el,point,good}=hoverDrag(drag,e.clientX,e.clientY);
+ const {el,point,good}=hoverDrag(drag,window.MarubiView.x(e),window.MarubiView.y(e));
  const d=endDrag();e.preventDefault();
  if(!good){carryAt(d.spec,null);handBottle=null;setHandMarker();ghost.hidden=true;setStatus(d.spec.kind==="dress"?"沒放到木舟上的章魚燒，未加調味。":"這裡不能使用 "+d.spec.label+"，沒有加入。");return;}
  const {kind,value}=d.spec;
@@ -1230,7 +1224,7 @@ document.addEventListener("pointerup",e=>{
  setTool(kind);
  // Direct drag already applied materials when entering the pan. Keep its short queued burst.
  if(!point&&el)perform(Number(el.dataset.i),kind,.51,true);
- held=d.spec;carryPt=null;carriedPour=false;showPickup(held,e.clientX,e.clientY,Boolean(point&&flow.state.outlet&&flow.state.queue));
+ held=d.spec;carryPt=null;carriedPour=false;showPickup(held,window.MarubiView.x(e),window.MarubiView.y(e),Boolean(point&&flow.state.outlet&&flow.state.queue));
 });
 document.addEventListener("click",e=>{
  if(suppress&&performance.now()>suppress.until)suppress=null;
@@ -1240,7 +1234,7 @@ for(const type of ["pointercancel","lostpointercapture"])document.addEventListen
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(drag||held||active==="dress"||active==="fill")){endDrag(true);clearPickup();setTool("none");flow.stop();setStatus("已放下道具。");}});
 let needleGrip=null;
 const isNeedle=t=>t==="turn"||t==="half";
-const needleScale=()=>innerWidth<=600?.55:1;
+const needleScale=()=>window.MarubiView.w()<=600?.55:1;
 function dockedNeedlePoint(x,y,facing){const g=needleScale(),dir=facing<0?-1:1;return window.Takoyaki.needleTip(x+dir*11*g,y-5*g,g,facing);}
 function needlePoint(x,y){
  if(stage.dataset.renderer==="webgl"){
@@ -1250,10 +1244,10 @@ function needlePoint(x,y){
  return dockedNeedlePoint(x,y,needleFacing);
 }
 function needleHit(x,y){
- const rect=stage.getBoundingClientRect();if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;
+ const rect=window.MarubiView.rect(stage);if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;
  if(stage.dataset.renderer==="webgl")return kitchen.needleAt(x,y,pan);
  const b=hit(x,y);if(!b)return null;
- const i=Number(b.dataset.i),p=pan[i],ball=views[i].ball,r=ball.getBoundingClientRect();
+ const i=Number(b.dataset.i),p=pan[i],ball=views[i].ball,r=window.MarubiView.rect(ball);
  if(!p.batter||p.served||!r.width||!r.height)return null;
  const u=(x-r.left-r.width*.5)/(r.width*.5),v=(y-r.top-r.height*.5)/(r.height*.5);
  if(u*u+v*v>1)return null;const [px,pz]=window.Takoyaki.position(i);
@@ -1274,10 +1268,10 @@ function stopNeedle(){
 function needleStroke(e,ending=false){
  const grip=needleGrip;if(!grip||grip.id!==e.pointerId)return;
  if(!ending&&e.pointerType==="mouse"&&(e.buttons&1)===0){stopNeedle();return;}
- const {pt,contact}=needleVisual(e.clientX,e.clientY,true), prev=grip.prev;
+ const {pt,contact}=needleVisual(window.MarubiView.x(e),window.MarubiView.y(e),true), prev=grip.prev;
  const onTip=skewerDragContact(pan,contact,contact,true);
- grip.travel+=Math.hypot(e.clientX-grip.x,e.clientY-grip.y);
- grip.x=e.clientX;grip.y=e.clientY;
+ grip.travel+=Math.hypot(window.MarubiView.x(e)-grip.x,window.MarubiView.y(e)-grip.y);
+ grip.x=window.MarubiView.x(e);grip.y=window.MarubiView.y(e);
  if(!grip.dragging&&grip.travel<4&&(grip.start||!onTip)){
   if(ending&&skewerTap(pan,grip.start,contact,grip.travel,active==="half")){
    setStatus("已翻轉。");paint();
@@ -1294,14 +1288,14 @@ function needleStroke(e,ending=false){
    const q=skewerDragContact(pan,onTip,hit||(!grip.start&&j===count?onTip:null),true);if(!q)continue;
    const p=pan[q.i];
    if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
-   else if(turnDragged(p,dx/count,dy/count,views[q.i].b.getBoundingClientRect().width,camera)){
+   else if(turnDragged(p,dx/count,dy/count,window.MarubiView.rect(views[q.i].b).width,camera)){
     if(!grip.turned){setStatus("已挑起麵糊，隨拖曳方向翻轉。");grip.turned=true;}
    }
   }
  }
  grip.prev=pt;
 }
-function hit(x,y){return document.elementFromPoint(x,y)?.closest(".well[data-i]:not(:disabled)")}
+function hit(x,y){return window.MarubiView.at(x,y)?.closest(".well[data-i]:not(:disabled)")}
 const liquidTool=t=>t==="batter";
 function strokeAt(stroke,point,start=false){
  const t=stroke.t;
@@ -1314,7 +1308,7 @@ function strokeAt(stroke,point,start=false){
 function visit(el,ev,entered){if(!el||!down)return;const i=Number(el.dataset.i);if(down.i!==i){down.i=i;inspected=i;}
  const t=down.t;
  if(panTool(t)){
-  const pt=t==="oil"?dropTarget(ev.clientX,ev.clientY,{kind:t}).point:panPoint(ev.clientX,ev.clientY,el);
+  const pt=t==="oil"?dropTarget(window.MarubiView.x(ev),window.MarubiView.y(ev),{kind:t}).point:panPoint(window.MarubiView.x(ev),window.MarubiView.y(ev),el);
   if(pt){strokeAt(down,pt,!entered);return;}
   if(t==="oil")return;
  }
@@ -1323,15 +1317,15 @@ function visit(el,ev,entered){if(!el||!down)return;const i=Number(el.dataset.i);
 wells.addEventListener("pointerdown",e=>{
  const el=e.target.closest(".well:not(:disabled)");if(!el||active!=="fill"||e.button>0||down||drag||paused||finished)return;
  if(e.pointerType==="mouse")el.focus({preventScroll:true});
- e.preventDefault();down={pid:e.pointerId,t:active,i:-1,seen:new Set(),start:Number(el.dataset.i),x:e.clientX,y:e.clientY,origin:[e.clientX,e.clientY],motion:0,size:el.getBoundingClientRect().width};if(e.pointerType!=="mouse")wells.setPointerCapture(e.pointerId);visit(el,e,false);
+ e.preventDefault();down={pid:e.pointerId,t:active,i:-1,seen:new Set(),start:Number(el.dataset.i),x:window.MarubiView.x(e),y:window.MarubiView.y(e),origin:[window.MarubiView.x(e),window.MarubiView.y(e)],motion:0,size:window.MarubiView.rect(el).width};if(e.pointerType!=="mouse")wells.setPointerCapture(e.pointerId);visit(el,e,false);
 });
 document.addEventListener("pointermove",e=>{if(!down||down.pid!==e.pointerId)return;
  if(e.pointerType==="mouse"&&e.buttons===0){down=null;return;}
  if(isNeedle(down.t)){down=null;return;}
- const b=hit(e.clientX,e.clientY);
- if(b&&panPoint(e.clientX,e.clientY,b))visit(b,e,true);
+ const b=hit(window.MarubiView.x(e),window.MarubiView.y(e));
+ if(b&&panPoint(window.MarubiView.x(e),window.MarubiView.y(e),b))visit(b,e,true);
  else if(panTool(down.t)){
-  const pt=down.t==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));down.i=pt?-2:-1;
+  const pt=down.t==="oil"?dropTarget(window.MarubiView.x(e),window.MarubiView.y(e),{kind:"oil"}).point:panPoint(window.MarubiView.x(e),window.MarubiView.y(e),window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e)));down.i=pt?-2:-1;
   if(pt)strokeAt(down,pt);else if(down.t==="oil")down.previous=null;
  }else down.i=-1;
 });
@@ -1341,13 +1335,13 @@ window.addEventListener("blur",()=>{down=null;freeStroke=null;});
 wells.addEventListener("click",e=>{const el=e.target.closest(".well:not(:disabled)");if(el&&e.detail===0&&active==="fill")perform(Number(el.dataset.i),"fill")});
 stage.addEventListener("pointerdown",e=>{
  if(down||drag||freeStroke||paused||finished||active!=="fill"||e.button!==0||e.target.closest(".well,.serving,.scene-action-stack")||e.target.closest(sources))return;
- const pt=active==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,e.target);if(!pt&&!(kitchen?.tableAt?.(e.clientX,e.clientY)||stage.dataset.renderer!=="webgl"&&fallbackTableAt(e.clientX,e.clientY)))return;
+ const pt=active==="oil"?dropTarget(window.MarubiView.x(e),window.MarubiView.y(e),{kind:"oil"}).point:panPoint(window.MarubiView.x(e),window.MarubiView.y(e),e.target);if(!pt&&!(kitchen?.tableAt?.(window.MarubiView.x(e),window.MarubiView.y(e))||stage.dataset.renderer!=="webgl"&&fallbackTableAt(window.MarubiView.x(e),window.MarubiView.y(e))))return;
  freeStroke={pid:e.pointerId,t:active,pt};stage.setPointerCapture(e.pointerId);e.preventDefault();
  if(pt)strokeAt(freeStroke,pt,true);
 });
 stage.addEventListener("pointermove",e=>{
  if(freeStroke?.pid!==e.pointerId)return;
- const pt=freeStroke.t==="oil"?dropTarget(e.clientX,e.clientY,{kind:"oil"}).point:panPoint(e.clientX,e.clientY,document.elementFromPoint(e.clientX,e.clientY));
+ const pt=freeStroke.t==="oil"?dropTarget(window.MarubiView.x(e),window.MarubiView.y(e),{kind:"oil"}).point:panPoint(window.MarubiView.x(e),window.MarubiView.y(e),window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e)));
  freeStroke.pt=pt;if(pt)strokeAt(freeStroke,pt);
 });
 stage.addEventListener("pointerup",e=>{
@@ -1374,7 +1368,7 @@ $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPendin
 $("again").onclick=()=>{$("result").close();restart()};$("closeResult").onclick=()=>$("result").close();
 function loop(now){
  const elapsed=Math.max(0,(now-last)/1000), dt=Math.min(.1,elapsed);last=now;
- if(!paused&&!finished&&!document.hidden&&!$("resetDialog").open&&!$("modeDialog").open&&$("landscapeGate").hidden){
+ if(!paused&&!finished&&!document.hidden&&!$("resetDialog").open&&!$("modeDialog").open){
   stall.tick(elapsed);step(pan,heat,dt,stall.stableHeat());const pouring=carriedPour||Boolean(liquidTool(freeStroke?.t)&&freeStroke.pt)||liquidTool(down?.t)&&down.i!==-1;
   updateSizzle(now);
   flow.simulate(pan,dt,pouring,solids.surface);solids.step(dt,pan,flow.disturb);
@@ -1392,7 +1386,7 @@ function loop(now){
 }
 const orderObserver=new ResizeObserver(alignOrderCard);
 orderObserver.observe(stage);orderObserver.observe(stage.querySelector(".service-hud"));
-setTheme(stored("theme","blue"));setMode(stored("mode","dark"));setHeat(DEFAULT_HEAT);setTool("none");paint();requestAnimationFrame(loop);
+setHeat(DEFAULT_HEAT);setTool("none");paint();requestAnimationFrame(loop);
 const quick=$("finishQuick");
 const setQuick=()=>{quick.hidden=Boolean(stall.playing());quick.disabled=$("finish").disabled;};
 new MutationObserver(setQuick).observe($("finish"),{attributes:true,attributeFilter:["disabled"]});setQuick();
