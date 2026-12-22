@@ -79,7 +79,7 @@ function cut(s,k){
 function assess(o,pan,s){
  const plates=pan.filter(p=>p.served&&!p.delivered), r=recipes[o.flavor];
  if(plates.length!==o.qty)return "份數不符：需要 "+o.qty+" 顆，目前 "+plates.length+" 顆。";
- if(plates.some(p=>deliveryCookingState(p)))return "熟度不符：金黃色面積需達 50% 且未達燒焦門檻。";
+ if(plates.some(p=>deliveryCookingState(p)))return "熟度不符：金黃色面積需達 40% 且未達燒焦門檻。";
  if(plates.some(p=>!(p.fill.octo>=1)))return "少了章魚內餡。";
  if(plates.some(p=>r.toppings.some(k=>!p.dress.includes(k))||p.dress.some(k=>!r.toppings.includes(k)&&!(k==="sesame"&&s.upgrades.stock))))return "有少加或加錯的調味料。";
  return "";
@@ -235,6 +235,18 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  }
  const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day,cosmetics:state.cosmetics}));
  const note=text=>{$("stallNotice").textContent=text};
+  let deliveryToastTimer=0;
+  function clearDeliveryToast(){
+   clearTimeout(deliveryToastTimer);deliveryToastTimer=0;
+   $("deliveryIssueToast")?.replaceChildren();
+  }
+  function showDeliveryToast(reason,title){
+   const host=$("deliveryIssueToast");if(!host)return;
+   clearDeliveryToast();
+   const item=document.createElement("div");item.className="delivery-issue-barrage";
+   item.dataset.issue=reason;item.textContent=title;host.append(item);
+   deliveryToastTimer=setTimeout(clearDeliveryToast,2900);
+  }
  function clock(){
   const playing=mode==="shift",soon=playing?state.orders[0]:null,seconds=soon?Math.ceil(soon.left):0;
   const stateText=playing?(paused?"營業暫停":"營業中"):"休息中";
@@ -468,7 +480,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   const playing=mode==="shift",target=playing?"休息中":"開始營業";
   if(confirmed!==true){$("modePrompt").textContent="確定切換到「"+target+"」？目前鍋盤與裝盤會清空"+(playing?"，未完成訂單會結束。":"，客人將開始限時點餐。");if(!$("modeDialog").open)$("modeDialog").showModal();return false;}
   if(playing){V.stop(state);mode="rest"}else{V.start(state);mode="shift";}
-  clearReaction();clearFireworks();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
+  clearReaction();clearFireworks();clearDeliveryToast();selected=0;key="";$("orderCards").replaceChildren();onReset();save();if(!playing)sfx("order");
   note(playing?"休息中，不計時。裝盤後可交付評分。":"客人依序從左側排隊，只有正中央正在點餐。");paint();return true;
  }
  $("stallStart").onclick=()=>switchMode();
@@ -481,14 +493,13 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(!r.ok){
    note(r.reason==="flavor"?"這個口味不在此客人的剩餘訂單中，章魚燒已放回裝盤處。":r.reason==="unready"?"這顆尚未煎熟、燒焦，或章魚與調味不符合配方，已放回裝盤處。":"這位客人已離開，章魚燒已放回裝盤處。");
    const notices={
-    raw:["章魚燒尚未熟透","金黃色澤的總表面積未達 50%，此顆無法交付，已回到裝盤處。"],
-    burnt:["章魚燒已燒焦","深褐色面積達 80% 或更黑色澤達 35%，此顆無法交付，已回到裝盤處。"],
+    raw:["章魚燒尚未熟透","金黃色澤的總表面積未達 40%，此顆無法交付，已回到裝盤處。"],
+    burnt:["章魚燒已燒焦","深褐色面積達 80% 或更黑色澤達 50%，此顆無法交付，已回到裝盤處。"],
     uneven:["章魚燒受熱不均","同時有未熟與燒焦區域，此顆無法交付，已回到裝盤處。"]
    };
    if(notices[r.reason]){
-    const [title,message]=notices[r.reason], dialog=$("deliveryIssueDialog");
-    note(message);$("deliveryIssueTitle").textContent=title;$("deliveryIssueMessage").textContent=message;
-    if(!dialog.open)dialog.showModal();
+    const [title,message]=notices[r.reason];
+     note(message);showDeliveryToast(r.reason,title);
    }
    if(r.reason!=="inactive"&&current?.id===id)reactGuest(current,"angry",false);
    sfx(210);return false;

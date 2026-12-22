@@ -532,7 +532,7 @@ const sphereSamples=Array.from({length:contactCount},(_,i)=>{
 });
 // Judge the material color, not the current camera, lighting, visible hemisphere or toppings.
  // These crust bands follow the renderer's gold -> toasted brown -> black palette.
- const SURFACE_COOKING=Object.freeze({goldColor:.45,brownColor:.85,blackColor:.96,cookedArea:.50,brownArea:.80,blackArea:.35});
+ const SURFACE_COOKING=Object.freeze({goldColor:.45,brownColor:.85,blackColor:.96,cookedArea:.40,brownArea:.80,blackArea:.50});
  const surfaceWeights=Array.from({length:contactHeight},(_,row)=>
   (Math.cos(row*Math.PI/contactHeight)-Math.cos((row+1)*Math.PI/contactHeight))/(2*contactWidth));
  function surfaceCooking(p){

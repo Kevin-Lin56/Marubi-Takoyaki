@@ -409,3 +409,16 @@ body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-le
 .icon-kitchen.game-only .scene-notices #toolNotice #status{font-size:.84em;line-height:1.38;white-space:pre-line;word-break:break-all}
 
 .icon-kitchen.game-only .scene-action-stack .scene-notices{width:calc(11.8em + 18px)}
+
+/* The right-hand HUD contains only the selected-object name. Keep internal text out of the layout. */
+.icon-kitchen.game-only .scene-notices #status[hidden],.icon-kitchen.game-only .scene-notices #stallNotice[hidden]{display:none!important}
+.icon-kitchen.game-only .scene-action-stack .scene-notices{width:auto;min-width:0;max-width:calc(11.8em + 18px)}
+.icon-kitchen.game-only .scene-notices #toolNotice{display:block;padding:6px 10px;min-width:0;text-align:center}
+.icon-kitchen.game-only .scene-notices #selectedToolNotice{display:block;font-size:1.18em;line-height:1.25}
+/* Non-blocking delivery warning. Its motion follows the logical 16:9 game frame even in portrait rotation. */
+#deliveryIssueToast{position:absolute;inset:14% 0 auto;z-index:85;display:grid;place-items:center;pointer-events:none;overflow:hidden;min-height:0}
+#deliveryIssueToast:empty{display:none}
+.delivery-issue-barrage{max-width:88%;padding:.55em 1.25em;border-radius:999px;border:1px solid #ffe6b0;color:#fff5e0;background:linear-gradient(165deg,#b96a37,#73321e 48%,#4c1f19 52%,#8e4826);font-size:clamp(.92rem,2.1vw,1.55rem);font-weight:900;text-align:center;box-shadow:inset 0 1px 2px #fff4c87f,0 3px 8px #10080888;text-shadow:0 1px 3px #3b170e;animation:delivery-barrage 2.8s ease-in-out both;pointer-events:none}
+.delivery-issue-barrage[data-issue=burnt],.delivery-issue-barrage[data-issue=uneven]{background:linear-gradient(165deg,#ae4c4a,#802727 48%,#48181b 52%,#8d3532);border-color:#ffb2a8}
+@keyframes delivery-barrage{0%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,100vw) / 2))}16%,80%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,100vw) / -2))}}
+@media(prefers-reduced-motion:reduce){.delivery-issue-barrage{animation:none}}
