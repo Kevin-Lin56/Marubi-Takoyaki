@@ -241,7 +241,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .object-ghost[data-shape=needle][data-valid=true] .needle-touch{opacity:.80;filter:drop-shadow(0 0 2px #ffd289)}
 
 /* Stop OS selection/callout without disabling page scrolling or keyboard focus. */
-.icon-kitchen .app,.icon-kitchen .app *,.icon-kitchen dialog,.icon-kitchen dialog *,.icon-kitchen #objectGhost,.icon-kitchen #objectGhost *{
+.icon-kitchen .app,.icon-kitchen .app *,.icon-kitchen dialog,.icon-kitchen dialog *,.icon-kitchen :is(#objectGhost,.touch-tool-ghost),.icon-kitchen :is(#objectGhost,.touch-tool-ghost) *{
  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent
 }
 .icon-kitchen .app img,.icon-kitchen .app svg{-webkit-user-drag:none}
@@ -264,10 +264,10 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .icon-kitchen #panIndicator{color:#ffba7a}
 
 /* v1.0.6: one colour dot follows the action; shelf controls retain their art. */
-.icon-kitchen #objectGhost:not([hidden]){display:block;width:0;height:0;padding:0;transform:none;overflow:visible;pointer-events:none}
-.icon-kitchen #objectGhost[hidden]{display:none}
-.icon-kitchen #objectGhost::before{position:absolute;inset:auto;left:0;top:0;transform:translate(-50%,-50%);box-sizing:border-box;width:11px;height:11px;border-radius:50%;border:1px solid #ffefd8;background:var(--ghost-color);box-shadow:0 0 0 1px #20151d,0 1px 4px #120b14aa}
-.icon-kitchen #objectGhost[data-valid=true]::before{box-shadow:0 0 0 2px #ffefd880,0 1px 4px #120b14aa}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost):not([hidden]){display:block;width:0;height:0;padding:0;transform:none;overflow:visible;pointer-events:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[hidden]{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)::before{position:absolute;inset:auto;left:0;top:0;transform:translate(-50%,-50%);box-sizing:border-box;width:11px;height:11px;border-radius:50%;border:1px solid #ffefd8;background:var(--ghost-color);box-shadow:0 0 0 1px #20151d,0 1px 4px #120b14aa}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-valid=true]::before{box-shadow:0 0 0 2px #ffefd880,0 1px 4px #120b14aa}
 .icon-kitchen #stationLeft button:is([data-stock],[data-prop]) .side-name,
 .icon-kitchen #seasoningButtons .side-name{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;font-size:clamp(.69rem,.95vw,.86rem);line-height:1.1}
 .icon-kitchen .workbench :is(#stockHotspots,#seasoningButtons,#propButtons){gap:5px 3px;align-items:stretch}
@@ -285,8 +285,8 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .icon-kitchen #heatPreheat{min-height:34px;margin:0;width:100%;max-width:170px}
 
 /* Only the free-turn pick has a held silhouette; all other tools still use dots. */
-.icon-kitchen #objectGhost[data-shape=needle]::before{display:none}
-.icon-kitchen #objectGhost:not([data-shape=needle]) .needle-icon{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=needle]::before{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost):not([data-shape=needle]) .needle-icon{display:none}
 .icon-kitchen #stationLeft #tools button[data-facing]::after{display:none}
 @media(min-width:1025px){
  .icon-kitchen .webgl3d .nearby-stock button{transform:translate(-50%,-50%);width:46px;min-width:0;min-height:36px;padding:0}
@@ -340,7 +340,7 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .icon-kitchen .webgl3d .nearby-stock button>*{display:none}
 .icon-kitchen .webgl3d .nearby-stock button[hidden]{display:none!important}
 .icon-kitchen .webgl3d .nearby-stock button:hover,.icon-kitchen .webgl3d .nearby-stock button[aria-pressed=true]{outline:1px solid #ffdb94;outline-offset:1px;border-radius:8px}
-.icon-kitchen #objectGhost[data-shape=ingredient]::before,.icon-kitchen #objectGhost:not([data-shape=ingredient]) .ghost-art{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=ingredient]::before,.icon-kitchen :is(#objectGhost,.touch-tool-ghost):not([data-shape=ingredient]) .ghost-art{display:none}
 .ghost-art{position:absolute;left:0;top:0;transform:translate(-50%,-72%);width:30px;text-align:center;line-height:1;font-size:1.23rem;filter:drop-shadow(0 2px 3px #170e0ccc)}
 .icon-kitchen .ghost-art .stock-art{width:100%;display:block}
 .char-smoke{display:none;position:absolute;pointer-events:none;z-index:4;left:50%;top:34%;width:1px;height:1px}
@@ -370,21 +370,21 @@ dialog{color:var(--ink);background:var(--panel);border:1px solid var(--line);bor
 .stage-heat output{background:#211616ed;border:1px solid #cea67388;border-radius:7px;color:#fff5db;line-height:1.25;font-size:clamp(.61rem,1vw,.84rem);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;padding:1px 5px;text-shadow:0 1px 1px #241411}
 .stage:not(.webgl3d) .stove .dial{display:none}
 
-#objectGhost[data-shape="scraper"] { width:40px;height:24px;background:none;border:0;box-shadow:none;transform:translate(-50%,-50%) rotate(-22deg); }
-#objectGhost[data-shape="scraper"]::before { content:"";position:absolute;left:3px;top:4px;width:18px;height:16px;border-radius:3px 1px 1px 3px;background:linear-gradient(110deg,#78909f,#f6fbff 37%,#a0b5c1 70%,#58717c);border:1px solid #607a87; }
-#objectGhost[data-shape="scraper"]::after { content:"";position:absolute;left:20px;top:8px;width:19px;height:9px;border-radius:2px 9px 9px 2px;background:linear-gradient(#a87148,#462416); }
-#objectGhost[data-shape="scraper"] .ghost-art { display:none; }
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] { width:40px;height:24px;background:none;border:0;box-shadow:none;transform:translate(-50%,-50%) rotate(-22deg); }
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"]::before { content:"";position:absolute;left:3px;top:4px;width:18px;height:16px;border-radius:3px 1px 1px 3px;background:linear-gradient(110deg,#78909f,#f6fbff 37%,#a0b5c1 70%,#58717c);border:1px solid #607a87; }
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"]::after { content:"";position:absolute;left:20px;top:8px;width:19px;height:9px;border-radius:2px 9px 9px 2px;background:linear-gradient(#a87148,#462416); }
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] .ghost-art { display:none; }
 
 .icon-kitchen #stationLeft #tools button[data-tool="clean"] .toolname{display:block;color:#fff3d8;white-space:nowrap;font-size:clamp(.60rem,1vw,.79rem);line-height:1.1;text-shadow:0 1px 3px #211}
 
-.icon-kitchen #objectGhost[data-shape="scraper"],.icon-kitchen #objectGhost[data-shape="held-bottle"]{width:0;height:0;transform:none;overflow:visible}
-.icon-kitchen #objectGhost:is([data-shape="scraper"],[data-shape="held-bottle"])::before,.icon-kitchen #objectGhost:is([data-shape="scraper"],[data-shape="held-bottle"])::after{display:none}
-#objectGhost .scraper-ghost,#objectGhost .held-bottle{display:none;position:absolute;pointer-events:none;filter:drop-shadow(0 2px 3px #1c100acc)}
-#objectGhost[data-shape="scraper"] .scraper-ghost{display:block;width:60px;left:-18px;top:-19px;transform-origin:18px 19px;transform:rotate(-25deg)}
-#objectGhost[data-shape="scraper"] .scraper-ghost svg{width:60px;height:auto;display:block}
-#objectGhost[data-shape="held-bottle"] .held-bottle{display:block;width:39px;height:53px;left:-19px;top:-26px;transform-origin:center center}
-#objectGhost[data-shape="held-bottle"][data-action="pour"] .held-bottle{transform:rotate(-83deg)}
-#objectGhost .held-bottle svg,#objectGhost .held-bottle .oil-art{width:100%;height:100%;display:block}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"],.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"]{width:0;height:0;transform:none;overflow:visible}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost):is([data-shape="scraper"],[data-shape="held-bottle"])::before,.icon-kitchen :is(#objectGhost,.touch-tool-ghost):is([data-shape="scraper"],[data-shape="held-bottle"])::after{display:none}
+:is(#objectGhost,.touch-tool-ghost) .scraper-ghost,:is(#objectGhost,.touch-tool-ghost) .held-bottle{display:none;position:absolute;pointer-events:none;filter:drop-shadow(0 2px 3px #1c100acc)}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] .scraper-ghost{display:block;width:60px;left:-18px;top:-19px;transform-origin:18px 19px;transform:rotate(-25deg)}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] .scraper-ghost svg{width:60px;height:auto;display:block}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"] .held-bottle{display:block;width:39px;height:53px;left:-19px;top:-26px;transform-origin:center center}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-action="pour"] .held-bottle{transform:rotate(-83deg)}
+:is(#objectGhost,.touch-tool-ghost) .held-bottle svg,:is(#objectGhost,.touch-tool-ghost) .held-bottle .oil-art{width:100%;height:100%;display:block}
 
 /* Scene objects have invisible hit areas; keyboard focus stays discoverable. */
 .icon-kitchen .webgl3d :is(.nearby-stock button,.well,.serving):hover:not(:focus-visible),
@@ -557,13 +557,13 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 }
 
 /* Cursor anchors at the rubber handle; its blade center lies 26 px to the left. */
-#objectGhost[data-shape="scraper"] .scraper-ghost{width:54px;left:-37px;top:-14px;transform:none}
-#objectGhost[data-shape="scraper"] .scraper-ghost svg{width:54px;height:auto}
-#objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{transform:rotate(24deg);top:-49px;transform-origin:50% 96%}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] .scraper-ghost{width:54px;left:-37px;top:-14px;transform:none}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"] .scraper-ghost svg{width:54px;height:auto}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{transform:rotate(24deg);top:-49px;transform-origin:50% 96%}
 
 .prop-art{display:inline-flex;width:1.36em;height:1.62em;vertical-align:middle;flex:none}
-.prop-art svg,#objectGhost .held-bottle .prop-art{width:100%;height:100%;display:block}
-#objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-30px;top:-42px;transform:rotate(-27deg);transform-origin:60% 79%}
+.prop-art svg,:is(#objectGhost,.touch-tool-ghost) .held-bottle .prop-art{width:100%;height:100%;display:block}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-30px;top:-42px;transform:rotate(-27deg);transform-origin:60% 79%}
 .icon-kitchen .webgl3d .nearby-stock button[data-hit-outline="mesh"]{border-radius:0;min-width:0;min-height:0}
 .icon-kitchen .webgl3d .nearby-stock button[data-hit-outline="mesh"]:focus-visible{background:#e4c79b52;outline:none}
 
@@ -572,16 +572,16 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .iron-tint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:inherit;mix-blend-mode:screen}
 .icon-kitchen .webgl3d .iron-tint{display:none}
 .shelf-prop[data-prop="oil"] .oil-art{transform:rotate(180deg)}
-#objectGhost[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-19px;top:-19px;transform:rotate(7deg);transform-origin:50% 35%}
+:is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-tool-kind="oil"] .held-bottle{left:-19px;top:-19px;transform:rotate(7deg);transform-origin:50% 35%}
 
 .icon-kitchen .stage:not(.webgl3d) .well .ball{z-index:2}
 
 /* An occupied hand removes the corresponding prop art without moving its dock. */
 .icon-kitchen #nearbyStock button.hand-away{visibility:hidden;pointer-events:none}
 .icon-kitchen :is(#propButtons,#stockHotspots,#tools,#seasoningButtons) .hand-away :is(.toolicon,.oil-art,.prop-art,.stock-art){visibility:hidden}
-.icon-kitchen #objectGhost[data-shape="held-bottle"][data-tool-kind="oil"][data-action="hold"] .held-bottle{transform:rotate(180deg);left:-19px;top:-38px;transform-origin:50% 50%}
-.icon-kitchen #objectGhost[data-shape="held-bottle"][data-tool-kind="oil"][data-action="pour"] .held-bottle{transform:rotate(7deg)}
-.icon-kitchen #objectGhost[data-shape="scraper"][data-action="work"] .scraper-ghost{transform:rotate(-8deg)}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-tool-kind="oil"][data-action="hold"] .held-bottle{transform:rotate(180deg);left:-19px;top:-38px;transform-origin:50% 50%}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape="held-bottle"][data-tool-kind="oil"][data-action="pour"] .held-bottle{transform:rotate(7deg)}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape="scraper"][data-action="work"] .scraper-ghost{transform:rotate(-8deg)}
 .icon-kitchen .stage:not(.webgl3d) .pan{box-shadow:inset 0 3px 0 #abb5b980,inset 0 6px 0 #182027,0 6px 0 #17161a,0 10px 14px #110d126b}
 /* In compatibility mode a saturated unturned mold meets the inside edge. */
 .icon-kitchen .stage:not(.webgl3d) .well[data-mold-full="true"] .ball{inset:1%;width:98%;transform:none;border-radius:50%}
@@ -683,11 +683,11 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .stage:not(.webgl3d) .serving[data-occupied=false]{background:#46221142;box-shadow:inset 0 2px 5px #2c130970;border:1px solid #f9cf8b68}
 .icon-kitchen .webgl3d .serving[data-occupied=false]:hover{outline-color:#ffeb97b3}
 .icon-kitchen .workbench :is(.scene-fork,.shelf-prop,[data-scene-clean],#tools button){touch-action:none}
-.icon-kitchen #objectGhost[data-shape=needle] .transfer-needle{display:none}
-.icon-kitchen #objectGhost[data-shape=transfer]{width:0;height:0;padding:0;transform:none;overflow:visible}
-.icon-kitchen #objectGhost[data-shape=transfer]::before,.icon-kitchen #objectGhost[data-shape=transfer]::after{display:none}
-.icon-kitchen #objectGhost[data-shape=transfer] .transfer-needle{display:block;position:absolute;left:-13px;top:-41px;width:80px;height:56px;transform-origin:13px 41px;transform:scale(var(--needle-scale,1))}
-.icon-kitchen #objectGhost[data-shape=transfer].carrying::after{content:"";display:block;position:absolute;top:calc(-44px * var(--needle-scale));left:calc(48px * var(--needle-scale));width:calc(25px * var(--needle-scale));height:calc(25px * var(--needle-scale));border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffdf95,#bc632d 67%,#602510)}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=needle] .transfer-needle{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer]{width:0;height:0;padding:0;transform:none;overflow:visible}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer]::before,.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer]::after{display:none}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer] .transfer-needle{display:block;position:absolute;left:-13px;top:-41px;width:80px;height:56px;transform-origin:13px 41px;transform:scale(var(--needle-scale,1))}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer].carrying::after{content:"";display:block;position:absolute;top:calc(-44px * var(--needle-scale));left:calc(48px * var(--needle-scale));width:calc(25px * var(--needle-scale));height:calc(25px * var(--needle-scale));border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffdf95,#bc632d 67%,#602510)}
 .season-shake{position:absolute;pointer-events:none;z-index:35;display:grid;justify-items:center;transform:translate(-50%,-70%);height:61px;width:54px}
 .season-shake .prop-art{width:45px;height:48px;align-self:start;animation:marubi-season .56s ease-out both}
 .season-stream{position:absolute;top:32px;left:50%;width:5px;height:21px;border-radius:50%;animation:marubi-fall .11s .16s alternate 4 both}
@@ -779,8 +779,14 @@ html,body.icon-kitchen{margin:0;overflow:hidden;overscroll-behavior:none}
 .icon-kitchen .stage:not(.webgl3d) #plate{width:clamp(106px,37%,370px);left:50%;right:auto;transform:translateX(-50%);height:clamp(46px,16%,112px);min-height:0;padding:3px 4%;grid-template-rows:repeat(2,minmax(0,1fr));gap:3px 5px}
 .icon-kitchen .stage:not(.webgl3d) #plate .serving{min-height:0;height:100%;width:100%;padding:0;aspect-ratio:auto}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock{display:block;position:absolute;inset:0;pointer-events:none;z-index:5}
-.icon-kitchen .stage:not(.webgl3d) #nearbyStock button:not([data-trash]){display:none}
-.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:28%;top:83.7%;transform:translate(-50%,-50%);width:clamp(24px,6%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock button:not([data-trash]):not(.scene-fork[data-facing]){display:none}
+.icon-kitchen .workbench:has(>.stage:not(.webgl3d)) #tools [data-facing]{display:none}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing]{display:grid;place-items:center;position:absolute;left:26%;top:87%;transform:translate(-50%,-50%);width:clamp(24px,7%,74px);aspect-ratio:1.45;min-height:0;padding:0;border:0;background:none;box-shadow:none;pointer-events:auto}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing="-1"]{left:74%}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork .needle-icon{width:92%;height:auto}
+.icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing="-1"] .needle-icon{transform:scaleX(-1)}
+.icon-kitchen .stage.webgl3d #nearbyStock .scene-fork[data-facing] .needle-icon{display:none}
+.icon-kitchen .stage:not(.webgl3d) [data-trash]{display:grid;place-items:center;position:absolute;left:19%;top:83.7%;transform:translate(-50%,-50%);width:clamp(24px,6%,58px);min-height:0;padding:0;border:0;background:none;pointer-events:auto}
 .icon-kitchen .stage:not(.webgl3d) [data-trash] svg{width:100%;height:auto}
 .icon-kitchen #rightTools button[data-tool=transfer] .needle-icon{transform:scaleX(-1)}
 
@@ -919,8 +925,8 @@ body:has(.stage[data-renderer=webgl]) .delivery-ghost{display:none}
 .icon-kitchen .stage:not(.webgl3d)[data-skin-screen]:not([data-skin-screen="0"]){background:linear-gradient(0deg,#140e1edc,transparent 77%),repeating-linear-gradient(90deg,#ffffff22 0 1px,#0003 2px 4px,transparent 6px 15px),var(--skin-screen-pattern)}
 .icon-kitchen .stage:not(.webgl3d)[data-skin-griddle]:not([data-skin-griddle="0"]) .pan{background:linear-gradient(150deg,var(--skin-griddle-trim),var(--skin-griddle) 19%,#251f24 87%);border-color:var(--skin-griddle-trim)}
 .icon-kitchen .stage:not(.webgl3d)[data-skin-tray]:not([data-skin-tray="0"]) #plate{background:repeating-linear-gradient(4deg,transparent 0 3px,#3019243b 4px 6px),linear-gradient(var(--skin-tray-trim),var(--skin-tray));border-color:var(--skin-tray-trim)}
-[data-tool=turn],#objectGhost[data-shape=needle]{--skin-fork-handle:var(--skin-skewer,#62351f);--skin-fork-trim:var(--skin-skewer-trim,#a56b3d)}
-[data-tool=transfer],#objectGhost[data-shape=transfer]{--skin-fork-handle:var(--skin-transfer,#62351f);--skin-fork-trim:var(--skin-transfer-trim,#a56b3d)}
+[data-tool=turn],:is(#objectGhost,.touch-tool-ghost)[data-shape=needle]{--skin-fork-handle:var(--skin-skewer,#62351f);--skin-fork-trim:var(--skin-skewer-trim,#a56b3d)}
+[data-tool=transfer],:is(#objectGhost,.touch-tool-ghost)[data-shape=transfer]{--skin-fork-handle:var(--skin-transfer,#62351f);--skin-fork-trim:var(--skin-transfer-trim,#a56b3d)}
 
 .skin-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .skin-filters select{min-height:40px}

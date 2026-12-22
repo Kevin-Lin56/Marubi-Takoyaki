@@ -287,13 +287,13 @@
 .game-only #stage:not(.webgl3d) [data-stock][aria-pressed=true] .stock-art{transform:translateY(-7px) rotate(-3deg)}
 @media(prefers-reduced-motion:reduce){.game-only #stage:not(.webgl3d) [data-stock] .stock-art{transition:none}}
 
-.icon-kitchen #objectGhost[data-shape=needle] .needle-icon{left:-2px;top:-46px;transform-origin:2px 46px}
-.icon-kitchen #objectGhost[data-shape=transfer] .transfer-needle{left:-2px;top:-46px;transform-origin:2px 46px}
-.icon-kitchen #objectGhost[data-shape=scraper] .scraper-ghost{width:64.8px;left:-60px;top:-16.8px;transform-origin:60px 16.8px}
-.icon-kitchen #objectGhost[data-shape=held-bottle][data-tool-kind=batter] .held-bottle{left:-19px;top:-48px;transform-origin:19px 48px}
-.icon-kitchen #objectGhost[data-shape=held-bottle][data-tool-kind=oil] .held-bottle{left:-19px;top:-4px;transform-origin:19px 4px}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=needle] .needle-icon{left:-2px;top:-46px;transform-origin:2px 46px}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=transfer] .transfer-needle{left:-2px;top:-46px;transform-origin:2px 46px}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=scraper] .scraper-ghost{width:64.8px;left:-60px;top:-16.8px;transform-origin:60px 16.8px}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=held-bottle][data-tool-kind=batter] .held-bottle{left:-19px;top:-48px;transform-origin:19px 48px}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=held-bottle][data-tool-kind=oil] .held-bottle{left:-19px;top:-4px;transform-origin:19px 4px}
 
-.icon-kitchen #objectGhost[data-shape=scraper] .scraper-ghost svg{width:100%;height:auto}
+.icon-kitchen :is(#objectGhost,.touch-tool-ghost)[data-shape=scraper] .scraper-ghost svg{width:100%;height:auto}
 
 /* Symmetric side rails keep the countdown centered in the scene, not between unequal buttons. */
 .game-only .scene-ui{
