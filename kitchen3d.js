@@ -1,20 +1,38 @@
-// Map the natural browser viewport to the rotated landscape play surface.
+// Fit the two reference compositions without stretching the scene or its hit areas.
 window.MarubiView=(()=>{
  const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
- const width=()=>window.innerWidth,height=()=>window.innerHeight;
+ const full=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
+ let frame;
+ function fit(){
+  const width=Math.max(1,window.innerWidth),height=Math.max(1,window.innerHeight),turn=rotated.matches;
+  const logicalW=turn?height:width,logicalH=turn?width:height,aspect=full()?16/9:1919/909;
+  const w=Math.min(logicalW,logicalH*aspect),h=w/aspect,x=(logicalW-w)/2,y=(logicalH-h)/2;
+  frame={width,height,turn,w,h,x,y,aspect};
+  const style=document.documentElement.style;
+  style.setProperty("--marubi-frame-w",w+"px");
+  style.setProperty("--marubi-frame-h",h+"px");
+  style.setProperty("--marubi-frame-left",(turn?width-y:x)+"px");
+  style.setProperty("--marubi-frame-top",(turn?x:y)+"px");
+  style.setProperty("--marubi-frame-angle",turn?"90deg":"0deg");
+  document.documentElement.dataset.marubiFrame=full()?"fullscreen":"window";
+ }
+ fit();
+ for(const event of ["resize","orientationchange"])window.addEventListener(event,fit);
+ for(const event of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(event,fit);
+ rotated.addEventListener?.("change",fit);
+ window.visualViewport?.addEventListener("resize",fit);
  const rect=el=>{
-  const r=el?.getBoundingClientRect();
-  if(!r||!rotated.matches)return r;
-  const left=r.top,top=width()-r.right;
-  return {left,top,right:r.bottom,bottom:width()-r.left,width:r.height,height:r.width};
+  const r=el?.getBoundingClientRect();if(!r)return r;
+  const {turn,width,x,y}=frame;
+  const left=(turn?r.top:r.left)-x,top=(turn?width-r.right:r.top)-y,w=turn?r.height:r.width,h=turn?r.width:r.height;
+  return {x:left,y:top,left,top,right:left+w,bottom:top+h,width:w,height:h};
  };
- return {
-  rect,
-  w:()=>rotated.matches?height():width(),h:()=>rotated.matches?width():height(),
-  x:e=>rotated.matches?e.clientY:e.clientX,y:e=>rotated.matches?width()-e.clientX:e.clientY,
-  rawX:(x,y)=>rotated.matches?width()-y:x,rawY:(x,y)=>rotated.matches?x:y,
-  at:(x,y)=>rotated.matches?document.elementFromPoint(width()-y,x):document.elementFromPoint(x,y)
- };
+ const rawX=(x,y)=>frame.turn?frame.width-(y+frame.y):x+frame.x;
+ const rawY=(x,y)=>frame.turn?x+frame.x:y+frame.y;
+ return {rect,w:()=>frame.w,h:()=>frame.h,
+  x:e=>(frame.turn?e.clientY:e.clientX)-frame.x,
+  y:e=>(frame.turn?frame.width-e.clientX:e.clientY)-frame.y,
+  rawX,rawY,at:(x,y)=>document.elementFromPoint(rawX(x,y),rawY(x,y))};
 })();
 "use strict";
 (()=>{
