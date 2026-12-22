@@ -2,6 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id);
 document.addEventListener("pointerdown",touchToolDown,{capture:true,passive:false});
+document.addEventListener("pointerdown",platedTouchDown,{capture:true,passive:false});
 document.addEventListener("pointermove",touchToolMove,{capture:true,passive:false});
 for(const type of ["pointerup","pointercancel","lostpointercapture"])document.addEventListener(type,touchToolEnd,{capture:true,passive:false});
 document.addEventListener("click",blockTouchClick,true);
@@ -1039,17 +1040,40 @@ function dropDelivery(){
  const d=deliveryDrag;if(!d)return;deliveryDrag=null;
  d.mark?.remove();d.source.classList.remove("serving-picked");stage.removeAttribute("data-delivery-target");stage.removeAttribute("data-delivery-slot");stage.removeAttribute("data-delivery-trash");stage.removeAttribute("data-delivery-x");stage.removeAttribute("data-delivery-y");
  if(d.source.hasPointerCapture(d.pid))d.source.releasePointerCapture(d.pid);
- if(d.moved)deliveryClick={source:d.source,expires:performance.now()+450};
+ if(d.moved||d.fromTouch)deliveryClick={source:d.source,expires:performance.now()+450};
 }
-plate.addEventListener("pointerdown",e=>{
- const b=e.target.closest(".serving"),i=Number(b?.dataset.i),food=pan.plated[i],id=stall?.playing()?stall.state.orders[0]?.id:null;
- if(!b||!food||e.button!==0||!e.isPrimary||active!=="none"||drag||deliveryDrag||seasonPending||paused||finished)return;
- deliveryDrag={pid:e.pointerId,source:b,i,food,id,x:window.MarubiView.x(e),y:window.MarubiView.y(e),moved:false,mark:null};
- b.setPointerCapture(e.pointerId);
-});
+function touchTraySlot(x,y){
+ // Pick the nearest physical slot (including empty slots) so adjacent occupied balls do not steal a tap.
+ let best=-1,bestDistance=Infinity;
+ for(let i=0;i<views.length;i++){
+  const button=views[i].plate,r=window.MarubiView.rect(button);
+  if(!r?.width||!r?.height)continue;
+  const pad=Math.min(13,Math.max(6,Math.min(r.width,r.height)*.25));
+  const rx=Math.max(20,r.width/2+pad),ry=Math.max(20,r.height/2+pad);
+  const dx=x-r.left-r.width/2,dy=y-r.top-r.height/2,dist=(dx/rx)**2+(dy/ry)**2;
+  if(dist<=1&&dist<bestDistance){best=i;bestDistance=dist;}
+ }
+ return best;
+}
+function beginPlatedDrag(e,b,fromTouch=false){
+ const i=Number(b?.dataset.i),food=pan.plated[i],id=stall?.playing()?stall.state.orders[0]?.id:null;
+ if(!b||!food||e.button!==0||(!fromTouch&&!e.isPrimary)||active!=="none"||drag||deliveryDrag||touchDrags.size||seasonPending||paused||finished)return false;
+ deliveryDrag={pid:e.pointerId,source:b,i,food,id,x:window.MarubiView.x(e),y:window.MarubiView.y(e),moved:false,mark:null,fromTouch};
+ try{b.setPointerCapture(e.pointerId);}catch{}
+ if(fromTouch){e.preventDefault();e.stopImmediatePropagation();}
+ return true;
+}
+function platedTouchDown(e){
+ if(e.pointerType!=="touch"||e.button!==0||active!=="none"||drag||deliveryDrag||touchDrags.size||seasonPending||paused||finished)return;
+ const target=e.target;if(!target.closest?.("#stage")||target.closest(".well,.nearby-stock button,.scene-ui,.stage-heat,.scene-rail,.order-ticket"))return;
+ const actual=target.closest(".serving[data-i]"),direct=actual&&plate.contains(actual)&&pan.plated[Number(actual.dataset.i)];
+ const i=direct?Number(actual.dataset.i):touchTraySlot(window.MarubiView.x(e),window.MarubiView.y(e));
+ if(i>=0&&pan.plated[i])beginPlatedDrag(e,views[i].plate,true);
+}
+plate.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")beginPlatedDrag(e,e.target.closest(".serving"));});
 document.addEventListener("pointermove",e=>{
  const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
- if(!d.moved&&Math.hypot(d.x-window.MarubiView.x(e),d.y-window.MarubiView.y(e))<7)return;
+ if(!d.moved&&Math.hypot(d.x-window.MarubiView.x(e),d.y-window.MarubiView.y(e))<(d.fromTouch?4.5:7))return;
  if(!d.moved){
   hideDragGuide();hidePlatedInfo();d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
   const mark=document.createElement("span");mark.className="delivery-ghost";mark.setAttribute("aria-hidden","true");
@@ -1064,7 +1088,7 @@ document.addEventListener("pointermove",e=>{
 },{passive:false});
 document.addEventListener("pointerup",e=>{
  const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
- if(!d.moved){dropDelivery();if(active!=="dress")showDragGuide(e,{kind:"delivery"});return;}
+ if(!d.moved){dropDelivery();if(d.fromTouch){e.preventDefault();showPlatedInfo(d.i);}if(active!=="dress")showDragGuide(e,{kind:"delivery"});return;}
  e.preventDefault();
  const trash=plateTrashTarget(e),hit=!trash&&d.id!=null&&deliveryTarget(e,d.id);dropDelivery();
  if(paused||finished||pan.plated[d.i]!==d.food)return;
@@ -1073,7 +1097,7 @@ document.addEventListener("pointerup",e=>{
   setStatus("已從裝盤處丟棄 1 顆章魚燒。");paint();return;
  }
  if(hit){if(stall.deliverPiece(d.id,d.food))setStatus("已交付 1 顆章魚燒。");return;}
- const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e)), slot=trayDropSlot(target);
+ const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e)), exactSlot=trayDropSlot(target),slot=exactSlot>=0?exactSlot:d.fromTouch&&!target?.closest(".well,.nearby-stock button,.scene-ui,.stage-heat,.order-ticket")?touchTraySlot(window.MarubiView.x(e),window.MarubiView.y(e)):-1;
  if(slot>=0){
   if(slot!==d.i){
    [pan.plated[d.i],pan.plated[slot]]=[pan.plated[slot],d.food];
@@ -1232,9 +1256,9 @@ window.addEventListener("resize",()=>{
 });
 
 const touchDrags=new Map(), touchReturns=new Map(), touchClicks=new Map();
-const parallelTool=kind=>kind==="clean"||kind==="oil"||kind==="batter"||kind==="transfer";
+const parallelTool=kind=>kind==="clean"||kind==="oil"||kind==="batter"||kind==="transfer"||kind==="turn";
 let touchArt=false;
-function touchToolKey(d){return d.spec.kind}
+function touchToolKey(d){return d.spec.kind==="turn"?"fork:"+(d.facing||1):d.spec.kind}
 function touchDockedAway(kind){
  return touchReturns.has(kind)||Array.from(touchDrags.values()).some(d=>d.moved&&touchToolKey(d)===kind);
 }
@@ -1251,14 +1275,14 @@ function stopTouchReturn(kind){
 }
 function touchHandModels(now){
  const hands=Array.from(touchDrags.values(),d=>d.hand).filter(Boolean);
- for(const [kind,r] of touchReturns){
-  const {hand,target,ghost}=r, t=Math.min(1,(now-r.start)/r.ms);
-  if(t>=1||document.hidden){stopTouchReturn(kind);continue;}
+ for(const [key,r] of touchReturns){
+  const {hand,target,ghost}=r,kind=hand.kind,t=Math.min(1,(now-r.start)/r.ms);
+  if(t>=1||document.hidden){stopTouchReturn(key);continue;}
   const q=1-(1-t)**3,straighten=1-(1-Math.min(1,t*1.38))**3;
   if(stage.dataset.renderer==="webgl"){
    hands.push({...hand,[kind==="batter"?"returning":"returningTool"]:{q,straighten},visible:true});continue;
   }
-  const b=window.MarubiView.rect(target),[u,v]=dockAnchor[kind]||[.5,.9];
+  const b=window.MarubiView.rect(target),[u,v]=(kind==="fork"&&hand.facing<0?[1,.82]:dockAnchor[kind])||[.5,.9];
   ghost.hidden=false;ghost.style.left=(hand.x+(b.left+b.width*u-hand.x)*q)+"px";
   ghost.style.top=(hand.y+(b.top+b.height*v-hand.y)*q-Math.sin(q*Math.PI)*13)+"px";
   if(r.art){
@@ -1271,6 +1295,10 @@ function touchHandModels(now){
 function applyTouchDrag(d,e,ending=false){
  const {kind}=d.spec,x=window.MarubiView.x(e),y=window.MarubiView.y(e);
  if(kind==="transfer"){withTouchArt(d,()=>handleUtensil(d,e,ending));return;}
+ if(kind==="turn"){
+  if(!d.needleGrip)d.needleGrip={id:d.pid,prev:needlePoint(d.x,d.y,d.facing),start:null,travel:0,x:d.x,y:d.y};
+  withTouchArt(d,()=>needleStrokeFor(d.needleGrip,e,ending,d.facing,false));return;
+ }
  if(kind==="clean"){
   const point=scraperPoint(x,y);
   withTouchArt(d,()=>showScraper(x,y,point,!!point));
@@ -1292,15 +1320,16 @@ function finishTouchDrag(d,e=null,cancel=false){
  if(!touchDrags.has(d.pid))return;
  if(d.moved&&!cancel&&e)applyTouchDrag(d,e,true);
  touchDrags.delete(d.pid);
+ if(d.spec.kind==="turn"&&!Array.from(touchDrags.values()).some(p=>p.spec.kind==="turn"))stage.dataset.needleContact="";
  if(d.pouring){d.pouring=false;flow.stop();}
  if(d.moved&&d.spec.kind==="transfer")window.Takoyaki.cancelTrayLift(pan);
  d.source.classList.remove("object-source-grabbed");
  if(d.source.hasPointerCapture(d.pid))d.source.releasePointerCapture(d.pid);
  if(d.moved&&d.hand&&!cancel&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-  const kind=d.spec.kind,target=d.source.querySelector(dockArt[kind]||".prop-art")||d.source;
+  const kind=d.hand.kind,key=touchToolKey(d),target=d.source.querySelector(dockArt[kind]||".prop-art")||d.source;
   const b=window.MarubiView.rect(target),distance=Math.hypot(d.hand.x-b.left-b.width/2,d.hand.y-b.top-b.height/2);
   const art=d.ghost.querySelector(returnArt[kind]||".held-bottle"), matrix=art&&getComputedStyle(art).transform;
-  touchReturns.set(kind,{hand:d.hand,target,ghost:d.ghost,art,transform:matrix&&matrix!=="none"?matrix:"",ms:Math.min(420,Math.max(240,220+distance*.37)),start:performance.now()});
+  touchReturns.set(key,{hand:d.hand,target,ghost:d.ghost,art,transform:matrix&&matrix!=="none"?matrix:"",ms:Math.min(420,Math.max(240,220+distance*.37)),start:performance.now()});
  }else d.ghost?.remove();
  refreshTouchDock();
  if(!drag&&!Array.from(touchDrags.values()).some(p=>p.moved))document.body.classList.remove("object-dragging");
@@ -1335,11 +1364,12 @@ function touchToolDown(e){
  if(!spec||!parallelTool(spec.kind))return;
  e.preventDefault();e.stopImmediatePropagation();
  touchClicks.set(e.pointerId,{source,until:performance.now()+700});
- if(source.disabled||drag||down||paused||finished||Array.from(touchDrags.values()).some(d=>d.spec.kind===spec.kind))return;
+ const facing=Number(source.dataset?.facing)||1,key=touchToolKey({spec,facing});
+ if(source.disabled||drag||down||paused||finished||Array.from(touchDrags.values()).some(d=>touchToolKey(d)===key))return;
  if(!touchDrags.size){clearPickup();setTool("none");}
- stopTouchReturn(spec.kind);hideTableName();hidePlatedInfo();
+ stopTouchReturn(key);hideTableName();hidePlatedInfo();
  const x=window.MarubiView.x(e),y=window.MarubiView.y(e);
- const d={spec,source,pid:e.pointerId,x,y,last:null,moved:false};
+ const d={spec,source,pid:e.pointerId,x,y,last:null,moved:false,facing};
  touchDrags.set(d.pid,d);
  d.nameTimer=setTimeout(()=>{if(touchDrags.get(d.pid)===d&&!d.moved&&touchDrags.size===1){d.named=true;showTableName(d.source);}},1000);
  try{source.setPointerCapture(d.pid);}catch{}
@@ -1438,12 +1468,12 @@ let needleGrip=null;
 const isNeedle=t=>t==="turn"||t==="half";
 const needleScale=()=>window.MarubiView.w()<=600?.55:1;
 function dockedNeedlePoint(x,y,facing){const g=needleScale(),dir=facing<0?-1:1;return window.Takoyaki.needleTip(x+dir*11*g,y-5*g,g,facing);}
-function needlePoint(x,y){
+function needlePoint(x,y,facing=needleFacing){
  if(stage.dataset.renderer==="webgl"){
-  const tip=kitchen?.freeHandPose?.("fork",x,y,needleFacing)?.screen;
+  const tip=kitchen?.freeHandPose?.("fork",x,y,facing)?.screen;
   if(tip)return tip;
  }
- return dockedNeedlePoint(x,y,needleFacing);
+ return dockedNeedlePoint(x,y,facing);
 }
 function needleHit(x,y){
  const rect=window.MarubiView.rect(stage);if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom)return null;
@@ -1455,11 +1485,11 @@ function needleHit(x,y){
  if(u*u+v*v>1)return null;const [px,pz]=window.Takoyaki.position(i);
  return {i,x:px+u*.38,y:.19,z:pz+v*.38};
 }
-function needleVisual(x,y,working=false){
- const pt=needlePoint(x,y), contact=needleHit(...pt);
- ghost.hidden=handModel("fork",x,y,working&&!!contact,needleFacing);ghost.dataset.shape="needle";ghost.dataset.action=handBottle?.inside?"work":"hold";ghost.dataset.valid=String(!!contact);
+function needleVisual(x,y,working=false,facing=needleFacing){
+ const pt=needlePoint(x,y,facing), contact=needleHit(...pt);
+ ghost.hidden=handModel("fork",x,y,working&&!!contact,facing);ghost.dataset.shape="needle";ghost.dataset.action=handBottle?.inside?"work":"hold";ghost.dataset.valid=String(!!contact);
  ghost.style.left=x+"px";ghost.style.top=y+"px";
- ghost.style.setProperty("--needle-scale",needleScale());ghost.style.setProperty("--needle-scale-x",needleFacing*needleScale());
+ ghost.style.setProperty("--needle-scale",needleScale());ghost.style.setProperty("--needle-scale-x",facing*needleScale());
  if(!ghost.querySelector(".needle-icon:not(.transfer-needle)"))ghost.append(needleIcon());
  stage.dataset.needleContact=contact?String(contact.i):"";
  return {pt,contact};
@@ -1468,14 +1498,18 @@ function stopNeedle(){
  needleGrip=null;stage.dataset.needleContact="";if(isNeedle(active)){ghost.hidden=true;if(handBottle?.kind==="fork")handBottle={...handBottle,inside:false,visible:false};}
 }
 function needleStroke(e,ending=false){
- const grip=needleGrip;if(!grip||grip.id!==e.pointerId)return;
+ if(!needleGrip||needleGrip.id!==e.pointerId)return;
  if(!ending&&e.pointerType==="mouse"&&(e.buttons&1)===0){stopNeedle();return;}
- const {pt,contact}=needleVisual(window.MarubiView.x(e),window.MarubiView.y(e),true), prev=grip.prev;
+ needleStrokeFor(needleGrip,e,ending,needleFacing,active==="half");
+}
+function needleStrokeFor(grip,e,ending,facing,half){
+ if(!grip||grip.id!==e.pointerId)return;
+ const {pt,contact}=needleVisual(window.MarubiView.x(e),window.MarubiView.y(e),true,facing),prev=grip.prev;
  const onTip=skewerDragContact(pan,contact,contact,true);
  grip.travel+=Math.hypot(window.MarubiView.x(e)-grip.x,window.MarubiView.y(e)-grip.y);
  grip.x=window.MarubiView.x(e);grip.y=window.MarubiView.y(e);
  if(!grip.dragging&&grip.travel<4&&(grip.start||!onTip)){
-  if(ending&&skewerTap(pan,grip.start,contact,grip.travel,active==="half")){
+  if(ending&&skewerTap(pan,grip.start,contact,grip.travel,half)){
    setStatus("已翻轉。");paint();
   }
   return;
@@ -1489,7 +1523,7 @@ function needleStroke(e,ending=false){
    const hit=needleHit(prev[0]+dx*(j-.5)/count,prev[1]+dy*(j-.5)/count);
    const q=skewerDragContact(pan,onTip,hit||(!grip.start&&j===count?onTip:null),true);if(!q)continue;
    const p=pan[q.i];
-   if(active==="half"){if(!grip.half){perform(q.i,"half");grip.half=true;}}
+   if(half){if(!grip.half){perform(q.i,"half");grip.half=true;}}
    else if(turnDragged(p,dx/count,dy/count,window.MarubiView.rect(views[q.i].b).width,camera)){
     if(!grip.turned){setStatus("已挑起麵糊，隨拖曳方向翻轉。");grip.turned=true;}
    }

@@ -213,12 +213,12 @@ function toppingSurface(group,sx,sy,sz,rough,seed){
     const X=x-a[0],Z=z-a[2],s=(X*v[2]-Z*v[0])/det,t=(u[0]*Z-u[2]*X)/det;
     if(s<-.00001||t<-.00001||s+t>1.00001)continue;
     const y=a[1]+u[1]*s+v[1]*t;
-    if(!best||y>best.y)best={x:group[12]+x,y,z:group[14]+z,n};
+    if(!best||y>best.y)best={x,y,z,n};
    }
-   if(best)return {...best,y:best.y+group[13]};
+   if(best)return best;
    x*=.8;z*=.8;
   }
-  return {x:group[12],y:group[13]+sy,z:group[14],n:[0,1,0]};
+  return {x:0,y:sy,z:0,n:[0,1,0]};
  };
 }
 const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03],[.57,-.11]],20);
@@ -998,12 +998,12 @@ function initialize(stage,wells,plate){
     drawSauceTube("mayoCoat",t=>{
      const x=(2*t-1)*.78*sx,z=(Math.sin(t*TAU*(mayo?2.35:1.95)+(mayo?0:1.72))*(mayo?.33:.265)+shift)*sz;
      const at=surface(x,z),r=(mayo?.032:.026)*bulk*(.87+.13*Math.cos(t*TAU*3))*Math.min(1,t*33,(1-t)*33);
-     return [at.x,at.y+r*.29,at.z,r];
+     return [at.x+at.n[0]*r*.14,at.y+at.n[1]*r*.14,at.z+at.n[2]*r*.14,r];
     },72,c,mayo?.59:.52);
    }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){
     const a=j*2.4+i,reach=.20+.56*Math.sqrt((j+.5)/19),at=surface(Math.cos(a)*reach*sx,Math.sin(a)*reach*sz);
     const bead=key==="mentaiko"||key==="sesame",thin=key==="nori"||bead;
-    draw(bead?"ball":newRecipe&&key==="bonito"?"foldedFlake":"chip",0,0,0,thin?.051:.091,thin?.029:.042,key==="cheese"?.075:.056,c.map((v,i)=>v*(.88+(j%4)*.055)+(i===0?.018:0)),.18,0,j,.02,{group:immersion(at,.003)});
+    draw(bead?"ball":newRecipe&&key==="bonito"?"foldedFlake":"chip",0,0,0,thin?.051:.091,thin?.029:.042,key==="cheese"?.075:.056,c.map((v,i)=>v*(.88+(j%4)*.055)+(i===0?.018:0)),.18,0,j,.02,{group:immersion(at,.008)});
    }
   }
  }
@@ -1741,7 +1741,7 @@ for(let i=0;i<8;i++){
      else if(forkLike(hand.kind)){
       const transfer=hand.kind==="transfer";
       heldModel=part=>forkModel(pose.group,part,transfer,hand.facing===1);
-      if(transfer&&pan.carried)drawPlated(pan.carried,pose.tip.x,pose.tip.y+.19,pose.tip.z,16);
+      if(transfer&&pan.carried)drawTrayPiece(pan.carried,16,pose.tip.x,pose.tip.z,true,pose.tip.y+.19);
      }
      else if(hand.kind==="clean")heldModel=part=>{if(part==="body")scraperModel(pose.group,"all");};
      else if(foods.includes(hand.kind)){
@@ -1795,14 +1795,16 @@ for(let i=0;i<8;i++){
    }
    drawTrayPiece(p,i,x,z,false);
   }
-  function drawTrayPiece(p,i,x,z,dragging){
-   const {q,sx,sy,sz,group,rough}=drawPlated(p,x,-.24,z,pan.plated?i+8:i);
+  function drawTrayPiece(p,i,x,z,dragging,y=-.24){
+   const {q,sx,sy,sz,group,rough}=drawPlated(p,x,y,z,i===16?16:pan.plated?i+8:i);
    if(p.dress?.length||!dragging&&(effect?.slot??effect?.i)===i&&["dress","serve-spice"].includes(effect.kind)){
-    const k=[q.map(a=>Math.round(a*4000)),sx,sy,sz,p.seed].join("|");
+    const k=[q.map(a=>Math.round(a*4000)),sx,sy,sz,rough,p.seed].join("|");
     let memo=toppingCache.get(p);
-    if(memo?.key!==k){memo={key:k,at:toppingSurface(group,sx,sy,sz,rough,p.seed)};toppingCache.set(p,memo);}
-    if(!dragging)toppingTargets.set(i,memo.at);
-    finish(p.dress||[],i,p.dressCount,memo.at,[sx,sz],Boolean(pan.plated));
+    if(memo?.key!==k){memo={key:k,local:toppingSurface(group,sx,sy,sz,rough,p.seed)};toppingCache.set(p,memo);}
+    // Reuse the translation-free hull but bind its points to the current ball on every draw.
+    const surface=(dx,dz)=>{const at=memo.local(dx,dz);return {x:at.x+group[12],y:at.y+group[13],z:at.z+group[14],n:at.n};};
+    if(!dragging)toppingTargets.set(i,surface);
+    finish(p.dress||[],(p.seed||0)*6.283185307179586,p.dressCount,surface,[sx,sz],Boolean(pan.plated));
    }
   }
   // Camera-readable scoop/pour arc. No seasoning is generated on the pan.
