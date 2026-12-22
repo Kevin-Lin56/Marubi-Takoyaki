@@ -530,6 +530,32 @@ const sphereSamples=Array.from({length:contactCount},(_,i)=>{
  const u=((i%contactWidth+.5)/contactWidth-.5)*TAU,v=(Math.floor(i/contactWidth)+.5)/contactHeight*Math.PI,s=Math.sin(v);
  return [Math.cos(u)*s,Math.cos(v),Math.sin(u)*s];
 });
+// Judge the material color, not the current camera, lighting, visible hemisphere or toppings.
+ // These crust bands follow the renderer's gold -> toasted brown -> black palette.
+ const SURFACE_COOKING=Object.freeze({goldColor:.45,brownColor:.85,blackColor:.96,cookedArea:.50,brownArea:.80,blackArea:.35});
+ const surfaceWeights=Array.from({length:contactHeight},(_,row)=>
+  (Math.cos(row*Math.PI/contactHeight)-Math.cos((row+1)*Math.PI/contactHeight))/(2*contactWidth));
+ function surfaceCooking(p){
+  const map=p?.contactMap,r=SURFACE_COOKING;
+  let gold=0,brown=0,black=0;
+  // Longitude cells have equal width, latitude cells have different spherical surface areas.
+  // Use the complete 40 x 22 surface material map (including the side not facing the camera).
+  if(map?.length===contactCount){
+   for(let row=0;row<contactHeight;row++){
+    const area=surfaceWeights[row];
+    for(let col=0;col<contactWidth;col++){
+     const value=map[row*contactWidth+col];if(!Number.isFinite(value))continue;
+     if(value>=r.goldColor-1e-6)gold+=area;
+     if(value>=r.brownColor-1e-6)brown+=area;
+     if(value>=r.blackColor-1e-6)black+=area;
+    }
+   }
+  }
+  gold=clamp(gold,0,1);brown=clamp(brown,0,1);black=clamp(black,0,1);
+  // Darker colors count toward the lower band too. Burnt always disqualifies delivery.
+  const cooked=gold+1e-9>=r.cookedArea,burnt=brown+1e-9>=r.brownArea||black+1e-9>=r.blackArea;
+  return {gold,brown,black,cooked,burnt};
+ }
 // Keep doneness separate from slow, dry high-temperature scorching.
 const scorchPower=t=>t<70?0:Math.pow(clamp((t-69)/181,0,1),3.25);
 const SCORCH_DOSE=10.1;
@@ -752,8 +778,8 @@ function apply(p,tool,option,dose=.51){
 }
 function score(pan){
  const cooked=pan.filter(p=>p.served);if(!cooked.length)return {points:0,rows:[0,0,0,0,0]};
- const h=x=>clamp(1-Math.abs(x-10)/(x>10?11:10),0,1);
- const comps=cooked.map(p=>[(h(p.heat[0])+h(p.heat[1]))*.5*42,(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*22,((p.fill.octo>=1&&p.fill.octo<=2?.85:p.fill.octo?.45:.1)+(Object.keys(p.fill).length>=2?.15:0))*16,(.45+(p.oil?.22:0)+Math.min(p.dress.length,3)*.11-(p.early?.1:0))*12]);
+ const h=p=>{const c=surfaceCooking(p);return Math.min(1,c.gold/SURFACE_COOKING.cookedArea)*(c.burnt?.30:1);};
+ const comps=cooked.map(p=>[h(p)*42,(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*22,((p.fill.octo>=1&&p.fill.octo<=2?.85:p.fill.octo?.45:.1)+(Object.keys(p.fill).length>=2?.15:0))*16,(.45+(p.oil?.22:0)+Math.min(p.dress.length,3)*.11-(p.early?.1:0))*12]);
  const rows=[0,1,2,3].map(i=>Math.round(comps.reduce((n,p)=>n+p[i],0)/cooked.length));rows.push(cooked.length);return {points:clamp(rows.reduce((x,y)=>x+y,0),0,100),rows};
 }
 // Visual liquid: a bounded position/velocity particle approximation, not CFD.
@@ -1335,7 +1361,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,SURFACE_COOKING,surfaceCooking,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

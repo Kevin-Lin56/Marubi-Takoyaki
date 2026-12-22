@@ -1,11 +1,9 @@
 // Always fit the same 16:9 reference composition without stretching the scene or its hit areas.
 window.MarubiView=(()=>{
  const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
- const full=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement||document.documentElement.dataset.marubiMaximized==="true");
  let frame;
  function fit(){
-  const pseudo=document.documentElement.dataset.marubiMaximized==="true", vv=pseudo?window.visualViewport:null;
-  const width=Math.max(1,vv?.width||window.innerWidth),height=Math.max(1,vv?.height||window.innerHeight),turn=rotated.matches;
+  const width=Math.max(1,window.innerWidth),height=Math.max(1,window.innerHeight),turn=rotated.matches;
   const logicalW=turn?height:width,logicalH=turn?width:height,aspect=16/9;
   const w=Math.min(logicalW,logicalH*aspect),h=w/aspect,x=(logicalW-w)/2,y=(logicalH-h)/2;
   frame={width,height,turn,w,h,x,y,aspect};
@@ -15,11 +13,10 @@ window.MarubiView=(()=>{
   style.setProperty("--marubi-frame-left",(turn?width-y:x)+"px");
   style.setProperty("--marubi-frame-top",(turn?x:y)+"px");
   style.setProperty("--marubi-frame-angle",turn?"90deg":"0deg");
-  document.documentElement.dataset.marubiFrame=full()?"fullscreen":"window";
+  document.documentElement.dataset.marubiFrame="window";
  }
  fit();
- for(const event of ["resize","orientationchange","marubi-fullscreen-layout"])window.addEventListener(event,fit);
- for(const event of ["fullscreenchange","webkitfullscreenchange"])document.addEventListener(event,fit);
+ for(const event of ["resize","orientationchange"])window.addEventListener(event,fit);
  rotated.addEventListener?.("change",fit);
  window.visualViewport?.addEventListener("resize",fit);
  const rect=el=>{

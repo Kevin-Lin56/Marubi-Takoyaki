@@ -124,37 +124,7 @@
  dialog.addEventListener("close",()=>{if(!dialog.open)trigger.setAttribute("aria-expanded","false");});
 })();
 
-(()=>{
- const $=id=>document.getElementById(id), b=$("fullscreenGame"), note=$("fullscreenNote"), root=document.documentElement;
- const native=()=>Boolean(document.fullscreenElement||document.webkitFullscreenElement);
- const pseudo=()=>root.dataset.marubiMaximized==="true";
- let timer,busy=false;
- function sync(){const full=native()||pseudo();
-  b.setAttribute("aria-pressed",String(full));b.title=full?"退出全螢幕":"全螢幕遊玩";b.setAttribute("aria-label",b.title);}
- function setPseudo(v){if(v)root.dataset.marubiMaximized="true";else delete root.dataset.marubiMaximized;
-  window.dispatchEvent(new Event("marubi-fullscreen-layout"));sync();}
- function hint(){note.textContent="此瀏覽器不支援原生全螢幕，已切換遊戲滿版模式。若使用 iPhone，可加入主畫面開啟以隱藏瀏覽器工具列。";
-  note.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{note.hidden=true},5000);}
- function fallback(){if(!native()){setPseudo(true);hint();}}
- b.onclick=async()=>{
-  if(busy)return;busy=true;try{
-   if(native()){const exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);}
-   else if(pseudo()){setPseudo(false);note.hidden=true;}
-   else{
-    const enter=root.requestFullscreen||root.webkitRequestFullscreen;
-    if(!enter){fallback();return;}
-    try{
-     const result=enter.call(root);
-     if(result&&typeof result.then==="function")await result;
-     else if(!native())await new Promise(resolve=>setTimeout(resolve,450));
-     if(!native())fallback();
-    }catch{fallback();}
-   }
-  }finally{busy=false;sync();}
- };
- const nativeChanged=()=>{if(native()&&pseudo())setPseudo(false);sync();};
- document.addEventListener("fullscreenchange",nativeChanged);document.addEventListener("webkitfullscreenchange",nativeChanged);sync();
-})();
+
 
 (()=>{
  for(const id of ["profileDialog","avatarDialog","skinShop","gameAdminDialog"]){

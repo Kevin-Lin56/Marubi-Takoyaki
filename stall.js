@@ -2,6 +2,7 @@
 "use strict";
 (function(root){
 const skins=root.MarubiSkins||(typeof module!=="undefined"?require("./skins.js"):null);
+const cooking=root.Takoyaki||(typeof module!=="undefined"?require("./model.js"):null);
 const recipes=Object.freeze({
  classic:{name:"原味",icon:"🍡",toppings:["sauce","mayo","bonito"],price:35},
  sea:{name:"海苔",icon:"🌿",toppings:["sauce","nori"],price:40},
@@ -78,7 +79,7 @@ function cut(s,k){
 function assess(o,pan,s){
  const plates=pan.filter(p=>p.served&&!p.delivered), r=recipes[o.flavor];
  if(plates.length!==o.qty)return "份數不符：需要 "+o.qty+" 顆，目前 "+plates.length+" 顆。";
- if(plates.some(p=>!p.turns||Math.min(...p.heat)<5.5||Math.max(...p.heat)>=17.5))return "火候不符：需要兩面都熟，且不能燒焦。";
+ if(plates.some(p=>deliveryCookingState(p)))return "熟度不符：金黃色面積需達 50% 且未達燒焦門檻。";
  if(plates.some(p=>!(p.fill.octo>=1)))return "少了章魚內餡。";
  if(plates.some(p=>r.toppings.some(k=>!p.dress.includes(k))||p.dress.some(k=>!r.toppings.includes(k)&&!(k==="sesame"&&s.upgrades.stock))))return "有少加或加錯的調味料。";
  return "";
@@ -148,9 +149,10 @@ function tickV2(s,dt,rng=Math.random){
 function deliveryCookingState(p){
  const heat=p?.heat;
  if(!p||p.delivered||!Array.isArray(heat)||heat.length<2||heat.some(n=>!Number.isFinite(n)))return "unready";
- const raw=!p.turns||heat.some(n=>n<5.5);
- const burnt=heat.some(n=>n>=15.5);
- return raw&&burnt?"uneven":burnt?"burnt":raw?"raw":"";
+ const state=cooking?.surfaceCooking(p);
+ if(!state)return "unready";
+ const raw=!state.cooked,burnt=state.burnt;
+ return burnt?"burnt":raw?"raw":""; // The burnt area threshold takes precedence, even if other patches are raw.
 }
 function flavorV2(p){
  if(deliveryCookingState(p)||!(p.fill?.octo>=1)||!Array.isArray(p.dress))return null;
@@ -197,7 +199,7 @@ function deliverPieceV2(s,id,p,rng=Math.random){
  const n=left.length-1;
  return n?{ok:true,done:false,order:o,plates:[p],flavor,left:n}:finishV2(s,o,[p],rng);
 }
-const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,match:matchV2,deliver:deliverV2,remaining:remainingV2,deliverPiece:deliverPieceV2});
+const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,cookingState:deliveryCookingState,match:matchV2,deliver:deliverV2,remaining:remainingV2,deliverPiece:deliverPieceV2});
 const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
 
@@ -479,9 +481,9 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(!r.ok){
    note(r.reason==="flavor"?"這個口味不在此客人的剩餘訂單中，章魚燒已放回裝盤處。":r.reason==="unready"?"這顆尚未煎熟、燒焦，或章魚與調味不符合配方，已放回裝盤處。":"這位客人已離開，章魚燒已放回裝盤處。");
    const notices={
-    raw:["章魚燒尚未熟透","發現未熟部位，這顆不能交付，已放回裝盤處。"],
-    burnt:["章魚燒已燒焦","發現燒焦部位，這顆不能交付，已放回裝盤處。"],
-    uneven:["章魚燒受熱不均","同時有未熟和燒焦部位，這顆不能交付，已放回裝盤處。"]
+    raw:["章魚燒尚未熟透","金黃色澤的總表面積未達 50%，此顆無法交付，已回到裝盤處。"],
+    burnt:["章魚燒已燒焦","深褐色面積達 80% 或更黑色澤達 35%，此顆無法交付，已回到裝盤處。"],
+    uneven:["章魚燒受熱不均","同時有未熟與燒焦區域，此顆無法交付，已回到裝盤處。"]
    };
    if(notices[r.reason]){
     const [title,message]=notices[r.reason], dialog=$("deliveryIssueDialog");
