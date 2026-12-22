@@ -39,9 +39,15 @@
   panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
  }
  const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details")];
- for(const section of profileSections)section.addEventListener("toggle",()=>{
-   if(section.open)for(const other of profileSections)if(other!==section)other.open=false;
- });
+ for(const section of profileSections){
+   section.setAttribute("name","marubi-profile-sections");
+   section.querySelector("summary").addEventListener("click",event=>{
+     event.preventDefault();
+     const shouldOpen=!section.open;
+     for(const other of profileSections)if(other!==section)other.open=false;
+     section.open=shouldOpen;
+   });
+ }
  const animals=[["🐱","小貓","#ffd898"],["🐶","小狗","#eac1a9"],["🐰","小兔","#f8cde2"],["🐼","熊貓","#d6e1e6"],["🦊","狐狸","#ffbd87"],["🐻","小熊","#d9af9a"],["🐨","無尾熊","#cedbf3"],["🐸","青蛙","#c5e79d"],["🐹","倉鼠","#ffe4a6"],["🐧","企鵝","#abdbef"]];
  const storage="marubi.avatar."+(member?"member":"guest");
  let selected=0;try{const n=Number(localStorage.getItem(storage));if(Number.isInteger(n)&&animals[n])selected=n;}catch{}

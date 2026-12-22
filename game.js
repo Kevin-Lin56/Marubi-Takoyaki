@@ -22,7 +22,7 @@ const button=(t)=>{let b=document.createElement("button");b.type="button";b.text
 const setStatus=(t)=>{if(status.textContent!==t)status.textContent=t};
 const views=pan.map((p,i)=>{
  const b=button("");b.className="well";b.dataset.i=i;b.innerHTML='<span class="ball" hidden></span><span class="steam"></span><span class="char-smoke" aria-hidden="true"><i></i><i></i><i></i></span>';wells.append(b);
- const d=button("");d.className="serving";d.dataset.i=i;d.addEventListener("click",()=>seasonSlot(i));d.innerHTML='<span class="ball" hidden></span>';plate.append(d);return {b,ball:b.firstChild,plate:d,servedBall:d.firstChild};
+ const d=button("");d.className="serving";d.dataset.i=i;d.addEventListener("click",()=>{if(active==="dress")seasonSlot(i);else if(active==="none")showPlatedInfo(i)});d.innerHTML='<span class="ball" hidden></span>';plate.append(d);return {b,ball:b.firstChild,plate:d,servedBall:d.firstChild};
 });
 const stage=$("stage"), kitchen=window.Kitchen3D?.initialize(stage,wells,plate);
 let yaw=0, stall, effect=null, drag=null, suppress=null, freeStroke=null;
@@ -936,12 +936,29 @@ function canDrop(d,el){
  if(d.spec.kind==="plate")return !!p.batter;
  return false;
 }
+let platedInfo=null,platedInfoTimer=0;
+function hidePlatedInfo(){clearTimeout(platedInfoTimer);platedInfo?.remove();platedInfo=null;}
+function showPlatedInfo(slot,warning=""){
+ const p=pan.plated[slot],info=p&&stall?.platedFlavorInfo(p);if(!info)return;
+ hidePlatedInfo();
+ const tip=document.createElement("div"),title=document.createElement("strong"),body=document.createElement("span"),missing=document.createElement("span");
+ tip.className="plated-info";tip.setAttribute("role","status");tip.dataset.warning=String(!!warning);
+ if(info.icon)title.append(info.icon);else{const icon=document.createElement("i");icon.textContent="●";icon.className="recipe-icon";icon.setAttribute("aria-hidden","true");title.append(icon);}
+ title.append(document.createTextNode(info.name));body.textContent="已加入："+info.added;missing.textContent=warning||(info.missing?"尚缺："+info.missing:"");
+ tip.append(title,body);if(missing.textContent)tip.append(missing);stage.append(tip);platedInfo=tip;
+ const a=window.MarubiView.rect(views[slot].plate),b=window.MarubiView.rect(stage),tw=tip.offsetWidth,th=tip.offsetHeight;
+ tip.style.left=Math.max(4,Math.min(b.width-tw-4,a.left-b.left+a.width/2-tw/2))+"px";
+ tip.style.top=Math.max(4,Math.min(b.height-th-4,a.top-b.top-th-5))+"px";
+ platedInfoTimer=setTimeout(hidePlatedInfo,3500);
+}
+document.addEventListener("pointerdown",()=>hidePlatedInfo(),true);
 let seasonPending=null;
 function cancelSeason(){if(seasonPending){clearTimeout(seasonPending.timer);seasonPending.node?.remove();seasonPending=null;}}
 function seasonSlot(slot){
  if(paused||finished||active!=="dress"||drag||seasonPending)return;
  const p=pan.plated[slot],key=condiment.value;
  if(!p||!keys.includes(key))return;
+ if(window.Takoyaki.dressConflict(p,key)){const warning="每顆只能加一種主口味。";setStatus(warning);showPlatedInfo(slot,warning);return;}
  effect={kind:"serve-spice",start:performance.now(),key,slot};
  let node;
  if(stage.dataset.renderer!=="webgl"){
@@ -955,7 +972,7 @@ function seasonSlot(slot){
  seasonPending={node,timer:setTimeout(()=>{
   node?.remove();seasonPending=null;
   if(pan.plated[slot]!==p||finished){paint();return;}
-  setStatus(apply(p,"dress",key));paint();
+  setStatus(apply(p,"dress",key));paint();showPlatedInfo(slot);
  },580)};
  paint();
 }
@@ -999,7 +1016,7 @@ document.addEventListener("pointermove",e=>{
  const d=deliveryDrag;if(!d||e.pointerId!==d.pid)return;
  if(!d.moved&&Math.hypot(d.x-window.MarubiView.x(e),d.y-window.MarubiView.y(e))<7)return;
  if(!d.moved){
-  hideDragGuide();d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
+  hideDragGuide();hidePlatedInfo();d.moved=true;d.source.classList.add("serving-picked");stage.dataset.deliverySlot=String(d.i);
   const mark=document.createElement("span");mark.className="delivery-ghost";mark.setAttribute("aria-hidden","true");
   const source=window.MarubiView.rect(d.source),art=document.createElement("span");
   art.className="delivery-art serving";art.append(...Array.from(d.source.children,c=>c.cloneNode(true)));
@@ -1354,7 +1371,7 @@ $("pause").onclick=()=>setPause(!paused);
 $("resumeGame").onclick=()=>setPause(false);
 $("pauseDialog").addEventListener("cancel",e=>{e.preventDefault();setPause(false);});
 document.addEventListener("visibilitychange",()=>{clearPickup();down=null;freeStroke=null;endDrag(true);dropDelivery();if(!guidePinned)hideDragGuide();last=performance.now()});
-function restart(keepStatus=false){dropDelivery();activeDiscardFX?.remove();activeDiscardFX=null;hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();cancelSeason();pan=initTray();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label","交付評分");paint();}
+function restart(keepStatus=false){hidePlatedInfo();dropDelivery();activeDiscardFX?.remove();activeDiscardFX=null;hissMeasure=0;nextHiss=0;hissStrength=0;clearPickup();cancelSeason();pan=initTray();flow=createPour(Math.random,impactSound);solids=createBodies(Math.random,impactSound);effect=null;inspected=-1;finished=false;setPause(false);setHeat(DEFAULT_HEAT);setTool("none");sfx("reset");$("finish").setAttribute("aria-label","交付評分");paint();}
 stall=window.createStallUI({stored,persist,onReset:restart,getPan:()=>pan,getPlated:()=>pan.plated,onDelivered:items=>{for(let i=0;i<8;i++)if(items.includes(pan.plated[i]))pan.plated[i]=null;paint();},setStatus,sfx,button});
 $("reset").onclick=()=>{if(finished||!pan.some(p=>p.batter||p.oil)){restart();return} $("resetDialog").showModal();down=null;};
 $("cancelReset").onclick=()=>$("resetDialog").close();

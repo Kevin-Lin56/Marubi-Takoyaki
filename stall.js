@@ -265,10 +265,28 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   return svg;
  }
  const dish=r=>r.toppings.map(k=>labels[k]).join("・");
- const flavorLines=o=>{
+ const flavorCounts=o=>{
   const counts={};for(const k of V.remaining(o))counts[k]=(counts[k]||0)+1;
-  return Object.entries(counts).map(([k,n])=>V.recipes[k].name+" × "+n).filter(Boolean);
+  return Object.entries(counts);
  };
+ const flavorLines=o=>flavorCounts(o).map(([k,n])=>V.recipes[k].name+" × "+n);
+ function orderFlavorRows(target,o){
+  const entries=flavorCounts(o),signature=JSON.stringify(entries);
+  if(target.dataset.signature===signature)return;
+  target.dataset.signature=signature;
+  target.replaceChildren(...entries.map(([k,n])=>{
+   const row=document.createElement("span"),text=document.createElement("span");
+   row.className="order-flavor-row";text.textContent=V.recipes[k].name+" × "+n;
+   row.append(recipeIcon(k,V.recipes[k]),text);return row;
+  }));
+ }
+ function platedFlavorInfo(p){
+  const dress=p.dress||[], matches=Object.entries(V.recipes).filter(([id,r])=>dress.includes(r.toppings[0]));
+  const selected=matches.length===1?matches[0]:null;
+  const data={name:selected?selected[1].name:matches.length>1?"混合口味":"尚未選擇口味",icon:selected?recipeIcon(...selected):null,
+    added:dress.map(k=>labels[k]||k).join("、")||"無",missing:selected?selected[1].toppings.filter(k=>!dress.includes(k)).map(k=>labels[k]).join("、"):""};
+  return data;
+ }
  const flavorsText=o=>flavorLines(o).join("、");
  // Original small vector icons based on the pictured seaweed sheets and creamy mustard.
  const recipeIcons={
@@ -424,7 +442,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
     b.className="order-ticket";b.dataset.order=o.id;b.dataset.customer=o.avatar;
     const customer=document.createElement("small"),title=document.createElement("strong"),parts=document.createElement("span"),meter=document.createElement("progress"),time=document.createElement("small"),bubble=document.createElement("span"),avatar=document.createElement("span");
     customer.textContent=o.customer+" · #"+o.id;avatar.className="guest-avatar";avatar.dataset.avatar=String(o.avatar);avatar.append(portrait(o.avatar,o.accessory));avatar.setAttribute("aria-hidden","true");
-    bubble.className="order-bubble";title.textContent="剩餘數量："+V.remaining(o).length+" 顆";parts.className="order-flavors";parts.textContent=flavorLines(o).join("\n");orderFields.set(b,[title,parts]);
+    bubble.className="order-bubble";title.textContent="剩餘數量："+V.remaining(o).length+" 顆";parts.className="order-flavors";orderFlavorRows(parts,o);orderFields.set(b,[title,parts]);
     b.setAttribute("aria-label",o.customer+"，"+title.textContent+"，"+desc);
     const dishIcon=document.createElement("i");dishIcon.className="order-food";dishIcon.setAttribute("aria-hidden","true");dishIcon.textContent=r.icon;
     meter.max=o.max;meter.setAttribute("aria-label",o.customer+"的剩餘時間");time.className="patience";
@@ -435,7 +453,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   for(const b of $("orderCards").children){
    const o=state.orders.find(o=>o.id===Number(b.dataset.order));
    const [title,parts]=orderFields.get(b),remaining=V.remaining(o),count="剩餘數量："+remaining.length+" 顆",lines=flavorLines(o),desc=lines.join("\n");
-   if(title.textContent!==count||parts.textContent!==desc){title.textContent=count;parts.textContent=desc;b.setAttribute("aria-label",o.customer+"，"+count+"，"+lines.join("、"));}
+   if(title.textContent!==count||parts.dataset.signature!==JSON.stringify(flavorCounts(o))){title.textContent=count;orderFlavorRows(parts,o);b.setAttribute("aria-label",o.customer+"，"+count+"，"+lines.join("、"));}
    b.dataset.remaining=String(remaining.length);
    b.querySelector("progress").value=o.left;b.querySelector(".patience").textContent=Math.ceil(o.left)+" 秒";
    b.setAttribute("aria-pressed",o.id===selected);b.classList.toggle("urgent",o.left<o.max*.24);
@@ -487,6 +505,6 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   if(elapsed>.12||ev.length){elapsed=0;paint()}
  }
  paint();
- return {paint,tick,submit:()=>mode==="shift",switchMode,deliverPiece,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
+ return {paint,tick,platedFlavorInfo,submit:()=>mode==="shift",switchMode,deliverPiece,setPaused:(v)=>{paused=v;clock();},playing:()=>mode==="shift",canServe:()=>false,stableHeat:()=>mode==="shift"&&state.upgrades.stove,state};
 };
 })(globalThis);

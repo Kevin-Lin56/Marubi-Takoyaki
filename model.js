@@ -734,6 +734,7 @@ function coolIron(p,volume){
  const cooled=approach(mean,ambient,volume/plate.length,5.6);
  for(const well of plate)well.tempPlate=cooled;
 }
+function dressConflict(p,option){const main=["sauce","nori","mustard","cheese","mentaiko"];return main.includes(option)?(p.dress||[]).find(k=>main.includes(k)&&k!==option)||null:null;}
 function apply(p,tool,option,dose=.51){
  if(!p||p.served&&tool!=="dress")return "這顆已上盤。";
  switch(tool){
@@ -743,7 +744,7 @@ function apply(p,tool,option,dose=.51){
  case "half":if(p.half||!canTurn(p))return "請等麵糊略微定型，再立起半翻。";bindCoveredFood(p);p.half=true;p.closing=0;p.orientation=multiplyQ(around([1,0,0],1.16),p.orientation||fromSpin(p.spin));p.visualOrientation=p.orientation;p.spin[0]+=(Math.PI/2-p.spin[0]%Math.PI+Math.PI)%Math.PI;return "半翻完成，可往露出的鍋孔補麵糊、加料。";
  case "turn":if(!p.batter)return "先倒麵糊再翻面。";if(!canTurn(p)){p.early++;return "這面還沒定型，等鍋面再熱一點。";}const half=p.half;turn360(p,half?Math.PI/2:Math.PI,0);return "翻過面了。也可以按住自由拖轉。";
  case "plate":if(!p.batter)return "空鍋孔不能上盤。";p.served=true;return "已上盤，可加裝飾。";
- case "dress":if(!p.served)return "請先把章魚燒上盤。";if(!p.dress.includes(option))p.dress.push(option);(p.dressCount??={})[option]=(p.dressCount[option]||0)+1;return "已加上裝飾。";
+ case "dress":if(!p.served)return "請先把章魚燒上盤。";if(dressConflict(p,option))return "每顆章魚燒只能選擇一種主口味。";if(!p.dress.includes(option))p.dress.push(option);(p.dressCount??={})[option]=(p.dressCount[option]||0)+1;return "已加上裝飾。";
  default:return "";
  }
 }
@@ -1332,7 +1333,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
