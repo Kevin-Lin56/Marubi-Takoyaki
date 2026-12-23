@@ -639,19 +639,25 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #skinShop #skinOwnedFilter[aria-pressed=true]::after{content:"\2713";margin-left:5px}
 .game-only #skinShop .skin-empty{grid-column:1/-1;text-align:center;margin:1.2em}
 
-/* v2.5.4a: text-sized profile actions, preserved outer dialog and row heights. */
-.game-only #profileDialog .appearance>.audio-switches{display:flex;justify-content:center;align-items:center;gap:var(--profile-gap);width:100%}
-.game-only #profileDialog .appearance :is(#music,#sound),.game-only #profileDialog .user-links :is(#gameHome,#gameAdmin),.game-only #profileDialog>button[data-close-dialog]{
- width:fit-content;min-width:5.4em;max-width:100%;padding-inline:13px;justify-self:center;white-space:nowrap
-}
-.game-only #profileDialog .user-links{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:var(--profile-gap)}
-.game-only #profileDialog .user-links :is(#walletSync,#accountNavStatus){flex:0 0 100%}
-.game-only #profileDialog .user-links #accountNavStatus{order:1}
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary{
- width:fit-content;min-width:7em;max-width:100%;margin-inline:auto;padding-inline:12px;gap:12px;justify-content:space-between;white-space:nowrap
-}
-.game-only #profileDialog #hudScaleSettings>summary small{margin-inline:0;flex:none}
-.game-only #profileDialog #hudScaleChoices{display:flex;justify-content:center;flex-wrap:wrap;gap:5px}
-.game-only #profileDialog #hudScaleChoices button{width:fit-content;min-width:4em;padding-inline:6px}
 
-.game-only #profileDialog .appearance>.audio-switches>:is(#music,#sound){flex:0 0 auto;width:fit-content;min-width:5.4em;max-width:100%;padding-inline:13px}
+
+/* v2.5.4b: all profile action rows use the account frame dimensions. */
+.game-only #profileDialog .appearance>.audio-switches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--profile-gap);width:100%}
+.game-only #profileDialog .appearance>.audio-switches>:is(#music,#sound){width:100%;min-width:0;max-width:100%;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);padding:0 8px;box-sizing:border-box;margin:0}
+.game-only #profileDialog .user-links{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--profile-gap);width:100%;margin:0}
+.game-only #profileDialog .user-links:has(#gameAdmin:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
+.game-only #profileDialog .user-links :is(#gameHome,#gameAdmin),.game-only #profileDialog>button[data-close-dialog],.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary{
+ width:100%;min-width:0;max-width:100%;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);box-sizing:border-box;margin:0;padding:0 8px;border-radius:var(--profile-frame)
+}
+.game-only #profileDialog .user-links :is(#walletSync,#accountNavStatus){grid-column:1/-1}
+.game-only #profileDialog .profile-version #version{
+ display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid #b29470;border-radius:999px;min-height:1.65em;padding:2px 8px;line-height:1;text-align:center;white-space:nowrap;vertical-align:middle
+}
+
+/* v2.5.4b: compact rounded message rows; search button equals other actions. */
+.game-only #friendsDialog[open]{--friend-row:38px}
+.game-only #friendsDialog :is(#friendGroups li,#friendFeed li,#friendMatch:not(:empty),#friendStatus:not(:empty),#friendInboxStatus:not(:empty)){padding:3px 6px}
+.game-only #friendsDialog #friendSearch{gap:var(--friend-gap);align-items:end}
+.game-only #friendsDialog #friendSearch input,.game-only #friendsDialog #friendSearch>button{box-sizing:border-box;height:30px;min-height:30px;max-height:30px;line-height:1.2;margin:0}
+.game-only #friendsDialog #friendSearch input{margin-top:4px;padding:3px 8px}
+.game-only #friendsDialog #friendSearch>button{padding:2px 7px;white-space:nowrap}
