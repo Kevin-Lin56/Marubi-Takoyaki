@@ -481,3 +481,27 @@ body.icon-kitchen.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-u
 .game-only #hudSetupChoices button{font-size:1rem;min-height:42px;min-width:0;padding:4px;white-space:nowrap}
 .game-only #hudSetupChoices button[aria-pressed="true"]{outline:2px solid #86f2d1;outline-offset:-3px;background:linear-gradient(175deg,#c5ffea,#55c5ab 45%,#247b69 50%,#a7efd0);color:#143b32;border-color:#d4fff0}
 .game-only #hudSetupConfirm{min-height:42px;min-width:160px}
+
+/* Build 25259: every action dialog scales with the user's HUD preference.
+   Native top-layer dialogs require the product of device fit and user zoom.
+   Cap their unscaled layout dimensions so the scaled result remains inside
+   the desktop game frame; retain scroll access to every control. */
+body.game-only[data-hud-scale]:not([data-hud-scale="100"]) dialog:modal:not(#hudSetupDialog){
+ max-width:calc(1576px / var(--hud-user-scale))!important;
+ max-height:calc(872px / var(--hud-user-scale))!important;
+ transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(calc(var(--marubi-frame-scale,1) * var(--hud-user-scale)));
+ overflow:auto;overscroll-behavior:contain;
+}
+body.game-only[data-hud-scale]:not([data-hud-scale="100"]) #skinShop:modal{
+ max-height:calc((876px - 2 * var(--shop-frame-offset,0px)) / var(--hud-user-scale))!important;
+ transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(calc(var(--marubi-frame-scale,1) * var(--hud-user-scale))) translateY(calc(var(--shop-frame-offset,0px) / var(--hud-user-scale)));
+ overflow:hidden;
+}
+body.game-only[data-hud-scale]:not([data-hud-scale="100"]) .shop-result:modal{
+ max-width:min(380px,calc(1576px / var(--hud-user-scale)))!important;
+}
+body.game-only[data-hud-scale]:not([data-hud-scale="100"]) #friendsDialog[open]:not(:modal){
+ zoom:var(--hud-user-scale);max-width:calc(1584px / var(--hud-user-scale));overflow:auto;overscroll-behavior:contain;
+}
+/* The initial live preview retains its fixed chooser footprint so changing
+   the preview scale never pushes the confirmation button off-screen. */

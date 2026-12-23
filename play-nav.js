@@ -132,8 +132,12 @@
  function task(fn){return async()=>{if(busy===alive)return;const epoch=alive;busy=epoch;notice.textContent="";try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{if(busy===epoch)busy=-1;}}}
  const active=epoch=>dialog.open&&epoch===alive;
  function anchor(){
-  const rect=window.MarubiView.rect(trigger),x=Math.max(8,Math.min(rect.left,window.MarubiView.w()-(dialog.offsetWidth||315)-8)),y=Math.max(8,Math.min(rect.bottom+6,window.MarubiView.h()-100));
-  dialog.style.left=x+"px";dialog.style.top=y+"px";dialog.style.maxHeight=Math.max(92,window.MarubiView.h()-y-8)+"px";
+  const rect=window.MarubiView.rect(trigger),scale=(Number(document.body.dataset.hudScale)||100)/100;
+  const width=(dialog.offsetWidth||315)*scale;
+  const x=Math.max(8,Math.min(rect.left,window.MarubiView.w()-width-8)),y=Math.max(8,Math.min(rect.bottom+6*scale,window.MarubiView.h()-100));
+  // CSS zoom magnifies offsets as well as content; convert the stage anchor back to local units.
+  dialog.style.left=(x/scale)+"px";dialog.style.top=(y/scale)+"px";
+  dialog.style.maxHeight=(Math.max(92,window.MarubiView.h()-y-8)/scale)+"px";
  }
  function collapse(focus=false){
   if(!dialog.open)return;
