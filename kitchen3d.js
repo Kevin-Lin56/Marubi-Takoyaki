@@ -1,35 +1,37 @@
-// Always fit the same 16:9 reference composition without stretching the scene or its hit areas.
+// One desktop design coordinate space for the entire game, including native dialogs.
 window.MarubiView=(()=>{
+ const W=1600,H=900;
  const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
  let frame;
  function fit(){
-  const width=Math.max(1,window.innerWidth),height=Math.max(1,window.innerHeight),turn=rotated.matches;
-  const logicalW=turn?height:width,logicalH=turn?width:height,aspect=16/9;
-  const w=Math.min(logicalW,logicalH*aspect),h=w/aspect,x=(logicalW-w)/2,y=(logicalH-h)/2;
-  frame={width,height,turn,w,h,x,y,aspect};
+  const vv=window.visualViewport,css=getComputedStyle(document.documentElement);
+  const safe=side=>parseFloat(css.getPropertyValue("--marubi-safe-"+side))||0;
+  const ox=(vv?.offsetLeft||0)+safe("left"),oy=(vv?.offsetTop||0)+safe("top");
+  const width=Math.max(1,(vv?.width||window.innerWidth)-safe("left")-safe("right"));
+  const height=Math.max(1,(vv?.height||window.innerHeight)-safe("top")-safe("bottom")),turn=rotated.matches;
+  const scale=Math.min((turn?height:width)/W,(turn?width:height)/H);
+  const dw=W*scale,dh=H*scale,cx=ox+width/2,cy=oy+height/2;
+  const left=turn?cx+dh/2:cx-dw/2,top=turn?cy-dw/2:cy-dh/2;
+  frame={turn,scale,left,top,cx,cy};
   const style=document.documentElement.style;
-  style.setProperty("--marubi-frame-w",w+"px");
-  style.setProperty("--marubi-frame-h",h+"px");
-  style.setProperty("--marubi-frame-left",(turn?width-y:x)+"px");
-  style.setProperty("--marubi-frame-top",(turn?x:y)+"px");
-  style.setProperty("--marubi-frame-angle",turn?"90deg":"0deg");
+  for(const [k,v] of Object.entries({"w":W+"px","h":H+"px","left":left+"px","top":top+"px","cx":cx+"px","cy":cy+"px","scale":String(scale),"angle":turn?"90deg":"0deg"}))style.setProperty("--marubi-frame-"+k,v);
   document.documentElement.dataset.marubiFrame="window";
  }
  fit();
  for(const event of ["resize","orientationchange"])window.addEventListener(event,fit);
  rotated.addEventListener?.("change",fit);
- window.visualViewport?.addEventListener("resize",fit);
+ for(const event of ["resize","scroll"])window.visualViewport?.addEventListener(event,fit);
  const rect=el=>{
   const r=el?.getBoundingClientRect();if(!r)return r;
-  const {turn,width,x,y}=frame;
-  const left=(turn?r.top:r.left)-x,top=(turn?width-r.right:r.top)-y,w=turn?r.height:r.width,h=turn?r.width:r.height;
-  return {x:left,y:top,left,top,right:left+w,bottom:top+h,width:w,height:h};
+  const {turn,left,top,scale}=frame,round=n=>Math.round(n*10000)/10000;
+  const x=round((turn?r.top-top:r.left-left)/scale),y=round((turn?left-r.right:r.top-top)/scale),w=round((turn?r.height:r.width)/scale),h=round((turn?r.width:r.height)/scale);
+  return {x,y,left:x,top:y,right:x+w,bottom:y+h,width:w,height:h};
  };
- const rawX=(x,y)=>frame.turn?frame.width-(y+frame.y):x+frame.x;
- const rawY=(x,y)=>frame.turn?x+frame.x:y+frame.y;
- return {rect,w:()=>frame.w,h:()=>frame.h,
-  x:e=>(frame.turn?e.clientY:e.clientX)-frame.x,
-  y:e=>(frame.turn?frame.width-e.clientX:e.clientY)-frame.y,
+ const rawX=(x,y)=>frame.turn?frame.left-y*frame.scale:frame.left+x*frame.scale;
+ const rawY=(x,y)=>frame.turn?frame.top+x*frame.scale:frame.top+y*frame.scale;
+ return {rect,w:()=>W,h:()=>H,scale:()=>frame.scale,
+  x:e=>(frame.turn?e.clientY-frame.top:e.clientX-frame.left)/frame.scale,
+  y:e=>(frame.turn?frame.left-e.clientX:e.clientY-frame.top)/frame.scale,
   rawX,rawY,at:(x,y)=>document.elementFromPoint(rawX(x,y),rawY(x,y))};
 })();
 "use strict";
@@ -802,7 +804,7 @@ function initialize(stage,wells,plate){
  }
  const hudLabels=["#heatAdvice","#thermalReading","#count","#grillHeatReading","#grillDial"].map(id=>stage.querySelector(id)).filter(Boolean);
  const maskedHud=new Set();
- function clearHudMask(el){if(maskedHud.delete(el))el.style.clipPath="";}
+ function clearHudMask(el){if(maskedHud.delete(el)){el.style.clipPath="";el.style.maskImage="";el.style.webkitMaskImage="";}}
  function localHudRects(){
   const origin=window.MarubiView.rect(stage);
   return hudLabels.map(el=>{
@@ -810,21 +812,21 @@ function initialize(stage,wells,plate){
    return [el,r&&{x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height}];
   });
  }
- function maskHud(rects,points,foodPoints=[]){
-  if(points.length<3&&foodPoints.length<3){for(const el of hudLabels)clearHudMask(el);stage.dataset.hudOcclusion="0";return;}
-  const tools=points.length>=3?convexOutline(points):[],food=foodPoints.length>=3?convexOutline(foodPoints):[];
+ function maskHud(rects,groups,foodPoints=[]){
+  if(!groups.some(p=>p.length>=3)&&foodPoints.length<3){for(const el of hudLabels)clearHudMask(el);stage.dataset.hudOcclusion="0";return;}
+  const tools=groups.filter(p=>p.length>=3).map(p=>convexOutline(p)),food=foodPoints.length>=3?convexOutline(foodPoints):[];
   const overlaps=(hull,r)=>hull.length>=3&&Math.min(...hull.map(p=>p[0]))<=r.x+r.w&&Math.max(...hull.map(p=>p[0]))>=r.x&&Math.min(...hull.map(p=>p[1]))<=r.y+r.h&&Math.max(...hull.map(p=>p[1]))>=r.y;
   for(const [el,r] of rects){
    if(!r||!r.w||!r.h){clearHudMask(el);continue;}
-   const hasTools=overlaps(tools,r),hasFood=el.id==="grillDial"&&overlaps(food,r);
-   if(!hasTools&&!hasFood){clearHudMask(el);continue;}
-   const hull=hasTools&&hasFood?convexOutline([...tools,...food]):hasFood?food:tools;
-   // Keep badges on their own surfaces. A moving foreground tool cuts only its silhouette out.
-   const point=([x,y])=>(x-r.x).toFixed(2)+"px "+(y-r.y).toFixed(2)+"px";
-   const inner=hull.map(point);
-   if(inner.length<3){clearHudMask(el);continue;}
-   // Repeat the connecting edge in both directions; even-odd fill leaves the silhouette open.
-   el.style.clipPath="polygon(evenodd, 0px 0px, 100% 0px, 100% 100%, 0px 100%, 0px 0px,"+inner.concat(inner[0],"0px 0px").join(",")+")";
+   const hulls=tools.filter(hull=>overlaps(hull,r));
+   if(el.id==="grillDial"&&overlaps(food,r))hulls.push(food);
+   if(!hulls.length){clearHudMask(el);continue;}
+   const polys=hulls.map(hull=>'<polygon fill="black" points="'+hull.map(([x,y])=>(x-r.x).toFixed(2)+","+(y-r.y).toFixed(2)).join(" ")+'"/>').join("");
+   const width=r.w.toFixed(3),height=r.h.toFixed(3);
+   // A luminance mask takes the UNION of tool silhouettes; overlapping holes do not cancel.
+   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+width+'" height="'+height+'"><rect width="100%" height="100%" fill="white"/>'+polys+'</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
+   const value='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+   if(el.style.maskImage!==value){el.style.maskImage=value;el.style.webkitMaskImage=value;}
    maskedHud.add(el);
   }
   stage.dataset.hudOcclusion=String(maskedHud.size);
@@ -1269,7 +1271,7 @@ function initialize(stage,wells,plate){
  const hands=hand?[...otherHands,hand]:otherHands;
  const hasHand=(kind,facing)=>hands.some(h=>h.kind===kind&&(facing==null||h.facing===facing));
   const r=window.MarubiView.rect(stage);if(!r.width||!r.height)return;
-  const scalePref=devicePixelRatio||1;
+  const viewScale=window.MarubiView.scale(),scalePref=devicePixelRatio||1;
   const reaction=stage.dataset.guestReaction||"", reactionAge=Math.max(0,now-(Number(stage.dataset.guestReactionAt)||now)), exits=stage.dataset.guestReactionExit==="true";
   const motion=!!reaction&&!reduce.matches, movePhase=motion?Math.floor(reactionAge/49):0;
   const equipped=Object.values(skinKey).map(key=>stage.dataset[key]||"0");
@@ -1279,7 +1281,7 @@ function initialize(stage,wells,plate){
   const pickedStock=stage.dataset.selectedStock||"";
   const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
   const stockLift=1-(1-stockFraction)**3;
-  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,viewScale,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return false;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1291,11 +1293,12 @@ function initialize(stage,wells,plate){
   const servingVisible=["serve-spice","dress"].includes(effect?.kind)&&servingAge>=0&&servingAge<660;
   const liftedSeasoning=effect?.kind==="serve-spice"&&servingVisible&&pan.plated?.[servingSlot]?servingKey:null;
   const oilWells=new Set((liquid?.state.spots||[]).filter(v=>v.k==="oil"&&(v.well||v.brush)).map(v=>v.j));
-  const small=w<700, area=w*h, budget=small?1_180_000:2_500_000;
+  const physicalW=w*viewScale,physicalH=h*viewScale;
+  const small=physicalW<700, area=physicalW*physicalH, budget=small?1_180_000:2_500_000;
   const hardwareLimit=Math.min(maxRenderbuffer,2600);
   const desired=Math.min(small?2.05:2.15,Math.max(small?1.42:1.52,scalePref));
-  const dpr=Math.max(.75,Math.min(desired,Math.sqrt(budget/area),hardwareLimit/Math.max(w,h)));
-  const vw=Math.round(w*dpr),vh=Math.round(h*dpr);
+  const dpr=Math.max(.75,Math.min(desired,Math.sqrt(budget/area),hardwareLimit/Math.max(physicalW,physicalH)));
+  const vw=Math.max(1,Math.round(physicalW*dpr)),vh=Math.max(1,Math.round(physicalH*dpr));
   if(canvas.width!==vw||canvas.height!==vh){canvas.width=vw;canvas.height=vh}
   canvas.dataset.pixelScale=dpr.toFixed(2);
   const nextCamera=[w,h,angle,zoom].join(":");
@@ -1875,11 +1878,14 @@ for(let i=0;i<8;i++){
   if(animatedBottle)heldModels.push({model:part=>bottle(...animatedBottle,null,part),hand:null});
   if(heldModels.length){
    // All working tips share the scene depth before drawing any foreground tool body.
-   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage),covered=[];
+   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage);
    const eligible=h=>!h?.visible||rects.some(([,r])=>r&&h.x-stageRect.left>r.x-170&&h.x-stageRect.left<r.x+r.w+170&&h.y-stageRect.top>r.y-170&&h.y-stageRect.top<r.y+r.h+170);
-   for(const {model,hand} of heldModels){hitSampler=eligible(hand)?covered:null;model("contact");}
-   for(const {model,hand} of heldModels){gl.clear(gl.DEPTH_BUFFER_BIT);hitSampler=eligible(hand)?covered:null;model("body");}
-   hitSampler=null;maskHud(rects,covered,foodHudCover);
+   const groups=heldModels.map(()=>[]);
+   for(const [i,{model,hand}] of heldModels.entries()){hitSampler=eligible(hand)?groups[i]:null;model("contact");}
+   // Depth resets once, so foreground tool bodies use real depth against one another.
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   for(const [i,{model,hand}] of heldModels.entries()){hitSampler=eligible(hand)?groups[i]:null;model("body");}
+   hitSampler=null;maskHud(rects,groups,foodHudCover);
    }else if(foodHudCover.length)maskHud(localHudRects(),[],foodHudCover);
    else if(maskedHud.size)maskHud([],[]);
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];

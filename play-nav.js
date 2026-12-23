@@ -82,7 +82,7 @@
  function task(fn){return async()=>{if(busy===alive)return;const epoch=alive;busy=epoch;notice.textContent="";try{await fn(epoch)}catch(e){if(epoch===alive&&dialog.open)notice.textContent=e instanceof TypeError?"連不到帳號服務，請稍後再試。":e.message;}finally{if(busy===epoch)busy=-1;}}}
  const active=epoch=>dialog.open&&epoch===alive;
  function anchor(){
-  const rect=window.MarubiView.rect(trigger),x=Math.max(8,Math.min(rect.left,window.MarubiView.w()-dialog.offsetWidth-8)),y=rect.bottom+6;
+  const rect=window.MarubiView.rect(trigger),x=Math.max(8,Math.min(rect.left,window.MarubiView.w()-(dialog.offsetWidth||315)-8)),y=Math.max(8,Math.min(rect.bottom+6,window.MarubiView.h()-100));
   dialog.style.left=x+"px";dialog.style.top=y+"px";dialog.style.maxHeight=Math.max(92,window.MarubiView.h()-y-8)+"px";
  }
  function collapse(focus=false){
@@ -110,7 +110,7 @@
  }
  trigger.onclick=()=>{
   if(dialog.open){collapse(true);return;}
-  alive++;dialog.show();trigger.setAttribute("aria-expanded","true");anchor();
+  alive++;anchor();dialog.show();trigger.setAttribute("aria-expanded","true");anchor();
   $("friendsGuest").hidden=member;search.hidden=true;matches.replaceChildren();groups.replaceChildren();notice.textContent="";
   if(member)task(async epoch=>{const d=await api("me");if(!active(epoch))return;if(!d.player)throw new Error("請先登入。");csrf=d.csrf;search.hidden=false;await list(epoch)})();
  };

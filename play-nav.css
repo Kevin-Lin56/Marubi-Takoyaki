@@ -2,11 +2,11 @@
 .game-account-menu{position:relative;color:inherit;font-size:12px;font-weight:650;line-height:1.25;flex-shrink:0}
 .game-account-menu summary{display:block;list-style:none;white-space:nowrap;border:1px solid #c6a47c;border-radius:8px;padding:.3em .55em;background:#33231d;color:#ffeac5;cursor:pointer}
 .game-account-menu summary::-webkit-details-marker{display:none}
-.game-account-menu nav{position:absolute;top:calc(100% + 3px);left:0;min-width:126px;width:max-content;max-width:50dvw;z-index:30;display:grid;gap:4px;padding:6px;border:1px solid #c69b75;border-radius:10px;background:#2d211d;box-shadow:0 4px 15px #0008}
+.game-account-menu nav{position:absolute;top:calc(100% + 3px);left:0;min-width:126px;width:max-content;max-width:800px;z-index:30;display:grid;gap:4px;padding:6px;border:1px solid #c69b75;border-radius:10px;background:#2d211d;box-shadow:0 4px 15px #0008}
 .game-account-menu:not([open]) nav,.game-account-menu [hidden]{display:none}
 .game-account-menu a{color:#ffebcf;text-decoration:none;padding:6px;border-radius:5px}
 .game-account-menu a:focus-visible,.game-account-menu a:hover,.game-account-menu summary:focus-visible{background:#5b4434;outline:2px solid #ffe1b2}
-@media(max-width:600px){.game-brand-row>small{display:none}.game-account-menu{font-size:11px}}
+@media not all {.game-brand-row>small{display:none}.game-account-menu{font-size:11px}}
 
 /* Game header and in-stage controls stay in the annotated order. */
 .icon-kitchen .top .wallet-strip{justify-content:center}
@@ -15,9 +15,9 @@
 .icon-kitchen .top .appearance button,.icon-kitchen .top .appearance summary{display:inline-grid;place-items:center;min-block-size:28px;box-sizing:border-box}
 .scene-ui .guide-stack{pointer-events:none;justify-items:start}
 .scene-ui .guide-stack #skinShopOpen,.scene-ui .guide-stack>details{pointer-events:auto}
-.scene-ui .shift-revenue{width:max-content;padding:4px 6px;color:#ffeecd;background:#242235e8;border:1px solid #e9be7a46;border-radius:7px;font-size:clamp(.63rem,.99vw,.78rem);line-height:1.1;white-space:nowrap;pointer-events:none}
+.scene-ui .shift-revenue{width:max-content;padding:4px 6px;color:#ffeecd;background:#242235e8;border:1px solid #e9be7a46;border-radius:7px;font-size:clamp(.63rem,15.84px,.78rem);line-height:1.1;white-space:nowrap;pointer-events:none}
 .shift-revenue strong{font-variant-numeric:tabular-nums}
-@media(max-width:600px){
+@media not all {
   .icon-kitchen .top{display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:3px}
   .icon-kitchen .top .brand small{display:none}
   .icon-kitchen .top .wallet-strip{grid-row:2;grid-column:1/-1;justify-content:flex-start;gap:8px}
@@ -59,7 +59,7 @@
 .icon-kitchen .shop-cabinet .workbench .stage.webgl3d{
  padding:0;min-block-size:0;block-size:100%;
 }
-@media(max-width:450px) and (orientation:portrait){
+@media not all {
  .icon-kitchen .scene-ui .service-hud{inset:4px 95px auto 4px}
  .icon-kitchen .scene-action-stack{inset:4px 4px auto auto;flex-direction:column;gap:2px}
  .icon-kitchen .scene-notices{top:33%;right:4px;width:min(28%,108px);font-size:.6rem}
@@ -83,7 +83,7 @@
 .game-only .theme-motion::before,.game-only .theme-motion::after{animation:none}
 .game-only .scene-ui{
  grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:max-content max-content;align-content:start;
- align-items:start;gap:6px 8px;padding:max(7px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+ align-items:start;gap:6px 8px;padding:max(7px,0px) max(8px,0px) 0 max(8px,0px);
 }
 .game-only .scene-profile{grid-area:1/1;display:flex;align-items:center;gap:5px;pointer-events:auto}
 .game-only .scene-profile button,.game-only #pause{width:38px;height:36px;min-height:36px;padding:0;display:grid;place-items:center;border-radius:10px}
@@ -99,7 +99,7 @@
 }
 .game-only :is(button,summary,a):focus-visible{outline:2px solid #fff0b2;outline-offset:2px}
 .game-only :is(.game-metal-dialog button,.game-metal-dialog summary,.user-links a){font:inherit;font-weight:700;border-radius:9px;min-height:36px;padding:.35rem .72rem;cursor:pointer}
-.game-only .game-metal-dialog{color:#fff3da;background:linear-gradient(150deg,#57493c 0%,#28232c 36%,#45362e 49%,#211e27 58%,#3c322e 100%);border:1px solid #e3bd82;border-radius:16px;box-shadow:0 15px 50px #000b,inset 0 1px 2px #ffe8bba0,inset 0 -2px 4px #140f15;padding:17px;box-sizing:border-box;width:min(300px,calc(100% - 26px));max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:center}
+.game-only .game-metal-dialog{color:#fff3da;background:linear-gradient(150deg,#57493c 0%,#28232c 36%,#45362e 49%,#211e27 58%,#3c322e 100%);border:1px solid #e3bd82;border-radius:16px;box-shadow:0 15px 50px #000b,inset 0 1px 2px #ffe8bba0,inset 0 -2px 4px #140f15;padding:17px;box-sizing:border-box;width:min(300px,calc(100% - 26px));max-height:calc(900px - 28px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:center}
 .game-only .game-metal-dialog::backdrop{background:#0c0b12ad}
 .game-only .game-metal-dialog h2{font-size:1.46rem;margin:1px 0 11px;color:#fff0cb}
 .game-only .game-metal-dialog p{margin:.43rem 0 .75rem;line-height:1.4}
@@ -122,7 +122,7 @@
 .game-only .avatar-choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:0 0 13px}
 .game-only .avatar-choices button{display:grid;justify-items:center;gap:3px;padding:5px 0;min-width:0}
 .game-only .avatar-choices button[aria-pressed=true]{outline:2px solid #89f5d7;outline-offset:-3px}
-.game-only .avatar-choices button small{font-size:clamp(9px,2.6vw,12px);white-space:nowrap}
+.game-only .avatar-choices button small{font-size:clamp(9px,41.6px,12px);white-space:nowrap}
 .icon-kitchen.game-only .workbench .webgl3d #orderCards>.order-ticket{
  left:clamp(8px,var(--bx,61%),calc(100% - min(156px,38%) - 7px));
  top:clamp(var(--order-floor,51px),var(--by,82px),var(--order-limit,65%));
@@ -136,7 +136,7 @@
 .icon-kitchen.game-only .workbench .stage:not(.webgl3d) #orderCards>.order-ticket{grid-template-columns:auto minmax(0,1fr);grid-column:2 / 4;align-items:center;width:min(220px,100%);max-width:100%;gap:4px}
 .game-only .stage:not(.webgl3d) .order-ticket>.order-bubble{grid-area:1/2;min-width:0}
 .game-only .stage:not(.webgl3d) .order-ticket>.guest-avatar{grid-area:1/1}
-@media(max-width:540px){
+@media not all {
  .game-only .scene-ui{column-gap:4px;padding-inline:5px}
  .icon-kitchen.game-only .scene-ui .service-hud{gap:4px;padding:3px 4px;min-height:32px}
  .game-only .scene-profile{gap:3px}
@@ -150,14 +150,14 @@
 @media(prefers-reduced-motion:reduce){.game-only .game-metal-dialog *{animation:none!important}}
 
 /* One inset and shared baselines for the shop toolbar, samples and actions. */
-.game-only #skinShop .skin-window{--shop-pad:clamp(10px,1.45vw,23px);--shop-gap:clamp(6px,1vw,11px)}
+.game-only #skinShop .skin-window{--shop-pad:clamp(10px,23.2px,23px);--shop-gap:clamp(6px,16px,11px)}
 .game-only #skinShop .skin-head{gap:var(--shop-gap);padding:var(--shop-pad)}
 .game-only #skinShop .skin-scroll{padding:var(--shop-gap) var(--shop-pad) var(--shop-pad);scrollbar-gutter:auto}
 .game-only #skinShop .skin-wallet,.game-only #skinShop .skin-filters{margin:0;border:1px solid #ad916b;border-radius:9px;padding:7px 9px;box-sizing:border-box;align-items:center}
 .game-only #skinShop .skin-filters{gap:7px 12px}
 .game-only #skinShop .skin-category-label{display:flex;align-items:center;min-width:0;gap:5px;margin:0}
 .game-only #skinShop .skin-cards{display:grid;gap:var(--shop-gap);grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));align-items:stretch}
-.game-only #skinShop .skin-card{display:grid;grid-template-rows:clamp(56px,7.5dvh,77px) minmax(2.05rem,auto) 1.1rem auto;align-content:start;gap:6px;padding:var(--shop-gap);margin:0}
+.game-only #skinShop .skin-card{display:grid;grid-template-rows:clamp(56px,67.5px,77px) minmax(2.05rem,auto) 1.1rem auto;align-content:start;gap:6px;padding:var(--shop-gap);margin:0}
 .game-only #skinShop .skin-card .skin-swatch{box-sizing:border-box;height:100%;width:100%;margin:0;display:grid;place-items:center}
 .game-only #skinShop .skin-card strong{margin:0;min-height:2.05rem}
 .game-only #skinShop .skin-card small{margin:0;align-self:center}
@@ -167,7 +167,7 @@
 .game-only #skinShop .skin-cards:has(.skin-card-actions button:nth-child(3)) .skin-card-actions{grid-template-rows:repeat(2,minmax(35px,auto))}
 .game-only #skinShop .skin-card>button{margin:0;min-height:35px;height:auto}
 .game-only #skinShop .skin-card button:disabled{opacity:.66}
-@media(max-width:620px){
+@media not all {
  .game-only #skinShop .skin-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr))}
  .game-only #skinShop .skin-category-label{display:grid;grid-template-columns:1fr;align-items:start}
 }
@@ -184,7 +184,7 @@
 .game-only #friendsDialog #friendGroups li{display:flex;flex-wrap:wrap;align-items:center;gap:5px;list-style:none;border:1px solid #ae8f6780;padding:5px 6px;border-radius:8px}
 .game-only #friendsDialog #friendGroups li span{flex:1;min-width:0;overflow-wrap:anywhere}
 .game-only #friendsDialog #friendGroups li button{min-height:30px;padding:.21rem .55rem}
-@media(max-width:350px){
+@media not all {
  .icon-kitchen.game-only .scene-ui .service-hud{grid-template-columns:minmax(0,1fr);gap:2px}
  .game-only .service-hud .clock-display{display:flex;justify-content:space-between;align-items:center}
  .game-only .service-hud .shift-meter{height:5px}
@@ -193,17 +193,17 @@
 #landscapeGate{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:#13121b;color:#fff3d6;text-align:center;padding:18px}
 #landscapeGate[hidden]{display:none}
 #landscapeGate>div{border-radius:16px;border:1px solid #dcb580;padding:18px;background:linear-gradient(150deg,#594735,#25202b 52%,#3e302c);box-shadow:0 12px 34px #0009,inset 0 1px 2px #f7d5a485}
-#landscapeGate strong{display:block;font-size:clamp(1rem,6vw,1.45rem)}#landscapeGate span{font-size:2rem}#landscapeGate p{margin-bottom:0}
+#landscapeGate strong{display:block;font-size:clamp(1rem,96px,1.45rem)}#landscapeGate span{font-size:2rem}#landscapeGate p{margin-bottom:0}
 
 
 .game-only .workbench,.game-only #stage,.game-only #stage *{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .game-only dialog:not(.game-metal-dialog) .skin-scroll,.game-only .profile-panel{touch-action:pan-y}
 
 /* Both live messages are aligned beneath the mode controls and never intercept the pan. */
-.icon-kitchen.game-only .scene-action-stack .scene-notices{display:grid;position:absolute;inset:calc(100% + 5px) 0 auto auto;width:clamp(95px,15.5vw,226px);min-width:0;gap:4px;text-align:left;pointer-events:none}
+.icon-kitchen.game-only .scene-action-stack .scene-notices{display:grid;position:absolute;inset:calc(100% + 5px) 0 auto auto;width:clamp(95px,248px,226px);min-width:0;gap:4px;text-align:left;pointer-events:none}
 .icon-kitchen.game-only .scene-action-stack .scene-notices>*{border-radius:9px;max-width:100%;overflow-wrap:anywhere}
-@media(max-width:860px){
- .icon-kitchen.game-only .scene-action-stack .scene-notices{width:clamp(90px,16vw,136px);font-size:clamp(.56rem,1.3vw,.69rem);gap:3px}
+@media not all {
+ .icon-kitchen.game-only .scene-action-stack .scene-notices{width:clamp(90px,256px,136px);font-size:clamp(.56rem,20.8px,.69rem);gap:3px}
  .icon-kitchen.game-only .workbench .webgl3d #orderCards>.order-ticket{width:min(135px,26%)}
 }
 .drag-lesson path:is(.drag-track,.drag-arrow){stroke-linecap:round;stroke-linejoin:round}
@@ -226,7 +226,7 @@
 .game-only .profile-panel .appearance :is(button,summary){display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;min-height:37px;padding:4px 3px;margin:0;white-space:nowrap}
 .game-only .profile-panel .appearance #mode{font-size:0}
 .game-only .profile-panel .appearance #mode::after{content:"亮／暗";font-size:.83rem}
-.game-only .profile-panel .appearance .themes{position:absolute;z-index:5;left:0;top:calc(100% + 2px);width:clamp(148px,47vw,208px);margin:0}
+.game-only .profile-panel .appearance .themes{position:absolute;z-index:5;left:0;top:calc(100% + 2px);width:clamp(148px,752px,208px);margin:0}
 .game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal){width:100%;margin:0 0 6px}
 .game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal)>summary{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:36px}
 .game-only .profile-panel .profile-legal>summary::after{content:"▾"} .game-only .profile-panel .profile-legal[open]>summary::after{content:"▴"}
@@ -236,7 +236,7 @@
 .game-only .profile-panel .user-links #walletSync{grid-column:1/-1;grid-row:1;text-align:center;min-width:0;padding:0 2px 3px}
 .game-only .profile-panel .profile-version{margin:.6rem 0}
 .game-only .profile-panel>button[data-close-dialog]{min-width:95px}
-@media(max-width:540px){.game-only .scene-profile #profileOpen.profile-chip{width:34px}}
+@media not all {.game-only .scene-profile #profileOpen.profile-chip{width:34px}}
 
 /* User information uses one row height and one gutter throughout. */
 .game-only .game-metal-dialog.profile-panel#profileDialog{
@@ -277,7 +277,7 @@
 .game-only #friendsOpen svg{flex:none;filter:drop-shadow(0 1px 1px #39241bc4)}
 .game-only #friendsOpen .friends-chevron{width:6px;height:6px;box-sizing:border-box;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-1px) rotate(45deg);transition:transform .14s}
 .game-only #friendsOpen[aria-expanded=true] .friends-chevron{transform:translateY(2px) rotate(225deg)}
-.game-only #friendsDialog[open]{position:fixed;inset:auto;z-index:85;width:min(315px,calc(100vw - 16px));margin:0;padding:12px;text-align:left}
+.game-only #friendsDialog[open]{position:fixed;inset:auto;z-index:85;width:min(315px,calc(1600px - 16px));margin:0;padding:12px;text-align:left}
 .game-only #friendsDialog h2{margin-bottom:5px;font-size:1.15rem}
 .game-only #friendsDialog button[data-close-dialog]{width:100%;margin-top:5px}
 
@@ -296,8 +296,8 @@
 /* Symmetric side rails keep the countdown centered in the scene, not between unequal buttons. */
 .game-only .scene-ui{
  --hud-row:36px;
- --hud-rail:clamp(92px,calc(58px + 7vw),146px);
- --hud-safe:max(8px,env(safe-area-inset-left),env(safe-area-inset-right));
+ --hud-rail:clamp(92px,calc(58px + 112px),146px);
+ --hud-safe:max(8px,0px,0px);
  grid-template-columns:var(--hud-rail) minmax(0,1fr) var(--hud-rail);
  grid-template-rows:var(--hud-row) max-content;
  align-items:start;
@@ -314,11 +314,11 @@
 .icon-kitchen.game-only .scene-ui :is(.scene-profile #profileOpen,.scene-profile #friendsOpen,.scene-session #stallStart,.scene-session #pause){
  box-sizing:border-box;height:var(--hud-row);min-height:var(--hud-row);max-height:var(--hud-row);margin-block:0;
 }
-@media(max-width:540px){
- .game-only .scene-ui{--hud-row:32px;--hud-safe:max(5px,env(safe-area-inset-left),env(safe-area-inset-right));--hud-rail:92px}
+@media not all {
+ .game-only .scene-ui{--hud-row:32px;--hud-safe:max(5px,0px,0px);--hud-rail:92px}
  .game-only .scene-ui .scene-action-stack .scene-session{gap:3px}
 }
-@media(max-width:350px){
+@media not all {
  .game-only .scene-ui{--hud-rail:84px}
  .icon-kitchen.game-only .scene-ui .service-hud{grid-template-columns:minmax(0,1fr);row-gap:1px;padding-block:2px}
 }
@@ -337,19 +337,19 @@
 .game-only .scene-ui .scene-profile #friendsOpen{grid-area:2/1}
 .icon-kitchen.game-only .scene-ui .scene-profile :is(#profileOpen,#friendsOpen){width:var(--hud-avatar-width)}
 .icon-kitchen.game-only .scene-ui .scene-profile #skinShopOpen{
- grid-area:1/2;box-sizing:border-box;width:clamp(42px,calc(25px + 3.7vw),56px);min-width:0;
+ grid-area:1/2;box-sizing:border-box;width:clamp(42px,calc(25px + 59.2px),56px);min-width:0;
  height:var(--hud-row);min-height:var(--hud-row);max-height:var(--hud-row);margin:0;
- padding:0 3px;font-size:clamp(.66rem,1.32vw,.83rem);white-space:nowrap;
+ padding:0 3px;font-size:clamp(.66rem,21.12px,.83rem);white-space:nowrap;
 }
 .game-only .scene-ui .guide-stack{grid-area:3/1/4/3}
-@media(max-width:540px){
+@media not all {
  .game-only .scene-ui{--hud-avatar-width:34px;--hud-controls-gap:3px}
 }
 
 /* A centered status line above a centered track; the HUD outer footprint is unchanged. */
 .icon-kitchen.game-only .scene-ui .service-hud{
  grid-template-columns:minmax(0,1fr);grid-template-rows:max-content 6px;
- align-content:center;justify-items:stretch;row-gap:3px;padding:3px clamp(7px,1.25vw,16px);
+ align-content:center;justify-items:stretch;row-gap:3px;padding:3px clamp(7px,20px,16px);
 }
 .icon-kitchen.game-only .scene-ui .service-hud .clock-display{
  display:flex;justify-content:center;align-items:center;gap:6px;padding:0;margin:0;
@@ -357,17 +357,17 @@
 }
 .icon-kitchen.game-only .scene-ui .service-hud .clock-display strong{margin:0;min-width:0;line-height:inherit}
 .icon-kitchen.game-only .scene-ui .service-hud .shift-meter{height:6px;min-height:0;box-sizing:border-box;margin:0;width:100%}
-@media(max-width:540px){
+@media not all {
  .icon-kitchen.game-only .scene-ui .service-hud{row-gap:2px;padding-inline:6px;grid-template-rows:max-content 5px}
  .icon-kitchen.game-only .scene-ui .service-hud .shift-meter{height:5px}
 }
 
 
 /* The entire play surface keeps its desktop anchors when the phone is upright. */
-@media (orientation:portrait) and (pointer:coarse){
- .game-only dialog:modal{max-width:calc(100dvh - 24px);max-height:calc(100dvw - 16px);transform:rotate(90deg)}
- .game-only #skinShop:modal{max-width:calc(100dvh - 24px);max-height:calc(100dvw - 16px);transform:rotate(90deg) translateY(var(--shop-frame-offset,0px))}
- .game-only #friendsDialog[open]{width:min(315px,calc(100dvh - 16px))}
+@media not all {
+ .game-only dialog:modal{max-width:calc(900px - 24px);max-height:calc(1600px - 16px);transform:rotate(90deg)}
+ .game-only #skinShop:modal{max-width:calc(900px - 24px);max-height:calc(1600px - 16px);transform:rotate(90deg) translateY(var(--shop-frame-offset,0px))}
+ .game-only #friendsDialog[open]{width:min(315px,calc(900px - 16px))}
 }
 
 .game-only #profileDialog .appearance{grid-template-columns:1fr}
@@ -393,10 +393,10 @@
 /* Reference composition: 16:9 across devices; game-controlled fullscreen is disabled.
    Any excess viewport is a continuation of the selected floor material. */
 html:has(body.game-only){background:repeating-linear-gradient(90deg,#221a2370 0 1px,transparent 2px 136px),repeating-linear-gradient(0deg,#221a2370 0 1px,transparent 2px 80px),var(--skin-floor-pattern,linear-gradient(135deg,#72534f,#39323d 55%,#71534d));overflow:hidden}
-body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-left,0px);top:var(--marubi-frame-top,0px);width:var(--marubi-frame-w,100vw);height:var(--marubi-frame-h,100vh);min-width:0;min-height:0;max-width:none;margin:0;overflow:hidden;transform-origin:0 0;transform:rotate(var(--marubi-frame-angle,0deg)) translateZ(0)}
+body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-left,0px);top:var(--marubi-frame-top,0px);width:var(--marubi-frame-w,1600px);height:var(--marubi-frame-h,900px);min-width:0;min-height:0;max-width:none;margin:0;overflow:hidden;transform-origin:0 0;transform:rotate(var(--marubi-frame-angle,0deg)) translateZ(0)}
 .icon-kitchen.game-only .app{width:100%;height:100%;min-height:0;max-width:none}
 .icon-kitchen.game-only .shop-cabinet:not(:has(.stage.webgl3d))>.layout.countertop{inline-size:100%;block-size:100%;min-block-size:0;aspect-ratio:auto}
-.game-only #friendsDialog[open]{max-width:calc(var(--marubi-frame-w,100vw) - 16px)}
+.game-only #friendsDialog[open]{max-width:calc(var(--marubi-frame-w,1600px) - 16px)}
 
 /* One status card: selected objects on the first row, explanation on the second. */
 .icon-kitchen.game-only .scene-notices #stallNotice[hidden]{display:none!important}
@@ -418,7 +418,33 @@ body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-le
 /* Non-blocking delivery warning. Its motion follows the logical 16:9 game frame even in portrait rotation. */
 #deliveryIssueToast{position:absolute;inset:14% 0 auto;z-index:85;display:grid;place-items:center;pointer-events:none;overflow:hidden;min-height:0}
 #deliveryIssueToast:empty{display:none}
-.delivery-issue-barrage{max-width:88%;padding:.55em 1.25em;border-radius:999px;border:1px solid #ffe6b0;color:#fff5e0;background:linear-gradient(165deg,#b96a37,#73321e 48%,#4c1f19 52%,#8e4826);font-size:clamp(.92rem,2.1vw,1.55rem);font-weight:900;text-align:center;box-shadow:inset 0 1px 2px #fff4c87f,0 3px 8px #10080888;text-shadow:0 1px 3px #3b170e;animation:delivery-barrage 2.8s ease-in-out both;pointer-events:none}
+.delivery-issue-barrage{max-width:88%;padding:.55em 1.25em;border-radius:999px;border:1px solid #ffe6b0;color:#fff5e0;background:linear-gradient(165deg,#b96a37,#73321e 48%,#4c1f19 52%,#8e4826);font-size:clamp(.92rem,33.6px,1.55rem);font-weight:900;text-align:center;box-shadow:inset 0 1px 2px #fff4c87f,0 3px 8px #10080888;text-shadow:0 1px 3px #3b170e;animation:delivery-barrage 2.8s ease-in-out both;pointer-events:none}
 .delivery-issue-barrage[data-issue=burnt],.delivery-issue-barrage[data-issue=uneven]{background:linear-gradient(165deg,#ae4c4a,#802727 48%,#48181b 52%,#8d3532);border-color:#ffb2a8}
-@keyframes delivery-barrage{0%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,100vw) / 2))}16%,80%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,100vw) / -2))}}
+@keyframes delivery-barrage{0%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,1600px) / 2))}16%,80%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(calc(var(--marubi-frame-w,1600px) / -2))}}
 @media(prefers-reduced-motion:reduce){.delivery-issue-barrage{animation:none}}
+
+
+/* Build 25256: fixed desktop coordinate plane, uniformly scaled and optionally rotated. */
+html:has(body.game-only){
+ --marubi-safe-left:env(safe-area-inset-left,0px);--marubi-safe-right:env(safe-area-inset-right,0px);
+ --marubi-safe-top:env(safe-area-inset-top,0px);--marubi-safe-bottom:env(safe-area-inset-bottom,0px);
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body.icon-kitchen.game-only{width:1600px;height:900px;overflow:clip;transform:rotate(var(--marubi-frame-angle,0deg)) scale(var(--marubi-frame-scale,1)) translateZ(0)}
+/* Native modal dialogs are in the browser top layer, not the scaled body. */
+.game-only dialog:modal{
+ position:fixed!important;inset:auto!important;left:var(--marubi-frame-cx,50%)!important;top:var(--marubi-frame-cy,50%)!important;margin:0!important;
+ width:430px;max-width:1576px;max-height:872px;
+ transform-origin:center;transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(var(--marubi-frame-scale,1));
+}
+.game-only .game-metal-dialog:modal{width:300px}
+.game-only #profileDialog:modal{width:425px}
+.game-only #avatarDialog:modal{width:380px}
+.game-only :is(#gameAdminDialog,#gameAdminConfirm):modal{width:500px}
+.game-only .shop-result:modal{width:380px;max-width:380px}
+.game-only #skinShop:modal{
+ width:var(--shop-frame-w,1312px);height:var(--shop-frame-h,738px);max-width:1588px;max-height:888px;
+ transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(var(--marubi-frame-scale,1)) translateY(var(--shop-frame-offset,0px));
+}
+
+.game-only #friendsDialog[open]:not(:modal){position:absolute;transform:none}
