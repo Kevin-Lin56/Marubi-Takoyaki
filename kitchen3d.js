@@ -719,7 +719,7 @@ function initialize(stage,wells,plate){
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
- const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="",hitSelection=Object.create(null);
+ const hitMesh={},hitCache=new Map();let hitSampler=null,hudMeshGroups=null,hitLayout="",hitSelection=Object.create(null);
  const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
@@ -804,8 +804,11 @@ function initialize(stage,wells,plate){
   let M=world(x,y,z,sx,sy,sz,ry,rz);
   if(extra?.group)M=mult(extra.group,M);
   if(extra?.spin){const T=world(x,y,z,1,1,1);M=mult(mult(T,spinMat(...extra.spin)),world(0,0,0,sx,sy,sz,ry,rz));}
-   if(hitSampler&&hitMesh[id])for(const [a,b,c] of hitMesh[id]){
-    hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
+   if((hitSampler||hudMeshGroups)&&hitMesh[id]){
+    const meshPoints=hudMeshGroups?[]:hitSampler;
+    for(const [a,b,c] of hitMesh[id])meshPoints.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
+    if(hudMeshGroups&&meshPoints.length>=3)hudMeshGroups.push(meshPoints);
+    if(hudMeshGroups&&hitSampler)for(const pt of meshPoints)hitSampler.push(pt);
    }
    scalar("panFood",panFood);scalar("lux",extra?.lux?1:0);
    gl.uniformMatrix4fv(loc.m,false,M);vector3("base",col);vector3("second",extra?.second||col);scalar("duo",extra?.second?1:0);scalar("gloss",g);scalar("kind",kind);scalar("skin",extra?.skin||0);roughPair(extra?.rough||0,(extra?.seed||0)*26);scalar("thermal",Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))scalar("contactRow",extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
@@ -833,7 +836,7 @@ function initialize(stage,wells,plate){
   const overlaps=(hull,r)=>hull.length>=3&&Math.min(...hull.map(p=>p[0]))<=r.x+r.w&&Math.max(...hull.map(p=>p[0]))>=r.x&&Math.min(...hull.map(p=>p[1]))<=r.y+r.h&&Math.max(...hull.map(p=>p[1]))>=r.y;
   for(const [el,r] of rects){
    if(!r||!r.w||!r.h){clearHudMask(el);continue;}
-   const hulls=tools.filter(hull=>overlaps(hull,r));
+   const hulls=el.id==="count"?[]:tools.filter(hull=>overlaps(hull,r));
    if(el.id==="grillDial"&&overlaps(food,r))hulls.push(food);
    if(!hulls.length){clearHudMask(el);continue;}
    const polys=hulls.map(hull=>'<polygon fill="black" points="'+hull.map(([x,y])=>(x-r.x).toFixed(2)+","+(y-r.y).toFixed(2)).join(" ")+'"/>').join("");
@@ -1892,15 +1895,21 @@ for(let i=0;i<8;i++){
   });
   if(animatedBottle)heldModels.push({model:part=>bottle(...animatedBottle,null,part),hand:null});
   if(heldModels.length){
-   // Working tips retain solid contact and true scene depth.
-   // Held handles are translucent, with the original geometry and actual hit point.
-   // Never clear scene depth or cut holes in the HUD for held tools.
-   for(const {model} of heldModels)model("contact");
+   // Preserve true working depth and translucent handles from Build 25271.
+   // HTML fascia labels and knob sit above WebGL; clip only the individual
+   // projected tool mesh parts crossing those controls, never their full rectangles.
+   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage),groups=[];
+   const eligible=hand=>!hand?.visible||rects.some(([el,r])=>el.id!=="count"&&r&&hand.x-stageRect.left>r.x-270&&hand.x-stageRect.left<r.x+r.w+270&&hand.y-stageRect.top>r.y-270&&hand.y-stageRect.top<r.y+r.h+270);
+   const drawHeld=(entry,part)=>{
+    hudMeshGroups=eligible(entry.hand)?groups:null;
+    try{entry.model(part);}finally{hudMeshGroups=null;}
+   };
+   for(const entry of heldModels)drawHeld(entry,"contact");
    gl.enable(gl.BLEND);gl.blendColor(0,0,0,.52);
    gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
-   try{for(const {model} of heldModels)model("body");}
-   finally{gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
-   hitSampler=null;maskHud(localHudRects(),[],foodHudCover);
+   try{for(const entry of heldModels)drawHeld(entry,"body");}
+   finally{hudMeshGroups=null;gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
+   hitSampler=null;maskHud(rects,groups,foodHudCover);
    }else if(foodHudCover.length)maskHud(localHudRects(),[],foodHudCover);
    else if(maskedHud.size)maskHud([],[]);
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];
