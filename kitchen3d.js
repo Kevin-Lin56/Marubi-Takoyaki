@@ -29,6 +29,7 @@ window.MarubiView=(()=>{
   const style=document.documentElement.style;
   for(const [k,v] of Object.entries({"w":W+"px","h":H+"px","left":left+"px","top":top+"px","cx":cx+"px","cy":cy+"px","scale":String(scale),"angle":angle+"deg"}))style.setProperty("--marubi-frame-"+k,v);
   document.documentElement.dataset.marubiFrame="window";
+  document.documentElement.dataset.marubiRotated=String(angle!==0);
  }
  fit();
  let pending=0;function refit(){fit();if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});}

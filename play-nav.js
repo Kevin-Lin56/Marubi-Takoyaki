@@ -251,12 +251,6 @@
    if(e.key==="ArrowDown")next=(i+1)%items.length;else if(e.key==="ArrowUp")next=(i<0?items.length-1:(i+items.length-1)%items.length);else if(e.key==="Home")next=0;else if(e.key==="End")next=items.length-1;else return;
    e.preventDefault();items[next].focus();
   });
-  // Scroll along the logical game Y axis, including rotated touch displays.
-  let press=null,swipeUntil=0;
-  list.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;swipeUntil=0;press={id:e.pointerId,y:window.MarubiView.y(e),start:list.scrollTop,moved:false};});
-  list.addEventListener("pointermove",e=>{if(press?.id!==e.pointerId)return;const d=window.MarubiView.y(e)-press.y;if(!press.moved&&Math.abs(d)*window.MarubiView.scale()<5)return;if(!press.moved){press.moved=true;try{list.setPointerCapture(e.pointerId)}catch{}}e.preventDefault();list.scrollTop=press.start-d/((Number(document.body.dataset.hudScale)||100)/100);},{passive:false});
-  for(const event of ["pointerup","pointercancel","lostpointercapture"])list.addEventListener(event,e=>{if(press?.id!==e.pointerId)return;if(press.moved){swipeUntil=performance.now()+500;if(e.cancelable)e.preventDefault()}press=null});
-  list.addEventListener("click",e=>{if(e.isTrusted&&performance.now()<swipeUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
   sync();
  }
 })();
@@ -318,4 +312,80 @@
   };
   sync();
  }
+})();
+
+/* Build25276: Native momentum in normal landscape; rotation-aware touch
+   scrolling in rotated game windows. Never intercept game-table drags. */
+(()=>{
+ const root=document.documentElement,view=window.MarubiView;
+ if(!view)return;
+ let gesture=null,momentum=0,momentumBox=null,blocked=null,paintFrame=0;
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
+ const rotated=()=>root.dataset.marubiRotated==="true";
+ const busy=()=>{window.marubiScrollBusyUntil=performance.now()+180};
+ const dialogFor=el=>el instanceof Element?el.closest("dialog[open]"):null;
+ const scrollBox=(target,dialog)=>{
+  for(let el=target;el instanceof Element;el=el.parentElement){
+   if(el instanceof HTMLElement&&el.scrollHeight-el.clientHeight>1&&/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY))return el;
+   if(el===dialog)break;
+  }
+  return null;
+ };
+ function stopMomentum(){if(momentum)cancelAnimationFrame(momentum);momentum=0;momentumBox=null;}
+ function flush(g){if(paintFrame){cancelAnimationFrame(paintFrame);paintFrame=0}if(g?.box.isConnected){g.box.scrollTop=g.target;busy()}}
+ function queue(g){if(!paintFrame)paintFrame=requestAnimationFrame(()=>{paintFrame=0;if(gesture===g&&g.box.isConnected){g.box.scrollTop=g.target;busy()}})}
+ function cancel(){if(gesture){if(gesture.moved)flush(gesture);gesture=null}stopMomentum();blocked=null;}
+ const clamp=(v,limit)=>Math.max(0,Math.min(limit,v));
+ function coast(g,endTime){
+  if(reduce.matches||Math.abs(g.velocity)<.05||endTime-g.lastAt>115)return;
+  const box=g.box,dialog=g.dialog;let v=Math.max(-2.6,Math.min(2.6,g.velocity)),last=performance.now(),pos=box.scrollTop,limit=g.limit;
+  momentumBox=box;
+  const tick=now=>{
+   if(!dialog.open||!box.isConnected||box.hidden||!rotated()){stopMomentum();return}
+   const dt=Math.min(34,Math.max(0,now-last));last=now;
+   pos=clamp(pos+v*dt,limit);box.scrollTop=pos;busy();
+   v*=Math.exp(-dt/145);
+   if(Math.abs(v)<.035||pos===0||pos===limit){stopMomentum();return}momentum=requestAnimationFrame(tick);
+  };momentum=requestAnimationFrame(tick);
+ }
+ document.addEventListener("pointerdown",e=>{
+  if(e.pointerType!=="touch"||!e.isPrimary)return;
+  stopMomentum();blocked=null;
+  if(!rotated()||gesture)return;
+  const target=e.target,dialog=dialogFor(target);
+  if(!dialog||target.closest("input,textarea,select,[role=slider],[contenteditable=true]"))return;
+  const box=scrollBox(target,dialog);if(!box)return;
+  const scale=Math.max(.1,view.rect(box).height/Math.max(1,box.offsetHeight));
+  const y=view.y(e),x=view.x(e),top=box.scrollTop;
+  gesture={id:e.pointerId,box,dialog,scale,x,y,start:top,target:top,limit:Math.max(0,box.scrollHeight-box.clientHeight),lastPos:top,lastAt:e.timeStamp,velocity:0,moved:false};
+ },true);
+ document.addEventListener("pointermove",e=>{
+  const g=gesture;if(!g||e.pointerId!==g.id)return;
+  if(!g.dialog.open||!g.box.isConnected){cancel();return}
+  const dy=view.y(e)-g.y,dx=view.x(e)-g.x;
+  if(!g.moved){
+   if(Math.abs(dy)*view.scale()<5)return;
+   if(Math.abs(dx)>Math.abs(dy)*1.5){gesture=null;return}
+   g.moved=true;try{g.box.setPointerCapture(g.id)}catch{}
+  }
+  if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
+  const now=e.timeStamp,pos=clamp(g.start-dy/g.scale,g.limit),dt=Math.max(4,now-g.lastAt);
+  const instant=(pos-g.lastPos)/dt;g.velocity=g.velocity*.4+instant*.6;g.target=pos;g.lastPos=pos;g.lastAt=now;queue(g);busy();
+ },{capture:true,passive:false});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])document.addEventListener(type,e=>{
+  const g=gesture;if(!g||e.pointerId!==g.id||type==="lostpointercapture"&&e.target!==g.box)return;
+  gesture=null;
+  if(!g.moved)return;
+  flush(g);if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
+  blocked={box:g.box,id:g.id,until:performance.now()+450};if(type==="pointerup")coast(g,e.timeStamp);
+ },true);
+ document.addEventListener("click",e=>{
+  if(!blocked||!e.isTrusted)return;
+  if(performance.now()>blocked.until){blocked=null;return}
+  if(e.pointerId===blocked.id||blocked.box.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();blocked=null}
+ },true);
+ document.addEventListener("scroll",e=>{if(e.target instanceof Element&&dialogFor(e.target))busy()},{capture:true,passive:true});
+ document.addEventListener("close",e=>{if(e.target instanceof HTMLDialogElement&&((gesture&&gesture.dialog===e.target)||(momentumBox&&e.target.contains(momentumBox))))cancel()},true);
+ for(const event of ["orientationchange","resize","blur","pagehide"])window.addEventListener(event,cancel);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)cancel()});
 })();
