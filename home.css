@@ -265,3 +265,16 @@ body[data-account-state="offline"] .lamp{background:#f67570;box-shadow:0 0 9px #
 #extraForm .extra-actions{display:grid;min-inline-size:0;row-gap:var(--account-row-gap)}
 #extraForm .extra-actions .portal-feedback{margin:0;line-height:1.15;overflow-wrap:anywhere}
 #extraForm .extra-actions #extraSubmit{margin:0}
+
+/* Center the submit button between the last input and the existing card's
+   bottom border, redistributing only the available vertical space. */
+#extraPanel{
+ --extra-original-bottom:12px;
+ --extra-submit-gap:calc((var(--extra-original-bottom) + var(--account-end-inset) + var(--account-row-gap) + 1px) / 2);
+}
+@media(max-height:650px){#extraPanel{--extra-original-bottom:8px}}
+@media(max-height:520px) and (max-width:599px){#extraPanel{--extra-original-bottom:6px}}
+@media(max-height:480px) and (min-width:600px){#extraPanel{--extra-original-bottom:6px}}
+#extraPanel:has(#extraFeedback:empty){padding-block-end:calc(var(--extra-submit-gap) - 1px)}
+#extraPanel #extraForm:has(#extraFeedback:empty){padding-block-end:0;row-gap:var(--extra-submit-gap)}
+/* When feedback is present keep the existing readable message flow, never overlap it. */
