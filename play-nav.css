@@ -612,3 +612,8 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 .game-only #skinShop .shop-filter-options .shop-filter-option{min-width:0;padding:4px 3px;gap:2px;white-space:nowrap;font-size:.80rem}
 .game-only #skinShop .skin-card[data-rarity=legendary] strong .skin-rarity{justify-self:center;text-align:center}
 .game-only #profileDialog :is(#flavorGuide,#help)>summary{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}
+
+/* Build25301: consistent 6px rhythm and common left edge for legendary title, badge, price. */
+.game-only #skinShop .skin-card[data-rarity=legendary] strong{row-gap:6px;align-content:start}
+.game-only #skinShop .skin-card[data-rarity=legendary] strong .skin-rarity{justify-self:start;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+.game-only #skinShop .skin-card[data-rarity=legendary] small[data-shop-state=price]{align-self:start}
