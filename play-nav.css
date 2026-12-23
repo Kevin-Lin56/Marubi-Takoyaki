@@ -392,7 +392,7 @@
 
 /* Reference composition: 16:9 across devices; game-controlled fullscreen is disabled.
    Any excess viewport is a continuation of the selected floor material. */
-html:has(body.game-only){background:repeating-linear-gradient(90deg,#221a2370 0 1px,transparent 2px 136px),repeating-linear-gradient(0deg,#221a2370 0 1px,transparent 2px 80px),var(--skin-floor-pattern,linear-gradient(135deg,#72534f,#39323d 55%,#71534d));overflow:hidden}
+html:has(body.game-only){background:repeating-linear-gradient(90deg,#221a2370 0 1px,transparent 2px 136px),repeating-linear-gradient(0deg,#221a2370 0 1px,transparent 2px 80px),linear-gradient(135deg,#72534f,#39323d 55%,#71534d);overflow:hidden}
 body.icon-kitchen.game-only{position:fixed;inset:auto;left:var(--marubi-frame-left,0px);top:var(--marubi-frame-top,0px);width:var(--marubi-frame-w,1600px);height:var(--marubi-frame-h,900px);min-width:0;min-height:0;max-width:none;margin:0;overflow:hidden;transform-origin:0 0;transform:rotate(var(--marubi-frame-angle,0deg)) translateZ(0)}
 .icon-kitchen.game-only .app{width:100%;height:100%;min-height:0;max-width:none}
 .icon-kitchen.game-only .shop-cabinet:not(:has(.stage.webgl3d))>.layout.countertop{inline-size:100%;block-size:100%;min-block-size:0;aspect-ratio:auto}
@@ -617,3 +617,14 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 .game-only #skinShop .skin-card[data-rarity=legendary] strong{row-gap:6px;align-content:start}
 .game-only #skinShop .skin-card[data-rarity=legendary] strong .skin-rarity{justify-self:start;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 .game-only #skinShop .skin-card[data-rarity=legendary] small[data-shop-state=price]{align-self:start}
+
+/* Build25303: fixed outer surround; consistent vertical rhythm in friend panel. */
+.game-only #friendsDialog[open]{display:flex;flex-direction:column;gap:8px}
+.game-only #friendsDialog[open]>*{flex-shrink:0;margin:0}
+.game-only #friendsDialog[open] [hidden],.game-only #friendsDialog :is(#friendStatus,#friendMatch,#friendInboxStatus):empty{display:none!important}
+.game-only #friendsDialog #friendInbox{display:grid;gap:6px;margin:0;padding:8px}
+.game-only #friendsDialog #friendInboxTitle,.game-only #friendsDialog #friendInboxStatus,.game-only #friendsDialog #friendFeed{margin:0;padding:0}
+.game-only #friendsDialog #friendGroups{display:grid;gap:8px}
+.game-only #friendsDialog #friendGroups section{display:grid;gap:6px}
+.game-only #friendsDialog #friendGroups h3,.game-only #friendsDialog #friendGroups ul,.game-only #friendsDialog #friendSearch,.game-only #friendsDialog #friendMatch{margin:0}
+.game-only #friendsDialog #friendFeed{gap:6px}

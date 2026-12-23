@@ -415,7 +415,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   previewing=true;
   const bar=$("skinPreviewBar");$("skinPreviewName").textContent="試看："+item.name+"（未扣款）";
   skins.apply(stage,{equipped:{...state.cosmetics.equipped,[key]:item.id}});
-  bar.hidden=false;shop.close();stage.closest(".shop-cabinet").inert=true;$("skinPreviewEnd").focus();
+  bar.hidden=false;shop.close();stage.closest(".shop-cabinet").inert=true;$("skinPreviewEnd").focus({preventScroll:true});
  }
  function endPreview(){
   if(!previewing)return;

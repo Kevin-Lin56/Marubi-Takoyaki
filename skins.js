@@ -85,7 +85,8 @@ function apply(stage,profile){
  for(const key of keys){
   const id=profile.equipped[key],item=get(key,id);
   stage.dataset["skin"+titleKey(key)]=String(id||0);
-  const style=stage.ownerDocument.documentElement.style;
+  // Scene floor material belongs to the game stage, not the browser surround.
+   const style=key==="floor"?stage.style:stage.ownerDocument.documentElement.style;
   if(item){style.setProperty("--skin-"+key,item.hex);style.setProperty("--skin-"+key+"-trim",item.trim);stage.dataset["finish"+titleKey(key)]=item.finish||item.rarity;if(["floor","screen","table","stock"].includes(key))style.setProperty("--skin-"+key+"-pattern",pattern(item));}
   else{style.removeProperty("--skin-"+key);style.removeProperty("--skin-"+key+"-trim");style.removeProperty("--skin-"+key+"-pattern");delete stage.dataset["finish"+titleKey(key)];}
  }
