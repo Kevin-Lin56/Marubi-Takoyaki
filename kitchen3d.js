@@ -719,7 +719,7 @@ function initialize(stage,wells,plate){
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
- const hitMesh={},hitCache=new Map();let hitSampler=null,hudMeshGroups=null,hitLayout="",hitSelection=Object.create(null);
+ const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="",hitSelection=Object.create(null);
  const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
@@ -804,11 +804,8 @@ function initialize(stage,wells,plate){
   let M=world(x,y,z,sx,sy,sz,ry,rz);
   if(extra?.group)M=mult(extra.group,M);
   if(extra?.spin){const T=world(x,y,z,1,1,1);M=mult(mult(T,spinMat(...extra.spin)),world(0,0,0,sx,sy,sz,ry,rz));}
-   if((hitSampler||hudMeshGroups)&&hitMesh[id]){
-    const meshPoints=hudMeshGroups?[]:hitSampler;
-    for(const [a,b,c] of hitMesh[id])meshPoints.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
-    if(hudMeshGroups&&meshPoints.length>=3)hudMeshGroups.push(meshPoints);
-    if(hudMeshGroups&&hitSampler)for(const pt of meshPoints)hitSampler.push(pt);
+   if(hitSampler&&hitMesh[id])for(const [a,b,c] of hitMesh[id]){
+    hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
    }
    scalar("panFood",panFood);scalar("lux",extra?.lux?1:0);
    gl.uniformMatrix4fv(loc.m,false,M);vector3("base",col);vector3("second",extra?.second||col);scalar("duo",extra?.second?1:0);scalar("gloss",g);scalar("kind",kind);scalar("skin",extra?.skin||0);roughPair(extra?.rough||0,(extra?.seed||0)*26);scalar("thermal",Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))scalar("contactRow",extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
@@ -820,35 +817,83 @@ function initialize(stage,wells,plate){
   function chain(pp){const edge=[];for(const p of pp){while(edge.length>1&&cross(edge.at(-2),edge.at(-1),p)<=.0001)edge.pop();edge.push(p)}return edge.slice(0,-1);}
   return chain(points).concat(chain(points.slice().reverse()));
  }
- const hudLabels=["#heatAdvice","#thermalReading","#count","#grillHeatReading","#grillDial"].map(id=>stage.querySelector(id)).filter(Boolean);
- const maskedHud=new Set();
- function clearHudMask(el){if(maskedHud.delete(el)){el.style.clipPath="";el.style.maskImage="";el.style.webkitMaskImage="";}}
- function localHudRects(){
-  const origin=window.MarubiView.rect(stage);
-  return hudLabels.map(el=>{
-   const r=window.MarubiView.rect(el);
-   return [el,r&&{x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height}];
-  });
- }
- function maskHud(rects,groups,foodPoints=[]){
-  if(!groups.some(p=>p.length>=3)&&foodPoints.length<3){for(const el of hudLabels)clearHudMask(el);stage.dataset.hudOcclusion="0";return;}
-  const tools=groups.filter(p=>p.length>=3).map(p=>convexOutline(p)),food=foodPoints.length>=3?convexOutline(foodPoints):[];
-  const overlaps=(hull,r)=>hull.length>=3&&Math.min(...hull.map(p=>p[0]))<=r.x+r.w&&Math.max(...hull.map(p=>p[0]))>=r.x&&Math.min(...hull.map(p=>p[1]))<=r.y+r.h&&Math.max(...hull.map(p=>p[1]))>=r.y;
-  for(const [el,r] of rects){
-   if(!r||!r.w||!r.h){clearHudMask(el);continue;}
-   const hulls=el.id==="count"?[]:tools.filter(hull=>overlaps(hull,r));
-   if(el.id==="grillDial"&&overlaps(food,r))hulls.push(food);
-   if(!hulls.length){clearHudMask(el);continue;}
-   const polys=hulls.map(hull=>'<polygon fill="black" points="'+hull.map(([x,y])=>(x-r.x).toFixed(2)+","+(y-r.y).toFixed(2)).join(" ")+'"/>').join("");
-   const width=r.w.toFixed(3),height=r.h.toFixed(3);
-   // A luminance mask takes the UNION of tool silhouettes; overlapping holes do not cancel.
-   const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+width+'" height="'+height+'" viewBox="0 0 '+width+' '+height+'"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="'+width+'" height="'+height+'"><rect width="100%" height="100%" fill="white"/>'+polys+'</mask><rect width="100%" height="100%" fill="white" mask="url(#m)"/></svg>';
-   const value='url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
-   if(el.style.maskImage!==value){el.style.maskImage=value;el.style.webkitMaskImage=value;}
-   maskedHud.add(el);
+  // The fascia decal and brass knob are drawn into this WebGL framebuffer,
+  // at the pan's projected fascia positions, before any foreground tool body.
+  // The original HTML slider remains a transparent, accessible hit target.
+  const fasciaNodes=["heatAdvice","thermalReading","grillHeatReading","grillDial"].map(id=>stage.querySelector("#"+id));
+  const fasciaInk=document.createElement("canvas"),fc=fasciaInk.getContext("2d");
+  const fp=gl.createProgram();
+  gl.attachShader(fp,shader(gl,gl.VERTEX_SHADER,"attribute vec2 a; uniform vec4 rect; varying mediump vec2 uv; void main(){uv=a;gl_Position=vec4(rect.x+a.x*rect.z,rect.y-a.y*rect.w,0.,1.);}"));
+  gl.attachShader(fp,shader(gl,gl.FRAGMENT_SHADER,"precision mediump float; uniform sampler2D ink; varying mediump vec2 uv; void main(){gl_FragColor=texture2D(ink,uv);}"));
+  gl.bindAttribLocation(fp,pp,"a");gl.linkProgram(fp);
+  if(!gl.getProgramParameter(fp,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(fp));
+  const fRect=gl.getUniformLocation(fp,"rect"),fInk=gl.getUniformLocation(fp,"ink");
+  const fBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,fBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,0,1,1,0,1,1]),gl.STATIC_DRAW);
+  const fTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,fTexture);
+  for(const k of ["TEXTURE_WRAP_S","TEXTURE_WRAP_T"])gl.texParameteri(gl.TEXTURE_2D,gl[k],gl.CLAMP_TO_EDGE);
+  for(const k of ["TEXTURE_MIN_FILTER","TEXTURE_MAG_FILTER"])gl.texParameteri(gl.TEXTURE_2D,gl[k],gl.LINEAR);
+  gl.activeTexture(gl.TEXTURE0);
+  let fasciaKey="",fasciaBox=null;
+  function fasciaState(){
+   const [advice,thermal,reading,dial]=fasciaNodes;
+   return [advice?.textContent,thermal?.textContent,reading?.textContent,dial?.style.getPropertyValue("--angle"),dial?.matches(":focus-visible")];
   }
-  stage.dataset.hudOcclusion=String(maskedHud.size);
- }
+  function paintFascia(){
+   if(!fc||fasciaNodes.some(n=>!n))return;
+   const origin=window.MarubiView.rect(stage),rects=fasciaNodes.map(n=>window.MarubiView.rect(n));
+   if(rects.some(r=>!r.width||!r.height))return;
+   const boxes=rects.map(r=>({x:r.left-origin.left,y:r.top-origin.top,w:r.width,h:r.height}));
+   const styles=fasciaNodes.slice(0,3).map(n=>getComputedStyle(n));
+   const fonts=styles.map(c=>[c.fontWeight,c.fontSize,c.fontFamily,c.color]);
+   const state=fasciaState(), key=JSON.stringify([boxes.map(r=>[r.x,r.y,r.w,r.h].map(v=>Math.round(v*20)/20)),fonts,state,devicePixelRatio,window.MarubiView.scale()]);
+   if(key!==fasciaKey){
+    fasciaKey=key;
+    const left=Math.floor(Math.min(...boxes.map(r=>r.x))-11),top=Math.floor(Math.min(...boxes.map(r=>r.y))-11);
+    const right=Math.ceil(Math.max(...boxes.map(r=>r.x+r.w))+11),bottom=Math.ceil(Math.max(...boxes.map(r=>r.y+r.h))+14);
+    const W=right-left,H=bottom-top,scale=Math.min(2.25,Math.max(1.5,window.MarubiView.scale()*(devicePixelRatio||1)),2048/Math.max(W,H));
+    fasciaInk.width=Math.ceil(W*scale);fasciaInk.height=Math.ceil(H*scale);
+    fc.setTransform(fasciaInk.width/W,0,0,fasciaInk.height/H,-left*fasciaInk.width/W,-top*fasciaInk.height/H);
+    fc.clearRect(left,top,W,H);
+    for(let i=0;i<3;i++){
+     const r=boxes[i],[weight,size,family,color]=fonts[i];
+     fc.save();fc.font=weight+" "+size+" "+family;fc.textBaseline="middle";fc.textAlign=i===0?"left":i===1?"right":"center";
+     fc.fillStyle=color;fc.shadowColor="#050b12";fc.shadowBlur=2.3;fc.shadowOffsetY=1.1;
+     fc.fillText(state[i]||"",i===0?r.x:i===1?r.x+r.w:r.x+r.w/2,r.y+r.h/2,Math.max(1,r.w+1));fc.restore();
+    }
+    const d=boxes[3],x=d.x+d.w/2,y=d.y+d.h/2,r=Math.min(d.w,d.h)/2;
+    const circle=(cx,cy,rr,fill,stroke=null,line=1)=>{fc.beginPath();fc.arc(cx,cy,Math.max(.01,rr),0,Math.PI*2);fc.fillStyle=fill;fc.fill();if(stroke){fc.strokeStyle=stroke;fc.lineWidth=line;fc.stroke()}};
+    const gradient=(ox,oy,rad,stops)=>{const g=fc.createRadialGradient(ox,oy,0,x,y,rad);for(const [a,c] of stops)g.addColorStop(a,c);return g};
+    fc.save();
+    fc.shadowColor="#1c0d09a0";fc.shadowBlur=4;fc.shadowOffsetY=4;
+    circle(x,y+2.8,r-.7,"#664126");fc.shadowColor="transparent";circle(x,y+1.3,r-.45,"#8b532e");
+    circle(x,y,r-.55,gradient(x-r*.42,y-r*.58,r,[[0,"#fff1cc"],[.24,"#ddaa68"],[.57,"#bd8046"],[.84,"#8b5331"],[1,"#a57245"]]),"#e5bc83",1.15);
+    circle(x,y,r*.75,gradient(x-r*.28,y-r*.48,r*.8,[[0,"#ffefd1"],[.4,"#e1ac71"],[.81,"#a66d43"],[1,"#815032"]]),"#6b432b",.8);
+    circle(x,y,r*.69,gradient(x-r*.29,y-r*.42,r*.73,[[0,"#f4d5a3"],[.58,"#c58c62"],[1,"#9b633c"]]),"#f5d5a0",.65);
+    const a=(parseFloat(state[3])||0)*Math.PI/180;
+    fc.lineCap="round";fc.beginPath();fc.moveTo(x+Math.sin(a)*r*.09,y-Math.cos(a)*r*.09);fc.lineTo(x+Math.sin(a)*r*.54,y-Math.cos(a)*r*.54);
+    fc.strokeStyle="#ffe4ae";fc.lineWidth=Math.max(2.7,r*.15);fc.stroke();fc.strokeStyle="#5e3525";fc.lineWidth=Math.max(1.6,r*.096);fc.stroke();
+    if(state[4]){fc.beginPath();fc.arc(x,y,r+3,0,Math.PI*2);fc.strokeStyle="#fff0a6";fc.lineWidth=1.6;fc.stroke()}
+    fc.restore();
+    fasciaBox={left,top,W,H};
+    gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,fTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,fasciaInk);
+    gl.activeTexture(gl.TEXTURE0);
+   }
+   if(!fasciaBox)return;
+   const {left,top,W,H}=fasciaBox;
+   // A single textured draw on the same color buffer, with the scene depth intact.
+   gl.useProgram(fp);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   gl.bindBuffer(gl.ARRAY_BUFFER,fBuffer);gl.enableVertexAttribArray(pp);gl.vertexAttribPointer(pp,2,gl.FLOAT,false,0,0);
+   if(nn!==pp)gl.disableVertexAttribArray(nn);if(cs!==pp)gl.disableVertexAttribArray(cs);
+   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,fTexture);gl.uniform1i(fInk,2);
+   gl.uniform4f(fRect,left/w*2-1,1-top/h*2,W/w*2,H/h*2);
+   gl.drawArrays(gl.TRIANGLES,0,6);
+   gl.activeTexture(gl.TEXTURE0);gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+   gl.useProgram(pr);gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);current="";
+   stage.dataset.fasciaRendered="webgl";stage.dataset.hudOcclusion="0";
+  }
  function withHit(selector,renderMesh){
   const button=stage.querySelector("#nearbyStock "+selector);
   const layout=hitLayout+"|"+(hitSelection[selector]||"");
@@ -1303,7 +1348,7 @@ function initialize(stage,wells,plate){
   const pickedStock=stage.dataset.selectedStock||"";
   const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
   const stockLift=1-(1-stockFraction)**3;
-  const key=JSON.stringify([pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,viewScale,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const key=JSON.stringify([fasciaState(),pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,viewScale,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return false;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1718,7 +1763,7 @@ for(let i=0;i<8;i++){
   withHit("[data-prop=oil]",()=>{if(!hasHand("oil"))bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
   withHit("[data-prop=batter]",()=>{if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
   let animatedBottle=null, heldModel=null, mayoSpout=null, foregroundSeasoning=null;
-   const foodHudCover=[];
+   const heldFoodModels=[];
    for(const f of cachedLiquidMeshes(pan,liquid)){
     const oil=f.kind==="oil", batter=f.kind==="batter";
     const color=oil?[.29,.244,.15]:batter?tintFilm(f.brown):palette[f.kind]?.body||[.90,.77,.52];
@@ -1771,16 +1816,13 @@ for(let i=0;i<8;i++){
      else if(hand.kind==="clean")heldModel=part=>{if(part==="body")scraperModel(pose.group,"all");};
      else if(foods.includes(hand.kind)){
       // The tray stays on the counter; carry just a small portion of its contents.
-      const dial=window.MarubiView.rect(stage.querySelector("#grillDial"));
-      const canOverlap=dial&&hand.x>dial.left-170&&hand.x<dial.right+170&&hand.y>dial.top-170&&hand.y<dial.bottom+170;
-      const priorSampler=hitSampler;
-      if(canOverlap)hitSampler=foodHudCover;
-      const count=hand.kind==="octo"?1:5;
-      for(let j=0;j<count;j++){
-       const a=j*2.39996,r=j?.115+Math.sqrt(j)*.056:0;
-       ingredient(hand.kind,Math.cos(a)*r,.04+(j%3)*.029,Math.sin(a)*r,j,hand.kind==="octo"?.96:1.04,pose.group);
-      }
-      hitSampler=priorSampler;
+      heldFoodModels.push(()=>{
+       const count=hand.kind==="octo"?1:5;
+       for(let j=0;j<count;j++){
+        const a=j*2.39996,r=j?.115+Math.sqrt(j)*.056:0;
+        ingredient(hand.kind,Math.cos(a)*r,.04+(j%3)*.029,Math.sin(a)*r,j,hand.kind==="octo"?.96:1.04,pose.group);
+       }
+      });
      }
     }
     stage.dataset.bottlePose=hand.kind==="oil"?"head-down":(hand.inside?"pour":"upright");
@@ -1898,27 +1940,16 @@ for(let i=0;i<8;i++){
    if(!hasHand("clean"))scraperModel(world(...scraperDock,scraperScale,scraperScale,scraperScale,scraperYaw));
   });
   if(animatedBottle)heldModels.push({model:part=>bottle(...animatedBottle,null,part),hand:null});
-  if(heldModels.length){
-   // Opaque tools overlay pan objects; only fork tips retain true scene depth.
-   // HTML fascia labels and knob sit above WebGL; clip only the individual
-   // projected tool mesh parts crossing those controls, never their full rectangles.
-   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage),groups=[];
-   const eligible=hand=>!hand?.visible||rects.some(([el,r])=>el.id!=="count"&&r&&hand.x-stageRect.left>r.x-270&&hand.x-stageRect.left<r.x+r.w+270&&hand.y-stageRect.top>r.y-270&&hand.y-stageRect.top<r.y+r.h+270);
-   const drawHeld=(entry,part)=>{
-    hudMeshGroups=eligible(entry.hand)?groups:null;
-    try{entry.model(part);}finally{hudMeshGroups=null;}
-   };
-   // Fork tips intersect the takoyaki normally; draw them against the intact scene depth.
-   const forkEntry=entry=>entry.hand&&forkLike(entry.hand.kind);
-   for(const entry of heldModels)if(forkEntry(entry))drawHeld(entry,"contact");
-   // All other held geometry takes the foreground; one depth reset preserves
-   // the real relative depth when two opaque tools intersect.
-   gl.clear(gl.DEPTH_BUFFER_BIT);
-   for(const entry of heldModels)if(!forkEntry(entry))drawHeld(entry,"contact");
-   for(const entry of heldModels)drawHeld(entry,"body");
-   hitSampler=null;maskHud(rects,groups,foodHudCover);
-   }else if(foodHudCover.length)maskHud(localHudRects(),[],foodHudCover);
-   else if(maskedHud.size)maskHud([],[]);
+   // Draw the fascia once before held food and tools; they occlude it naturally.
+   paintFascia();
+   for(const model of heldFoodModels)model();
+   if(heldModels.length){
+    const forkEntry=entry=>entry.hand&&forkLike(entry.hand.kind);
+    for(const entry of heldModels)if(forkEntry(entry))entry.model("contact");
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    for(const entry of heldModels)if(!forkEntry(entry))entry.model("contact");
+    for(const entry of heldModels)entry.model("body");
+   }
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];
   if(carryFood&&Number.isInteger(carryIndex)&&stage.dataset.deliveryX!=null&&stage.dataset.deliveryY!=null){
    const r=window.MarubiView.rect(stage),[x,z]=window.Takoyaki.trayPosition(carryIndex);
@@ -1937,7 +1968,7 @@ for(let i=0;i<8;i++){
   if(foregroundSeasoning){gl.clear(gl.DEPTH_BUFFER_BIT);foregroundSeasoning();}
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;return true;
  }
- canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();maskHud([],[]);stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
+ canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();delete stage.dataset.fasciaRendered;stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
  return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};

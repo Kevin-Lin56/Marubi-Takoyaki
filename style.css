@@ -1034,3 +1034,7 @@ body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost) 
 .drag-lesson{opacity:.48}
 .drag-lesson span{background:#161a1788}
 body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost):is([data-shape=needle],[data-shape=transfer],[data-shape=scraper],[data-tool-kind=oil],[data-tool-kind=batter]){opacity:1;pointer-events:none}
+
+/* Build25275: the fascia is now painted in WebGL. Keep the accessible
+   controls in place for precise pointer/keyboard input; fallback keeps CSS artwork. */
+.stage.webgl3d[data-fascia-rendered=webgl] :is(#heatAdvice,#thermalReading,#grillHeatReading,#grillDial){opacity:0!important}
