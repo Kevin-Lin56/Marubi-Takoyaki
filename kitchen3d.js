@@ -1269,7 +1269,11 @@ function initialize(stage,wells,plate){
  }
   const stockSpot=i=>[-(5.75+(i%2)*1.82),(i<2?-.16:2.13)+.72];
  // Center each pair of left-side jars on the same axis as the ingredient trays.
- const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69+(i>=2?.72:0)]:[5.25+(i%2)*2.39+(i===4||i===6?.72:0),-4.36+Math.floor((i%4)/2)*1.69];
+ const pantrySpot=i=>{
+  const slot=i%4,column=6.66+(slot%2?1:-1)*.89;
+  // Both sides share the same two columns and two rows, mirrored at the pan center.
+  return [i<4?-column:column,-4.36+Math.floor(slot/2)*1.69+(slot>=2?.72:0)];
+ };
  function fireBank(heat,now){
   const h=Math.pow(Math.max(0,Math.min(1,heat/(window.Takoyaki.MAX_HEAT||250))),.66);
   const span=2*h;
