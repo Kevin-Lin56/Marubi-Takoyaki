@@ -381,7 +381,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    const actions=document.createElement("div");actions.className="skin-card-actions";actions.append(demo,act);
    card.append(swatch,name,meta,actions);return card;
   }));
-  if(focusId!==null)category.focus();
+  if(focusId!==null)(document.getElementById('skinCategoryChoice')||category).focus();
  }
  function showPreview(key,item){
   if(previewing)return;

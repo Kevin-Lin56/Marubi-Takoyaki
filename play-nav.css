@@ -505,3 +505,35 @@ body.game-only[data-hud-scale]:not([data-hud-scale="100"]) #friendsDialog[open]:
 }
 /* The initial live preview retains its fixed chooser footprint so changing
    the preview scale never pushes the confirmation button off-screen. */
+
+
+/* Game-native option choices: never show an unrotated operating-system select. */
+.game-only select.game-choice-native{display:none!important}
+.game-only .game-choice-trigger{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ min-height:36px;padding:5px 10px;margin:0;min-width:0;
+ border:1px solid #d6b98a;border-radius:9px;
+ background:linear-gradient(172deg,#7a6959 0%,#42372e 44%,#322b26 49%,#534235 100%);
+ color:#fff5df;font-size:.86rem;text-align:left;box-shadow:inset 0 1px 1px #fff4d344,0 2px 4px #0004;
+}
+.game-only .game-choice-trigger>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.game-only .game-choice-trigger>span:last-child{flex:none;color:#ffdda5}
+.game-only #skinShop .skin-filters .game-choice-trigger{width:140px;height:36px;max-width:100%}
+.game-only #skinGift .game-choice-trigger{width:100%}
+.game-only #gameChoiceDialog:modal{width:330px;padding:14px;box-sizing:border-box;max-height:872px}
+.game-only #gameChoiceDialog h2{margin:0 0 10px;text-align:center}
+.game-only .game-choice-options{display:grid;gap:6px;margin:0 0 10px}
+.game-only #gameChoiceDialog .game-choice-option{
+ display:flex;align-items:center;justify-content:space-between;gap:9px;
+ width:100%;min-height:39px;text-align:left;border-radius:9px;
+ padding:7px 12px;margin:0;
+ background:linear-gradient(170deg,#e5cba6,#a88050 44%,#87643d 50%,#e5bc82);
+ color:#2e2115;border:1px solid #ffe6ba;box-shadow:inset 0 1px 1px #fff7db88,0 2px 3px #0005;
+}
+.game-only #gameChoiceDialog .game-choice-option[aria-pressed="true"]{
+ background:linear-gradient(175deg,#c5ffea,#55c5ab 45%,#247b69 50%,#a7efd0);
+ color:#143b32;border-color:#d4fff0;
+}
+.game-only #gameChoiceDialog .game-choice-option[aria-pressed="true"]::after{content:"\2713";font-weight:900}
+.game-only #gameChoiceDialog .game-choice-close{width:100%;margin:0}
+.game-only #gameChoiceDialog::backdrop{background:#06101c70;backdrop-filter:none}

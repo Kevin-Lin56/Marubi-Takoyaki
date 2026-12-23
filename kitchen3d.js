@@ -1,38 +1,53 @@
-// One desktop design coordinate space for the entire game, including native dialogs.
+// Fixed desktop coordinates; counter-rotate the game relative to the device's initial landscape side.
 window.MarubiView=(()=>{
- const W=1600,H=900;
- const rotated=matchMedia("(orientation: portrait) and (pointer: coarse)");
- let frame;
+ const W=1600,H=900,coarse=matchMedia("(pointer: coarse)"),portrait=matchMedia("(orientation: portrait)");
+ const normalize=a=>((a%360)+360)%360;
+ let frame,preferred=null;
+ function sensorAngle(){
+  const angle=screen.orientation?.angle;
+  return typeof angle==="number"&&Number.isFinite(angle)?normalize(angle):
+    typeof window.orientation==="number"?normalize(window.orientation):null;
+ }
  function fit(){
   const vv=window.visualViewport,css=getComputedStyle(document.documentElement);
   const safe=side=>parseFloat(css.getPropertyValue("--marubi-safe-"+side))||0;
   const ox=(vv?.offsetLeft||0)+safe("left"),oy=(vv?.offsetTop||0)+safe("top");
   const width=Math.max(1,(vv?.width||window.innerWidth)-safe("left")-safe("right"));
-  const height=Math.max(1,(vv?.height||window.innerHeight)-safe("top")-safe("bottom")),turn=rotated.matches;
+  const height=Math.max(1,(vv?.height||window.innerHeight)-safe("top")-safe("bottom"));
+  const mobile=coarse.matches,vertical=mobile&&portrait.matches,reported=sensorAngle();
+  if(mobile&&preferred===null&&reported!==null)preferred=normalize(reported+(vertical?90:0));
+  let angle=mobile&&preferred!==null&&reported!==null?normalize(preferred-reported):(vertical?90:0);
+  // Viewport resize and orientation notifications can arrive separately. Never fit
+  // a portrait canvas into a landscape viewport while the browser catches up.
+  if((angle%180===90)!==vertical)angle=vertical?90:0;
+  if(!mobile)angle=0;
+  const quarter=angle/90, c=[1,0,-1,0][quarter],d=[0,1,0,-1][quarter],turn=angle%180===90;
   const scale=Math.min((turn?height:width)/W,(turn?width:height)/H);
-  const dw=W*scale,dh=H*scale,cx=ox+width/2,cy=oy+height/2;
-  const left=turn?cx+dh/2:cx-dw/2,top=turn?cy-dw/2:cy-dh/2;
-  frame={turn,scale,left,top,cx,cy};
+  const cx=ox+width/2,cy=oy+height/2;
+  const left=cx-(c*W-d*H)*scale/2,top=cy-(d*W+c*H)*scale/2;
+  frame={c,d,scale,left,top,cx,cy};
   const style=document.documentElement.style;
-  for(const [k,v] of Object.entries({"w":W+"px","h":H+"px","left":left+"px","top":top+"px","cx":cx+"px","cy":cy+"px","scale":String(scale),"angle":turn?"90deg":"0deg"}))style.setProperty("--marubi-frame-"+k,v);
+  for(const [k,v] of Object.entries({"w":W+"px","h":H+"px","left":left+"px","top":top+"px","cx":cx+"px","cy":cy+"px","scale":String(scale),"angle":angle+"deg"}))style.setProperty("--marubi-frame-"+k,v);
   document.documentElement.dataset.marubiFrame="window";
  }
  fit();
- for(const event of ["resize","orientationchange"])window.addEventListener(event,fit);
- rotated.addEventListener?.("change",fit);
- for(const event of ["resize","scroll"])window.visualViewport?.addEventListener(event,fit);
+ let pending=0;function refit(){fit();if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});}
+ for(const event of ["resize","orientationchange"])window.addEventListener(event,refit);
+ screen.orientation?.addEventListener?.("change",refit);
+ coarse.addEventListener?.("change",refit);portrait.addEventListener?.("change",refit);
+ for(const event of ["resize","scroll"])window.visualViewport?.addEventListener(event,refit);
+ const rawX=(x,y)=>frame.left+(frame.c*x-frame.d*y)*frame.scale;
+ const rawY=(x,y)=>frame.top+(frame.d*x+frame.c*y)*frame.scale;
+ const x=e=>(frame.c*(e.clientX-frame.left)+frame.d*(e.clientY-frame.top))/frame.scale;
+ const y=e=>(-frame.d*(e.clientX-frame.left)+frame.c*(e.clientY-frame.top))/frame.scale;
  const rect=el=>{
   const r=el?.getBoundingClientRect();if(!r)return r;
-  const {turn,left,top,scale}=frame,round=n=>Math.round(n*10000)/10000;
-  const x=round((turn?r.top-top:r.left-left)/scale),y=round((turn?left-r.right:r.top-top)/scale),w=round((turn?r.height:r.width)/scale),h=round((turn?r.width:r.height)/scale);
-  return {x,y,left:x,top:y,right:x+w,bottom:y+h,width:w,height:h};
+  const corners=[[r.left,r.top],[r.right,r.top],[r.left,r.bottom],[r.right,r.bottom]].map(([clientX,clientY])=>[x({clientX,clientY}),y({clientX,clientY})]);
+  const round=n=>Math.round(n*10000)/10000;
+  const l=round(Math.min(...corners.map(p=>p[0]))),t=round(Math.min(...corners.map(p=>p[1]))),right=round(Math.max(...corners.map(p=>p[0]))),bottom=round(Math.max(...corners.map(p=>p[1])));
+  return {x:l,y:t,left:l,top:t,right,bottom,width:round(right-l),height:round(bottom-t)};
  };
- const rawX=(x,y)=>frame.turn?frame.left-y*frame.scale:frame.left+x*frame.scale;
- const rawY=(x,y)=>frame.turn?frame.top+x*frame.scale:frame.top+y*frame.scale;
- return {rect,w:()=>W,h:()=>H,scale:()=>frame.scale,
-  x:e=>(frame.turn?e.clientY-frame.top:e.clientX-frame.left)/frame.scale,
-  y:e=>(frame.turn?frame.left-e.clientX:e.clientY-frame.top)/frame.scale,
-  rawX,rawY,at:(x,y)=>document.elementFromPoint(rawX(x,y),rawY(x,y))};
+ return {rect,w:()=>W,h:()=>H,scale:()=>frame.scale,x,y,rawX,rawY,at:(x,y)=>document.elementFromPoint(rawX(x,y),rawY(x,y))};
 })();
 "use strict";
 (()=>{

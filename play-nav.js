@@ -198,3 +198,64 @@
   dialog.addEventListener("close",()=>{pointer=null;closeOnClick=false;});
  }
 })();
+
+
+/* In-game option picker: retain select values/events as the source of truth.
+   The actual interactive controls are part of the same rotated game frame. */
+(()=>{
+ const selects=["skinCategory","skinTier","skinGiftFriend"].map(id=>document.getElementById(id)).filter(Boolean);
+ if(!selects.length)return;
+ const dialog=document.createElement("dialog");
+ dialog.id="gameChoiceDialog";dialog.className="game-metal-dialog game-choice-dialog";
+ dialog.setAttribute("aria-labelledby","gameChoiceTitle");
+ const title=document.createElement("h2");title.id="gameChoiceTitle";
+ const options=document.createElement("div");options.className="game-choice-options";
+ const close=document.createElement("button");close.type="button";close.className="game-choice-close";close.textContent="\u53d6\u6d88";
+ dialog.append(title,options,close);document.body.append(dialog);
+ let active=null,trigger=null,pointer=null;
+ function finish(){if(dialog.open)dialog.close();reset()}
+ function reset(){if(trigger){trigger.setAttribute("aria-expanded","false");if(trigger.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true})}active=null;trigger=null;pointer=null;}
+ close.onclick=finish;
+ dialog.addEventListener("close",()=>{if(!dialog.open)reset()});
+ const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom)};
+ dialog.addEventListener("pointerdown",e=>{pointer=outside(e)?e.pointerId:null});
+ dialog.addEventListener("pointerup",e=>{if(pointer===e.pointerId&&outside(e))finish();pointer=null});
+ dialog.addEventListener("pointercancel",()=>{pointer=null});
+ options.addEventListener("keydown",e=>{
+  const items=[...options.querySelectorAll("button:not(:disabled)")];if(!items.length)return;
+  let i=items.indexOf(document.activeElement),next;
+  if(e.key==="ArrowDown")next=(i+1)%items.length;
+  else if(e.key==="ArrowUp")next=(i+items.length-1)%items.length;
+  else if(e.key==="Home")next=0;else if(e.key==="End")next=items.length-1;else return;
+  e.preventDefault();items[next].focus();
+ });
+ for(const select of selects){
+  const label=select.labels?.[0],name=(label?.textContent||"").replace(select.textContent,"").trim()||({skinCategory:"\u5916\u89c0\u5206\u985e",skinTier:"\u7b49\u7d1a",skinGiftFriend:"\u597d\u53cb"}[select.id]);
+  const button=document.createElement("button"),value=document.createElement("span"),arrow=document.createElement("span");
+  button.type="button";button.id=select.id+"Choice";button.className="game-choice-trigger";
+  button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls",dialog.id);button.setAttribute("aria-expanded","false");
+  arrow.textContent="\u25be";arrow.setAttribute("aria-hidden","true");button.append(value,arrow);
+  const sync=()=>{value.textContent=select.selectedOptions[0]?.textContent?.trim()||"\u5c1a\u7121\u9078\u9805";button.disabled=select.disabled||!select.options.length;button.setAttribute("aria-label",name+"\uff1a"+value.textContent);if(active===select&&button.disabled)finish()};
+  select.classList.add("game-choice-native");select.tabIndex=-1;select.setAttribute("aria-hidden","true");
+  select.insertAdjacentElement("afterend",button);
+  if(label&&label.htmlFor===select.id)label.htmlFor=button.id;
+  select.addEventListener("change",sync);new MutationObserver(sync).observe(select,{attributes:true,childList:true,subtree:true,characterData:true});
+  button.onclick=e=>{
+   e.preventDefault();e.stopPropagation();sync();if(button.disabled||dialog.open)return;
+   active=select;trigger=button;title.textContent=name;options.replaceChildren();
+   for(const opt of select.options){
+    if(opt.hidden)continue;
+    const item=document.createElement("button");item.type="button";item.className="game-choice-option";
+    item.textContent=opt.textContent;item.disabled=opt.disabled;item.setAttribute("aria-pressed",String(opt.selected));
+    item.onclick=()=>{if(active!==select||select.disabled||opt.disabled||!select.contains(opt)){finish();return}
+     const previous=select.value;select.value=opt.value;sync();finish();
+     if(previous!==select.value){select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));}
+    };
+    options.append(item);
+   }
+   button.setAttribute("aria-expanded","true");dialog.showModal();
+   (options.querySelector('[aria-pressed="true"]:not(:disabled)')||options.querySelector("button:not(:disabled)")||close).focus();
+  };
+  sync();
+ }
+})();
