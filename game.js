@@ -1,7 +1,11 @@
 "use strict";
 (()=>{
 const $=id=>document.getElementById(id);
-document.addEventListener("pointerdown",touchToolDown,{capture:true,passive:false});
+ // Touch seasoning taps are resolved before the drag and plated-food routers.
+ document.addEventListener("pointerdown",seasonTouchDown,{capture:true,passive:false});
+ document.addEventListener("pointermove",seasonTouchMove,{capture:true,passive:false});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])document.addEventListener(event,seasonTouchEnd,{capture:true,passive:false});
+ document.addEventListener("pointerdown",touchToolDown,{capture:true,passive:false});
 document.addEventListener("pointerdown",platedTouchDown,{capture:true,passive:false});
 document.addEventListener("pointermove",touchToolMove,{capture:true,passive:false});
 for(const type of ["pointerup","pointercancel","lostpointercapture"])document.addEventListener(type,touchToolEnd,{capture:true,passive:false});
@@ -1353,7 +1357,67 @@ function blockTouchClick(e){
   }
  }
 }
-function touchToolDown(e){
+ // Preserve the exact native hit first; only expand into otherwise empty space.
+ // Measure distance to the real projected silhouette, rather than large overlapping rectangles.
+ function seasoningTouchTarget(e){
+  const target=window.MarubiView.at(window.MarubiView.x(e),window.MarubiView.y(e))||e.target;
+  const direct=target.closest?.("button[data-prop]");
+  const valid=b=>b&&!b.disabled&&!b.hidden&&!b.classList.contains("hand-away")&&keys.includes(b.dataset.prop)&&b.getClientRects().length>0;
+  if(valid(direct))return direct;
+  if(!target.closest?.("#stage")||target.closest("button,[role=button],[role=slider],a,input,select,dialog,.order-ticket,.stage-heat,.scene-ui,.scene-rail,.well,.serving"))return null;
+  const v=window.MarubiView,r=v.rect(stage),x=v.x(e)-r.left,y=v.y(e)-r.top;
+  const pad=Math.min(25,Math.max(8,8/Math.max(.1,v.scale())));
+  let chosen=null,best=pad+.001;
+  for(const b of $("nearbyStock").querySelectorAll("button[data-prop]")){
+   if(!valid(b))continue;
+   const rect=v.rect(b);
+   if(!rect.width||!rect.height||x<rect.left-r.left-pad||x>rect.right-r.left+pad||y<rect.top-r.top-pad||y>rect.bottom-r.top+pad)continue;
+   const hull=(b.dataset.glowPoints||"").split(" ").map(p=>p.split(",").map(Number)).filter(p=>p.length===2&&p.every(Number.isFinite));
+   const poly=hull.length>=3?hull:[[rect.left-r.left,rect.top-r.top],[rect.right-r.left,rect.top-r.top],[rect.right-r.left,rect.bottom-r.top],[rect.left-r.left,rect.bottom-r.top]];
+   let min=Infinity,inside=false;
+   for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [ax,ay]=poly[j],[bx,by]=poly[i],dx=bx-ax,dy=by-ay;
+    if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+    const u=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+    min=Math.min(min,Math.hypot(x-ax-u*dx,y-ay-u*dy));
+   }
+   const distance=inside?0:min;
+   if(distance<best){best=distance;chosen=b;}
+  }
+  return chosen;
+ }
+ let seasonTouch=null;
+ function cancelSeasonTouch(){
+  if(!seasonTouch)return;
+  clearTimeout(seasonTouch.timer);seasonTouch=null;
+ }
+ window.addEventListener("blur",cancelSeasonTouch);
+ document.addEventListener("visibilitychange",cancelSeasonTouch);
+ function seasonTouchDown(e){
+  if(e.pointerType!=="touch"||e.button!==0||!e.isPrimary||seasonTouch||touchDrags.size||drag||deliveryDrag||paused||finished)return;
+  const b=seasoningTouchTarget(e);if(!b)return;
+  const d={b,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,named:false};
+  seasonTouch=d;hideTableName();
+  d.timer=setTimeout(()=>{if(seasonTouch===d&&!d.moved){d.named=true;showTableName(b);}},1000);
+  try{b.setPointerCapture(e.pointerId)}catch{}
+  e.preventDefault();e.stopImmediatePropagation();
+ }
+ function seasonTouchMove(e){
+  const d=seasonTouch;if(!d||d.id!==e.pointerId)return;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>9){d.moved=true;clearTimeout(d.timer);hideTableName();}
+  e.preventDefault();e.stopImmediatePropagation();
+ }
+ function seasonTouchEnd(e){
+  const d=seasonTouch;if(!d||d.id!==e.pointerId||e.type==="lostpointercapture"&&e.target!==d.b)return;
+  cancelSeasonTouch();
+  if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();
+  touchClicks.set(d.id,{source:d.b,until:performance.now()+650});
+  if(e.type==="pointerup"&&!d.moved&&!paused&&!finished&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<=9){
+   lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};d.b.click();
+  }
+  if(d.named)nameTimeout=setTimeout(hideTableName,1600);
+ }
+ function touchToolDown(e){
  if(e.pointerType!=="touch"||e.button!==0)return;
  const now=performance.now();
  for(const [id,entry] of touchClicks)if(now>entry.until)touchClicks.delete(id);

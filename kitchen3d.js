@@ -1892,15 +1892,15 @@ for(let i=0;i<8;i++){
   });
   if(animatedBottle)heldModels.push({model:part=>bottle(...animatedBottle,null,part),hand:null});
   if(heldModels.length){
-   // All working tips share the scene depth before drawing any foreground tool body.
-   const rects=localHudRects(),stageRect=window.MarubiView.rect(stage);
-   const eligible=h=>!h?.visible||rects.some(([,r])=>r&&h.x-stageRect.left>r.x-170&&h.x-stageRect.left<r.x+r.w+170&&h.y-stageRect.top>r.y-170&&h.y-stageRect.top<r.y+r.h+170);
-   const groups=heldModels.map(()=>[]);
-   for(const [i,{model,hand}] of heldModels.entries()){hitSampler=eligible(hand)?groups[i]:null;model("contact");}
-   // Depth resets once, so foreground tool bodies use real depth against one another.
-   gl.clear(gl.DEPTH_BUFFER_BIT);
-   for(const [i,{model,hand}] of heldModels.entries()){hitSampler=eligible(hand)?groups[i]:null;model("body");}
-   hitSampler=null;maskHud(rects,groups,foodHudCover);
+   // Working tips retain solid contact and true scene depth.
+   // Held handles are translucent, with the original geometry and actual hit point.
+   // Never clear scene depth or cut holes in the HUD for held tools.
+   for(const {model} of heldModels)model("contact");
+   gl.enable(gl.BLEND);gl.blendColor(0,0,0,.52);
+   gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
+   try{for(const {model} of heldModels)model("body");}
+   finally{gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
+   hitSampler=null;maskHud(localHudRects(),[],foodHudCover);
    }else if(foodHudCover.length)maskHud(localHudRects(),[],foodHudCover);
    else if(maskedHud.size)maskHud([],[]);
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];

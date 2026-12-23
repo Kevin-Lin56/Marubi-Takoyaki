@@ -1029,3 +1029,8 @@ body.icon-kitchen [data-stock] .stock-art::after{border-color:var(--skin-stock-t
 .icon-kitchen .stage:not(.webgl3d) #plate{box-shadow:2px 3px 4px #17100c59}
 .icon-kitchen .stage:not(.webgl3d) #nearbyStock .scene-fork[data-facing],.icon-kitchen .stage:not(.webgl3d) #nearbyStock [data-trash] svg,.icon-kitchen .workbench:has(>.stage:not(.webgl3d)) :is(.prop-art,.stock-art,.oil-art,.toolicon){filter:drop-shadow(1.5px 2px 2px #17100c62)}
 body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost) :is(.held-bottle,.needle-icon,.scraper-ghost,.ghost-art){filter:drop-shadow(1.5px 2px 2px #17100c62)}
+
+/* Build25271: keep drag guidance and fallback-held tool art see-through. */
+.drag-lesson{opacity:.48}
+.drag-lesson span{background:#161a1788}
+body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost):is([data-shape=needle],[data-shape=transfer],[data-shape=scraper],[data-tool-kind=oil],[data-tool-kind=batter]){opacity:.58;pointer-events:none}
