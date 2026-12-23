@@ -135,3 +135,8 @@
 ### v2.5.2 Build 25276
 - 操作說明同步目前加料、熟度、裝盤、回鍋與調味交付規則。
 - 正向橫向使用瀏覽器原生滾動；旋轉視窗使用遊戲邏輯座標慣性滾動，避免滑動誤點。滾動時降低背景遊戲渲染預算，不影響遊戲規則與時間。
+
+
+### v2.5.2 Build 25277
+- 遊戲使用者資訊改為獨立著作權聲明，移除免責聲明。
+- Copyright © 2026 林冠賢（Kevin Lin）；依智慧財產局[著作權標示原則](https://www.tipo.gov.tw/tw/copyright/692-13335.html)、[GitHub 服務條款](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users)及三項錄音來源授權整理權利歸屬、使用範圍與第三方資訊。不改變原有授權或公開範圍。

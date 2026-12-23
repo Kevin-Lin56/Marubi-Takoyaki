@@ -555,3 +555,12 @@ body.game-only[data-hud-scale]:not([data-hud-scale="100"]) #friendsDialog[open]:
 .game-only dialog[open],.game-only dialog .skin-scroll,.game-only dialog .shop-filter-options{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:auto}
 html[data-marubi-rotated=true] .game-only dialog[open],
 html[data-marubi-rotated=true] .game-only dialog[open] :is(.skin-scroll,.shop-filter-options,.shop-filter-option,.guide-content,.profile-panel){touch-action:none!important}
+
+/* Copyright: preserve the established profile accordion and scroll layout. */
+.game-only .copyright-notice{text-align:left;font-size:.84rem;line-height:1.55;overflow-wrap:anywhere}
+.game-only .copyright-notice .copyright-heading{text-align:center;color:#fff0c8;line-height:1.5;margin:8px 0 11px}
+.game-only .copyright-notice h3{font-size:.94rem;color:#ffe2a9;margin:13px 0 4px;font-weight:800}
+.game-only .copyright-notice p{margin:4px 0 7px}
+.game-only .copyright-notice .copyright-sources{margin:5px 0 8px;padding-left:1.25em}
+.game-only .copyright-notice .copyright-sources li{margin:4px 0}
+.game-only .copyright-notice a{color:#ffdb9b;text-decoration:underline;text-underline-offset:2px}
