@@ -632,3 +632,9 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 /* Mobile dialogs never focus text inputs until specifically tapped. */
 .game-only :is(#friendsTitle,#skinShopTitle):focus{outline:none}
 html:has(body.game-only),body.game-only{overscroll-behavior:none}
+
+/* Build25305: owned filter; preserve the existing frame. */
+.game-only #skinShop #skinOwnedFilter{box-sizing:border-box;min-height:36px;min-width:98px;margin:0;align-self:center;padding:4px 12px;font-weight:900;color:#e9fff8;border:1px solid #8cdccc;border-radius:10px;background:linear-gradient(168deg,#659f98,#275a56 48%,#17433e 50%,#38766c);box-shadow:inset 0 1px 2px #c9fff099,0 2px 4px #0007}
+.game-only #skinShop #skinOwnedFilter[aria-pressed=true]{background:linear-gradient(168deg,#a6dfc3,#448b70 48%,#236c53 50%,#68b79b);border-color:#d2ffdf;color:#102f28}
+.game-only #skinShop #skinOwnedFilter[aria-pressed=true]::after{content:"\2713";margin-left:5px}
+.game-only #skinShop .skin-empty{grid-column:1/-1;text-align:center;margin:1.2em}

@@ -105,11 +105,12 @@ extra.addEventListener("submit",async e=>{
 check.addEventListener("click",()=>void detect());
 function showHash(){
  const h=location.hash;
- if(!["#login","#register","#forgot","#login-error","#login-wait"].includes(h))return;
+ if(!["#login","#register","#forgot","#login-error","#login-wait","#login-active"].includes(h))return;
  history.replaceState(null,"",location.pathname+location.search);
  if(h==="#register"||h==="#forgot"){openMode(h.slice(1));return;}
  if(!sending&&mode)closeMode(false);
  if(h==="#login-error")loginNotice.textContent="登入失敗，請確認帳號和密碼。";
+ if(h==="#login-active")loginNotice.textContent="此帳號已在其他裝置登入，請先登出；關閉遊戲後最多等候 5 分鐘。";
  if(h==="#login-wait")loginNotice.textContent="操作太頻繁，請稍後再試。";
  q("loginTitle").focus({preventScroll:true});
 }

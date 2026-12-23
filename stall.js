@@ -318,7 +318,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   row.dataset.recipe=id;name.textContent=r.name;description.textContent=dish(r);row.append(recipeIcon(id,r),name,description);return row;
  }));
  const shop=$("skinShop"),shopOpen=$("skinShopOpen"),category=$("skinCategory"),tier=$("skinTier"),cards=$("skinCards"),shopStatus=$("skinShopStatus");
- let previewing=false;
+ let previewing=false,ownedOnly=false,skinBusy=false;
+ const ownedFilter=$("skinOwnedFilter");
  const resultBox=document.createElement("dialog"), resultTitle=document.createElement("strong"), resultBody=document.createElement("p"), resultClose=button("確定");
  resultBox.className="shop-result";resultTitle.id="shopResultTitle";resultBody.id="shopResultBody";
  resultBox.setAttribute("aria-labelledby",resultTitle.id);resultBox.setAttribute("aria-describedby",resultBody.id);
@@ -349,7 +350,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   void pending.execute();
  };
  function askBuy(item,execute){
-  if(!shop.open||buyDialog.open)return;
+  if(!shop.open||buyDialog.open||skinBusy)return;
   pendingBuy={execute};
   buyText.textContent="\u8cfc\u8cb7\u300c"+item.name+"\u300d\u9700\u6263\u9664 "+coins(item.price)+"\u3002\u78ba\u8a8d\u5f8c\u6703\u81ea\u52d5\u5957\u7528\u3002";
   buyDialog.showModal();
@@ -378,7 +379,8 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   wallet();
   const key=category.value,group=skins.catalog[key],active=state.cosmetics.equipped[key],owned=state.cosmetics.owned[key];
   const filter=tier?.value??"all";
-  const items=(filter==="legendary"?[]:[{id:0,name:"原始外觀",price:0,hex:"#344044",trim:"#b1c1bd",material:key==="screen"?3:0}]).concat(group.items.filter(x=>filter==="all"||filter===x.rarity));
+  const items=(filter==="legendary"?[]:[{id:0,name:"原始外觀",price:0,hex:"#344044",trim:"#b1c1bd",material:key==="screen"?3:0}]).concat(group.items.filter(x=>filter==="all"||filter===x.rarity)).filter(x=>!ownedOnly||x.id===0||owned.includes(x.id));
+   if(!items.length){const empty=document.createElement("p");empty.className="skin-empty";empty.textContent="此分類目前沒有已擁有商品";cards.replaceChildren(empty);return;}
   cards.replaceChildren(...items.map(item=>{
    const card=document.createElement("article"),swatch=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small"),act=button("");
    const isActive=active===item.id, has=item.id===0||owned.includes(item.id);
@@ -393,7 +395,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
     if(has){meta.textContent=isActive?"使用中":"已擁有";meta.dataset.shopState="owned";name.append(meta);price.setAttribute("aria-hidden","true");}
     else{price.textContent="售價："+coins(item.price);price.dataset.shopState="price";}
    act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買";act.dataset.shopAction=isActive?"owned":has?"apply":"buy";
-   act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
+   act.disabled=isActive||skinBusy;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
    const execute=()=>{
     const result=skins.transact(state,key,item.id);
     if(!result.ok){shopResult("error","購買失敗","總資產不足，還差 "+coins(item.price-state.money)+"。沒有扣款。");return;}
@@ -401,7 +403,13 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
     if(result.paid)shopResult("success","購買成功","已花費 "+coins(result.paid)+" 購買「"+item.name+"」，並已套用。");else shopStatus.textContent="已套用「"+item.name+"」。";
     renderShop(item.id);
    };
-   act.onclick=()=>{if(has)void execute();else askBuy(item,execute);};
+   act.onclick=()=>{if(skinBusy)return;
+    const run=async()=>{if(skinBusy)return;skinBusy=true;
+      for(const b of cards.querySelectorAll("[data-skin-action]"))b.disabled=true;
+      try{await execute();}finally{skinBusy=false;renderShop();}
+    };
+    if(has)void run();else askBuy(item,run);
+   };
    const demo=button("試看");demo.type="button";demo.dataset.skinPreview=String(item.id);demo.dataset.shopAction="preview";demo.disabled=isActive;
    demo.setAttribute("aria-label","試看"+item.name);
    demo.onclick=()=>showPreview(key,item);
@@ -430,6 +438,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   skins.apply(stage,state.cosmetics);
   category.onchange=()=>{shopStatus.textContent="";renderShop();$("skinScroll").scrollTop=0;};
   if(tier)tier.onchange=category.onchange;
+   ownedFilter.onclick=()=>{ownedOnly=!ownedOnly;ownedFilter.setAttribute("aria-pressed",String(ownedOnly));renderShop();$("skinScroll").scrollTop=0;};
   shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();$("skinScroll").scrollTop=0;openShop();};
   $("skinShopClose").onclick=()=>shop.close();
   const resizeShop=()=>{if(shop.open)sizeShop();};
