@@ -200,10 +200,70 @@
 })();
 
 
+/* Shop filters expand in the existing shop instead of opening a second modal.
+   The original selects remain the source of truth for filtering and change events. */
+(()=>{
+ const shop=document.getElementById("skinShop");if(!shop)return;
+ const filters=["skinCategory","skinTier"].map(id=>document.getElementById(id)).filter(Boolean);
+ let opened=null;
+ function collapse(focus=false){
+  if(!opened)return;
+  const {button,list}=opened;opened=null;list.hidden=true;button.setAttribute("aria-expanded","false");
+  if(focus&&button.isConnected&&!button.disabled)button.focus({preventScroll:true});
+ }
+ shop.addEventListener("close",()=>{if(!shop.open)collapse()});
+ shop.querySelector("#skinShopClose")?.addEventListener("click",()=>collapse(),true);
+ shop.addEventListener("cancel",e=>{if(opened){e.preventDefault();collapse(true)}});
+ document.addEventListener("pointerdown",e=>{if(opened&&!opened.wrap.contains(e.target))collapse()},true);
+ for(const select of filters){
+  const label=select.labels?.[0],name=select.id==="skinCategory"?"\u5916\u89c0\u5206\u985e":"\u7b49\u7d1a";
+  const wrap=document.createElement("span"),button=document.createElement("button"),value=document.createElement("span"),arrow=document.createElement("span"),list=document.createElement("span");
+  wrap.className="shop-filter-dropdown";button.type="button";button.id=select.id+"Choice";button.className="game-choice-trigger";
+  list.id=select.id+"Options";list.className="shop-filter-options";list.hidden=true;list.setAttribute("role","group");list.setAttribute("aria-label",name);
+  button.setAttribute("aria-expanded","false");button.setAttribute("aria-controls",list.id);
+  arrow.textContent="\u25be";arrow.setAttribute("aria-hidden","true");button.append(value,arrow);wrap.append(button,list);
+  select.classList.add("game-choice-native");select.tabIndex=-1;select.setAttribute("aria-hidden","true");
+  select.insertAdjacentElement("afterend",wrap);if(label?.htmlFor===select.id)label.htmlFor=button.id;
+  const sync=()=>{value.textContent=select.selectedOptions[0]?.textContent?.trim()||"\u5c1a\u7121\u9078\u9805";button.disabled=select.disabled||!select.options.length;button.setAttribute("aria-label",name+"\uff1a"+value.textContent);if(opened?.button===button&&button.disabled)collapse()};
+  function populate(){
+   list.replaceChildren();
+   for(const opt of select.options){
+    if(opt.hidden)continue;const item=document.createElement("button");item.type="button";item.className="shop-filter-option";
+    item.textContent=opt.textContent;item.disabled=opt.disabled;item.setAttribute("aria-pressed",String(opt.selected));
+    item.onclick=e=>{e.preventDefault();e.stopPropagation();if(opened?.button!==button||select.disabled||opt.disabled||!select.contains(opt))return;
+     const previous=select.value;select.value=opt.value;sync();collapse(true);
+     if(previous!==select.value){select.dispatchEvent(new Event("input",{bubbles:true}));select.dispatchEvent(new Event("change",{bubbles:true}));}
+    };list.append(item);
+   }
+  }
+  select.addEventListener("change",()=>{sync();if(opened?.button===button)populate()});
+  new MutationObserver(()=>{sync();if(opened?.button===button)populate()}).observe(select,{attributes:true,childList:true,subtree:true,characterData:true});
+  button.onclick=e=>{
+   e.preventDefault();e.stopPropagation();sync();if(button.disabled)return;
+   if(opened?.button===button){collapse(true);return;}collapse();populate();
+   opened={button,list,wrap};list.hidden=false;button.setAttribute("aria-expanded","true");
+   const chosen=list.querySelector('[aria-pressed="true"]');list.scrollTop=chosen?Math.max(0,chosen.offsetTop-list.offsetTop-list.clientHeight/2):0;
+  };
+  wrap.addEventListener("keydown",e=>{
+   if(e.key==="Escape"&&opened?.button===button){e.preventDefault();e.stopPropagation();collapse(true);return;}
+   if(opened?.button!==button)return;const items=[...list.querySelectorAll("button:not(:disabled)")];if(!items.length)return;
+   const i=items.indexOf(document.activeElement);let next;
+   if(e.key==="ArrowDown")next=(i+1)%items.length;else if(e.key==="ArrowUp")next=(i<0?items.length-1:(i+items.length-1)%items.length);else if(e.key==="Home")next=0;else if(e.key==="End")next=items.length-1;else return;
+   e.preventDefault();items[next].focus();
+  });
+  // Scroll along the logical game Y axis, including rotated touch displays.
+  let press=null,swipeUntil=0;
+  list.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;swipeUntil=0;press={id:e.pointerId,y:window.MarubiView.y(e),start:list.scrollTop,moved:false};});
+  list.addEventListener("pointermove",e=>{if(press?.id!==e.pointerId)return;const d=window.MarubiView.y(e)-press.y;if(!press.moved&&Math.abs(d)*window.MarubiView.scale()<5)return;if(!press.moved){press.moved=true;try{list.setPointerCapture(e.pointerId)}catch{}}e.preventDefault();list.scrollTop=press.start-d/((Number(document.body.dataset.hudScale)||100)/100);},{passive:false});
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])list.addEventListener(event,e=>{if(press?.id!==e.pointerId)return;if(press.moved){swipeUntil=performance.now()+500;if(e.cancelable)e.preventDefault()}press=null});
+  list.addEventListener("click",e=>{if(e.isTrusted&&performance.now()<swipeUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+  sync();
+ }
+})();
 /* In-game option picker: retain select values/events as the source of truth.
    The actual interactive controls are part of the same rotated game frame. */
 (()=>{
- const selects=["skinCategory","skinTier","skinGiftFriend"].map(id=>document.getElementById(id)).filter(Boolean);
+ const selects=["skinGiftFriend"].map(id=>document.getElementById(id)).filter(Boolean);
  if(!selects.length)return;
  const dialog=document.createElement("dialog");
  dialog.id="gameChoiceDialog";dialog.className="game-metal-dialog game-choice-dialog";

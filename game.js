@@ -556,7 +556,7 @@ let scrub=null;
  }
  const endScrub=()=>{scrub=null;$("scrapeArea").hidden=true;if(active==="clean"){ghost.hidden=true;if(handBottle?.kind==="clean")handBottle={...handBottle,inside:false,visible:false};}};
 function perform(i,t=active){
- if(finished||paused||t!=="fill")return;
+ if(finished||paused||t!=="fill"||active!=="fill")return;
  const p=pan[i],key=filling.value;if(!p||p.served)return;
  const before=p.fill[key]||0,msg=apply(p,"fill",key);
  if((p.fill[key]||0)>before){solids.sprinkle(i,key);sfx("ingredient:"+key);}
@@ -586,7 +586,7 @@ document.addEventListener("pointerdown",e=>{
  if(b?.dataset.tool==="transfer")return; // start the fork drag from the native pointerdown
  if(!b||b.disabled||touchDrags.size||e.button!==0||!e.isPrimary||tablePress||tabletopScrub||e.__startTableDrag)return;
  hideTableName();tabletopClicks=0;
- const t={b,id:e.pointerId,x:window.MarubiView.x(e),y:window.MarubiView.y(e),type:e.pointerType,named:false,start:performance.now()};
+ const t={b,id:e.pointerId,x:window.MarubiView.x(e),y:window.MarubiView.y(e),rawX:e.clientX,rawY:e.clientY,stock:describe(b)?.kind==="fill",stockCancelled:false,type:e.pointerType,named:false,start:performance.now()};
  tablePress=t;
  const spec=describe(b);
  if(t.type!=="touch"&&!paused&&!finished&&spec&&dragOnly(spec.kind)&&!guidePinned)showDragGuide(e,spec);
@@ -597,6 +597,10 @@ document.addEventListener("pointerdown",e=>{
 document.addEventListener("pointermove",e=>{
  const t=tablePress;
  if(!t||t.id!==e.pointerId)return;
+ if(t.stock){
+  if(Math.hypot(e.clientX-t.rawX,e.clientY-t.rawY)>9){t.stockCancelled=true;clearTimeout(t.timer);hideTableName();}
+  e.preventDefault();e.stopImmediatePropagation();return;
+ }
  if(t.named||Math.hypot(t.x-window.MarubiView.x(e),t.y-window.MarubiView.y(e))<7){e.stopImmediatePropagation();return;}
  clearTablePress(true);hideTableName();
  
@@ -608,8 +612,9 @@ document.addEventListener("pointerup",e=>{
  const t=tablePress;
  if(!t||t.id!==e.pointerId)return;
  clearTablePress();tabletopClicks=performance.now()+500;
- if(t.named){nameTimeout=setTimeout(hideTableName,1600);}
- else if(t.type!=="touch"||performance.now()-t.start<600){
+ if(t.stockCancelled){/* A swipe from a stock tray is not a selection. */}
+ else if(t.named){nameTimeout=setTimeout(hideTableName,1600);}
+ else if(t.stock||t.type!=="touch"||performance.now()-t.start<600){
   lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};t.b.click();
   const spec=describe(t.b);if(!paused&&!finished&&spec&&dragOnly(spec.kind))showDragGuide(e,spec,t.b);
  }
@@ -854,6 +859,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("pointermove",e=>{
  lastPointer={x:window.MarubiView.x(e),y:window.MarubiView.y(e)};
  if(!held||drag||paused||finished||!e.isPrimary)return;
+ if(held.kind==="fill"&&(active!=="fill"||held.value!==filling.value||e.pointerType==="touch"&&!down&&!freeStroke))return;
  if(e.pointerType==="mouse"&&(mouseMaterial!==e.pointerId||!(e.buttons&1))){
   mouseMaterial=null;
   if(!touchPouring()&&(carriedPour||flow.state.outlet&&flow.state.queue))flow.stop();
@@ -953,6 +959,7 @@ function freeApplication(spec,point){
  if(kind==="oil")return brushBetween(null,point);
  if(kind==="fill"){
   const key=value||filling.value;
+  if(active!=="fill"||key!==filling.value)return false;
   solids.sprinkleAt(x,z,key,1);sfx("ingredient:"+key);setStatus("已加料，碎片會停在落下的位置。");return true;
  }
  if(kind==="dress"){
@@ -1475,7 +1482,7 @@ function endDrag(cancel=false){
 document.addEventListener("pointerdown",e=>{
  const b=e.target.closest(sources);
  if(!b||b.disabled||drag||touchDrags.size||down||paused||finished||e.button!==0||!e.isPrimary)return;
- const spec=describe(b);if(!spec||spec.kind==="dress")return;
+ const spec=describe(b);if(!spec||spec.kind==="dress"||spec.kind==="fill")return;
  clearPickup();
  if(dragOnly(spec.kind))setTool("none");
  const capture=["transfer","batter"].includes(spec.kind)?stage:b;

@@ -1267,9 +1267,9 @@ function initialize(stage,wells,plate){
   }
   hitSampler=traySampler;
  }
-  const stockSpot=i=>[-(5.75+(i%2)*1.82),i<2?-.16:2.13];
+  const stockSpot=i=>[-(5.75+(i%2)*1.82),(i<2?-.16:2.13)+.72];
  // Center each pair of left-side jars on the same axis as the ingredient trays.
- const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69]:[5.25+(i%2)*2.39,-4.36+Math.floor((i%4)/2)*1.69];
+ const pantrySpot=i=>i<4?[-(6.66+(i%2?1:-1)*.89),-4.36+Math.floor(i/2)*1.69+(i>=2?.72:0)]:[5.25+(i%2)*2.39+(i===4||i===6?.72:0),-4.36+Math.floor((i%4)/2)*1.69];
  function fireBank(heat,now){
   const h=Math.pow(Math.max(0,Math.min(1,heat/(window.Takoyaki.MAX_HEAT||250))),.66);
   const span=2*h;
@@ -1895,7 +1895,7 @@ for(let i=0;i<8;i++){
   });
   if(animatedBottle)heldModels.push({model:part=>bottle(...animatedBottle,null,part),hand:null});
   if(heldModels.length){
-   // Preserve true working depth and translucent handles from Build 25271.
+   // Opaque tools overlay pan objects; only fork tips retain true scene depth.
    // HTML fascia labels and knob sit above WebGL; clip only the individual
    // projected tool mesh parts crossing those controls, never their full rectangles.
    const rects=localHudRects(),stageRect=window.MarubiView.rect(stage),groups=[];
@@ -1904,11 +1904,14 @@ for(let i=0;i<8;i++){
     hudMeshGroups=eligible(entry.hand)?groups:null;
     try{entry.model(part);}finally{hudMeshGroups=null;}
    };
-   for(const entry of heldModels)drawHeld(entry,"contact");
-   gl.enable(gl.BLEND);gl.blendColor(0,0,0,.52);
-   gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA);
-   try{for(const entry of heldModels)drawHeld(entry,"body");}
-   finally{hudMeshGroups=null;gl.disable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
+   // Fork tips intersect the takoyaki normally; draw them against the intact scene depth.
+   const forkEntry=entry=>entry.hand&&forkLike(entry.hand.kind);
+   for(const entry of heldModels)if(forkEntry(entry))drawHeld(entry,"contact");
+   // All other held geometry takes the foreground; one depth reset preserves
+   // the real relative depth when two opaque tools intersect.
+   gl.clear(gl.DEPTH_BUFFER_BIT);
+   for(const entry of heldModels)if(!forkEntry(entry))drawHeld(entry,"contact");
+   for(const entry of heldModels)drawHeld(entry,"body");
    hitSampler=null;maskHud(rects,groups,foodHudCover);
    }else if(foodHudCover.length)maskHud(localHudRects(),[],foodHudCover);
    else if(maskedHud.size)maskHud([],[]);

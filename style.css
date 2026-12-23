@@ -1033,4 +1033,4 @@ body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost) 
 /* Build25271: keep drag guidance and fallback-held tool art see-through. */
 .drag-lesson{opacity:.48}
 .drag-lesson span{background:#161a1788}
-body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost):is([data-shape=needle],[data-shape=transfer],[data-shape=scraper],[data-tool-kind=oil],[data-tool-kind=batter]){opacity:.58;pointer-events:none}
+body.icon-kitchen:has(.stage:not(.webgl3d)) :is(#objectGhost,.touch-tool-ghost):is([data-shape=needle],[data-shape=transfer],[data-shape=scraper],[data-tool-kind=oil],[data-tool-kind=batter]){opacity:1;pointer-events:none}
