@@ -606,3 +606,9 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 .game-only #skinShop .skin-card strong .skin-rarity{grid-column:1/-1;grid-row:2;justify-self:start}
 .game-only #skinShop .skin-card strong small[data-shop-state=owned]{grid-column:2;grid-row:1;justify-self:end;align-self:center;white-space:nowrap;padding:1px 4px;font-size:.75rem}
 .game-only #skinShop .skin-card small[data-shop-state=price]{font-size:1.03rem;font-weight:800;line-height:1.25;white-space:nowrap;color:var(--ink)}
+
+/* Build25300: flush-width dropdown with bounded vertical scrolling. */
+.game-only #skinShop .shop-filter-options{width:100%;min-width:0;max-width:100%;max-height:var(--shop-filter-room,166px);overflow-x:hidden;padding:3px;grid-template-columns:minmax(0,1fr)}
+.game-only #skinShop .shop-filter-options .shop-filter-option{min-width:0;padding:4px 3px;gap:2px;white-space:nowrap;font-size:.80rem}
+.game-only #skinShop .skin-card[data-rarity=legendary] strong .skin-rarity{justify-self:center;text-align:center}
+.game-only #profileDialog :is(#flavorGuide,#help)>summary{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}

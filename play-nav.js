@@ -238,11 +238,19 @@
   }
   select.addEventListener("change",()=>{sync();if(opened?.button===button)populate()});
   new MutationObserver(()=>{sync();if(opened?.button===button)populate()}).observe(select,{attributes:true,childList:true,subtree:true,characterData:true});
-  button.onclick=e=>{
-   e.preventDefault();e.stopPropagation();sync();if(button.disabled)return;
+   function fitList(){
+    if(list.hidden||!shop.open)return;
+    const v=window.MarubiView,b=v.rect(button),r=v.rect(shop),scale=b.height/Math.max(1,button.offsetHeight);
+    const room=Math.floor((Math.min(r.bottom,v.h())-b.bottom-6*scale)/Math.max(.01,scale));
+    list.style.setProperty("--shop-filter-room",Math.max(0,room)+"px");
+   }
+   window.addEventListener("resize",fitList);
+   window.visualViewport?.addEventListener("resize",fitList);
+   button.onclick=e=>{
+    e.preventDefault();e.stopPropagation();sync();if(button.disabled)return;
    if(opened?.button===button){collapse(true);return;}collapse();populate();
-   opened={button,list,wrap};list.hidden=false;button.setAttribute("aria-expanded","true");
-   const chosen=list.querySelector('[aria-pressed="true"]');list.scrollTop=chosen?Math.max(0,chosen.offsetTop-list.offsetTop-list.clientHeight/2):0;
+   opened={button,list,wrap};list.hidden=false;button.setAttribute("aria-expanded","true");fitList();
+   const chosen=list.querySelector('[aria-pressed="true"]');list.scrollTop=chosen?Math.max(0,chosen.offsetTop-list.clientHeight/2):0;
   };
   wrap.addEventListener("keydown",e=>{
    if(e.key==="Escape"&&opened?.button===button){e.preventDefault();e.stopPropagation();collapse(true);return;}
