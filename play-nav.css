@@ -594,3 +594,15 @@ body.game-only #skinPreviewBar{zoom:var(--hud-user-scale,1);max-width:calc((1600
 body.game-only #skinPreviewName{min-width:0;overflow-wrap:anywhere}
 body.game-only #skinPreviewEnd{flex:none}
 body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud-user-scale,1)))!important;max-height:calc(800px / var(--hud-user-scale,1))!important;transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(calc(var(--marubi-frame-scale,1) * var(--hud-user-scale,1))) translateY(calc(370px / var(--hud-user-scale,1) - 50%));overflow:auto;overscroll-behavior:contain}
+
+/* Build25279: compact four-character filters, title-aligned ownership, readable price. */
+.game-only #skinShop .shop-filter-dropdown{font-size:.86rem;width:calc(4em + 36px)}
+.game-only #skinShop .skin-filters .game-choice-trigger{width:100%;padding-inline:7px;gap:5px;font-weight:800}
+.game-only #skinShop .shop-filter-options{min-width:100%;width:max-content;max-width:130px}
+.game-only #skinShop .shop-filter-options .shop-filter-option{font-weight:800;white-space:nowrap}
+.game-only #skinShop .skin-card{grid-template-rows:clamp(56px,67.5px,77px) minmax(2.05rem,auto) minmax(1.35rem,auto) auto}
+.game-only #skinShop .skin-card strong{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:center;gap:3px 4px}
+.game-only #skinShop .skin-card .skin-item-name{grid-column:1;grid-row:1;min-width:0}
+.game-only #skinShop .skin-card strong .skin-rarity{grid-column:1/-1;grid-row:2;justify-self:start}
+.game-only #skinShop .skin-card strong small[data-shop-state=owned]{grid-column:2;grid-row:1;justify-self:end;align-self:center;white-space:nowrap;padding:1px 4px;font-size:.75rem}
+.game-only #skinShop .skin-card small[data-shop-state=price]{font-size:1.03rem;font-weight:800;line-height:1.25;white-space:nowrap;color:var(--ink)}

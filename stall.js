@@ -389,7 +389,9 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    const title=document.createElement("span");title.className="skin-item-name";title.textContent=item.name;name.append(title);
    const quality=item.rarity==="legendary"?"傳說級":({solid:"素色",gradient:"漸層",marble:"大理石"}[item.finish]||"");
    if(quality){const tag=document.createElement("span");tag.className="skin-rarity";tag.textContent=quality;name.append(tag);}
-   meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);meta.dataset.shopState=has?"owned":"price";
+   const price=document.createElement("small");
+    if(has){meta.textContent=isActive?"使用中":"已擁有";meta.dataset.shopState="owned";name.append(meta);price.setAttribute("aria-hidden","true");}
+    else{price.textContent="售價："+coins(item.price);price.dataset.shopState="price";}
    act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買";act.dataset.shopAction=isActive?"owned":has?"apply":"buy";
    act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
    const execute=()=>{
@@ -404,7 +406,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    demo.setAttribute("aria-label","試看"+item.name);
    demo.onclick=()=>showPreview(key,item);
    const actions=document.createElement("div");actions.className="skin-card-actions";actions.append(demo,act);
-   card.append(swatch,name,meta,actions);return card;
+   card.append(swatch,name,price,actions);return card;
   }));
   if(focusId!==null)(document.getElementById('skinCategoryChoice')||category).focus();
  }
