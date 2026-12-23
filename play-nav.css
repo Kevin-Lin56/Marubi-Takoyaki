@@ -628,3 +628,7 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 .game-only #friendsDialog #friendGroups section{display:grid;gap:6px}
 .game-only #friendsDialog #friendGroups h3,.game-only #friendsDialog #friendGroups ul,.game-only #friendsDialog #friendSearch,.game-only #friendsDialog #friendMatch{margin:0}
 .game-only #friendsDialog #friendFeed{gap:6px}
+
+/* Mobile dialogs never focus text inputs until specifically tapped. */
+.game-only :is(#friendsTitle,#skinShopTitle):focus{outline:none}
+html:has(body.game-only),body.game-only{overscroll-behavior:none}

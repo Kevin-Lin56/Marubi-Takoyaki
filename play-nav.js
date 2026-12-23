@@ -143,7 +143,7 @@
   if(!dialog.open)return;
   alive++;dialog.close();trigger.setAttribute("aria-expanded","false");search.reset();if(focus)trigger.focus({preventScroll:true});
  }
- window.addEventListener("resize",()=>{if(dialog.open)anchor();});
+ window.addEventListener("marubi:framefit",()=>{if(dialog.open)anchor();});
  document.addEventListener("pointerdown",event=>{if(dialog.open&&!dialog.contains(event.target)&&!trigger.contains(event.target))collapse();},true);
  document.addEventListener("keydown",event=>{if(event.key==="Escape"&&dialog.open){event.preventDefault();collapse(true);}});
  async function list(epoch){
@@ -164,8 +164,11 @@
  }
  trigger.onclick=()=>{
   if(dialog.open){collapse(true);return;}
-  alive++;anchor();dialog.show();trigger.setAttribute("aria-expanded","true");anchor();
+  alive++;
+  // Clear last-open state before native dialog focusing steps run.
   $("friendsGuest").hidden=member;search.hidden=true;matches.replaceChildren();groups.replaceChildren();notice.textContent="";
+  anchor();dialog.show();dialog.scrollTop=0;$("friendsTitle").focus({preventScroll:true});
+  trigger.setAttribute("aria-expanded","true");anchor();
   if(member)task(async epoch=>{const d=await api("me");if(!active(epoch))return;if(!d.player)throw new Error("請先登入。");csrf=d.csrf;search.hidden=false;await list(epoch)})();
  };
  search.onsubmit=e=>{e.preventDefault();const handle=new FormData(search).get("handle");task(async epoch=>{
@@ -245,7 +248,7 @@
     list.style.setProperty("--shop-filter-room",Math.max(0,room)+"px");
    }
    window.addEventListener("resize",fitList);
-   window.visualViewport?.addEventListener("resize",fitList);
+   window.addEventListener("marubi:framefit",fitList);
    button.onclick=e=>{
     e.preventDefault();e.stopPropagation();sync();if(button.disabled)return;
    if(opened?.button===button){collapse(true);return;}collapse();populate();

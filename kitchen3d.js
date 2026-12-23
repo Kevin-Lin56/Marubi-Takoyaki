@@ -25,14 +25,27 @@ window.MarubiView=(()=>{
   const scale=Math.min((turn?height:width)/W,(turn?width:height)/H);
   const cx=ox+width/2,cy=oy+height/2;
   const left=cx-(c*W-d*H)*scale/2,top=cy-(d*W+c*H)*scale/2;
+  const previous=frame;
+  // Ignore redundant geometry and subpixel browser chrome movements.
+  if(previous&&previous.c===c&&previous.d===d&&Math.abs(previous.scale-scale)<.00001&&Math.abs(previous.left-left)<.25&&Math.abs(previous.top-top)<.25)return;
   frame={c,d,scale,left,top,cx,cy};
   const style=document.documentElement.style;
   for(const [k,v] of Object.entries({"w":W+"px","h":H+"px","left":left+"px","top":top+"px","cx":cx+"px","cy":cy+"px","scale":String(scale),"angle":angle+"deg"}))style.setProperty("--marubi-frame-"+k,v);
   document.documentElement.dataset.marubiFrame="window";
   document.documentElement.dataset.marubiRotated=String(angle!==0);
+  window.dispatchEvent(new Event("marubi:framefit"));
  }
  fit();
- let pending=0;function refit(){fit();if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});}
+ let pending=0,settle=0;
+ function refit(){
+  if(coarse.matches){
+   // Mobile browser chrome and focused-dialog scroll generate transient
+   // visualViewport resize/scroll bursts. Commit one stable frame only.
+   clearTimeout(settle);settle=setTimeout(()=>{settle=0;fit()},450);
+   return;
+  }
+  fit();if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});
+ }
  for(const event of ["resize","orientationchange"])window.addEventListener(event,refit);
  screen.orientation?.addEventListener?.("change",refit);
  coarse.addEventListener?.("change",refit);portrait.addEventListener?.("change",refit);

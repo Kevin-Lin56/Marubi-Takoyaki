@@ -372,7 +372,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   shop.style.setProperty("--shop-frame-offset",offset+"px");
  }
  function openShop(){
-  sizeShop();shop.showModal();
+  sizeShop();shop.showModal();$("skinShopTitle").focus({preventScroll:true});
  }
  function renderShop(focusId=null){
   wallet();
@@ -408,7 +408,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    const actions=document.createElement("div");actions.className="skin-card-actions";actions.append(demo,act);
    card.append(swatch,name,price,actions);return card;
   }));
-  if(focusId!==null)(document.getElementById('skinCategoryChoice')||category).focus();
+  if(focusId!==null)(document.getElementById('skinCategoryChoice')||category).focus({preventScroll:true});
  }
  function showPreview(key,item){
   if(previewing)return;
@@ -433,7 +433,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   shopOpen.onclick=()=>{shopStatus.textContent="";$("shopModeNotice").hidden=mode!=="shift"||paused;renderShop();$("skinScroll").scrollTop=0;openShop();};
   $("skinShopClose").onclick=()=>shop.close();
   const resizeShop=()=>{if(shop.open)sizeShop();};
-  window.addEventListener("resize",resizeShop,{passive:true});window.visualViewport?.addEventListener("resize",resizeShop,{passive:true});
+  window.addEventListener("marubi:framefit",resizeShop);
   const cabinet=stage.closest(".shop-cabinet");if(cabinet&&typeof ResizeObserver!=="undefined")new ResizeObserver(resizeShop).observe(cabinet);
   $("skinPreviewEnd").onclick=endPreview;
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&previewing){e.preventDefault();e.stopImmediatePropagation();endPreview();}},true);
