@@ -38,6 +38,56 @@
   panel.querySelector("[data-close-dialog]").onclick=()=>panel.close();
   panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
  }
+ // One desktop HUD scale for the visible gameplay and both control panels.
+ const scaleChoices=byId("hudScaleChoices"),scaleLabel=byId("hudScaleValue"),allowedScales=[100,125,150,175,200];
+ const setupDialog=byId("hudSetupDialog"),setupChoices=byId("hudSetupChoices"),setupConfirm=byId("hudSetupConfirm");
+ const guestSessionKey="marubi.hudSetup.guest.session";
+ let scaleStorage="marubi.hudScale."+(member?"member":"guest"),activeScale=100;
+ const readScale=()=>{try{const n=Number(localStorage.getItem(scaleStorage));return allowedScales.includes(n)?n:null}catch{return null}};
+ function applyHudScale(value,save=false){
+   const n=Number(value),pct=allowedScales.includes(n)?n:100;
+   activeScale=pct;document.body.dataset.hudScale=String(pct);
+   document.body.style.setProperty("--hud-user-scale",String(pct/100));
+   scaleLabel.textContent=pct+"%";
+   for(const group of [scaleChoices,setupChoices])for(const b of group.querySelectorAll("[data-hud-scale]"))b.setAttribute("aria-pressed",String(Number(b.dataset.hudScale)===pct));
+   if(save)try{localStorage.setItem(scaleStorage,String(pct));}catch{}
+ }
+ const showSetup=()=>{if(!setupDialog.open)setupDialog.showModal()};
+ setupDialog.addEventListener("cancel",e=>e.preventDefault());
+ setupConfirm.addEventListener("click",()=>{
+   applyHudScale(activeScale,true);
+   if(!member)try{sessionStorage.setItem(guestSessionKey,"1")}catch{}
+   setupDialog.close();
+ });
+ for(const b of setupChoices.querySelectorAll("[data-hud-scale]"))b.addEventListener("click",()=>applyHudScale(b.dataset.hudScale));
+ for(const b of scaleChoices.querySelectorAll("[data-hud-scale]"))b.addEventListener("click",()=>applyHudScale(b.dataset.hudScale,true));
+ applyHudScale(readScale()||100);
+ if(member){
+   // Wait only for the already-authenticated player's handle, not for wallet data.
+   const app=document.querySelector(".app");app.inert=true;
+   (async()=>{
+     try {
+       const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4000);
+       try{
+         const res=await fetch("/api/me",{cache:"no-store",credentials:"same-origin",signal:controller.signal});
+         if(res.ok){const {player}=await res.json();if(typeof player?.handle==="string"&&player.handle){
+           scaleStorage+="."+player.handle;byId("profileName").textContent=player.handle;
+           if(admin)admin.hidden=!(player.admin===true||player.admin===1);
+         }}
+       }finally{clearTimeout(timeout)}
+     }catch{}
+     const saved=readScale();applyHudScale(saved||100);
+     app.inert=false;if(saved===null)showSetup();
+   })();
+ }else{
+   // A fresh guest entry opens the preview; reloading a confirmed game does not.
+   let done=false;try{done=sessionStorage.getItem(guestSessionKey)==="1"}catch{}
+   const ref=document.referrer;let cameFromHome=false;
+   try{const from=new URL(ref),here=new URL(location.href);cameFromHome=from.origin===here.origin&&(from.pathname.endsWith("/")||from.pathname.endsWith("/index.html"))}catch{}
+   const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
+   if(!done||(cameFromHome&&!reload))showSetup();
+   home?.addEventListener("click",()=>{try{sessionStorage.removeItem(guestSessionKey)}catch{}});
+ }
  const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details")];
  for(const section of profileSections){
    section.setAttribute("name","marubi-profile-sections");

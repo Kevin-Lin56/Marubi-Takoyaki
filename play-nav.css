@@ -227,8 +227,8 @@
 .game-only .profile-panel .appearance #mode{font-size:0}
 .game-only .profile-panel .appearance #mode::after{content:"亮／暗";font-size:.83rem}
 .game-only .profile-panel .appearance .themes{position:absolute;z-index:5;left:0;top:calc(100% + 2px);width:clamp(148px,752px,208px);margin:0}
-.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal){width:100%;margin:0 0 6px}
-.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal)>summary{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal,#hudScaleSettings){width:100%;margin:0 0 6px}
+.game-only .profile-panel :is(.flavor-guide,.guide-help,.profile-legal,#hudScaleSettings)>summary{width:100%;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;min-height:36px}
 .game-only .profile-panel .profile-legal>summary::after{content:"▾"} .game-only .profile-panel .profile-legal[open]>summary::after{content:"▴"}
 .game-only .profile-panel .profile-legal p{margin:.5rem 0}
 .game-only .profile-panel .user-links{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:10px 0 0}
@@ -250,7 +250,7 @@
 .game-only #profileDialog .profile-identity #avatarOpen{height:30px;min-height:30px;padding-block:2px}
 .game-only #profileDialog .appearance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--profile-gap);margin:0}
 .game-only #profileDialog .appearance :is(#themes>summary,#mode,#music,#sound),
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)>summary,
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary,
 .game-only #profileDialog .user-links>a,
 .game-only #profileDialog>button[data-close-dialog]{
  box-sizing:border-box;width:100%;min-width:0;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);
@@ -258,9 +258,9 @@
 }
 .game-only #profileDialog .appearance #mode{font-size:0}
 .game-only #profileDialog .appearance #mode::after{font-size:.86rem}
-.game-only #profileDialog .appearance>#themes,.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal){width:100%;min-width:0;margin:0}
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)>summary{display:flex;justify-content:space-between;align-items:center;text-align:left}
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal)[open]>*:not(summary){margin-block:var(--profile-gap) 0}
+.game-only #profileDialog .appearance>#themes,.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings){width:100%;min-width:0;margin:0}
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)[open]>*:not(summary){margin-block:var(--profile-gap) 0}
 .game-only #profileDialog .user-links{gap:var(--profile-gap);margin:0}
 .game-only #profileDialog .user-links #walletSync{padding:0;text-align:center}
 .game-only #profileDialog .profile-version{margin:0;line-height:1.4;display:flex;align-items:center;justify-content:center;gap:7px}
@@ -448,3 +448,36 @@ body.icon-kitchen.game-only{width:1600px;height:900px;overflow:clip;transform:ro
 }
 
 .game-only #friendsDialog[open]:not(:modal){position:absolute;transform:none}
+
+/* Build 25258: magnify the HUD as complete units, independent of scene/camera scale.
+   The two side rails reserve room in proportion to the selected zoom, keeping
+   the timer centered and preventing the controls from overlapping it. */
+body.game-only{--hud-user-scale:1}
+body.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-ui{
+ grid-template-columns:calc(var(--hud-rail) * var(--hud-user-scale)) minmax(0,1fr) calc(var(--hud-rail) * var(--hud-user-scale));
+ grid-template-rows:calc(var(--hud-row) * var(--hud-user-scale)) calc(var(--hud-row) * var(--hud-user-scale)) max-content;
+ row-gap:calc(6px * var(--hud-user-scale));
+}
+body.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-ui :is(.scene-profile,.guide-stack,.scene-action-stack,.service-hud){zoom:var(--hud-user-scale)}
+body.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-ui .scene-profile{row-gap:6px;align-self:start}
+body.icon-kitchen.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-ui .service-hud{
+ inline-size:min(100%,calc(1040px / var(--hud-user-scale)));block-size:var(--hud-row);
+}
+.game-only #profileDialog #hudScaleChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.game-only #profileDialog #hudScaleChoices button{min-width:0;width:100%;min-height:36px;padding:4px 2px;font-size:.83rem;white-space:nowrap}
+.game-only #profileDialog #hudScaleChoices button[aria-pressed="true"]{outline:2px solid #86f2d1;outline-offset:-3px;background:linear-gradient(175deg,#c5ffea,#55c5ab 45%,#247b69 50%,#a7efd0);color:#143b32;border-color:#d4fff0}
+.game-only #profileDialog #hudScaleSettings>summary small{margin-left:auto;margin-right:12px;font-size:.9em}
+.game-only #profileDialog #hudScaleSettings>summary::after{content:"\25be";flex:none}
+.game-only #profileDialog #hudScaleSettings[open]>summary::after{content:"\25b4"}
+
+/* The initial preview keeps the real scene readable and all game actions
+   blocked by the native modal until the player confirms their selection. */
+.game-only #hudSetupDialog:modal{
+ width:620px;max-width:620px;padding:16px 20px;
+ transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(var(--marubi-frame-scale,1)) translateY(260px);
+}
+.game-only #hudSetupDialog::backdrop,.game-only #profileDialog:has(#hudScaleSettings[open])::backdrop{background:transparent;backdrop-filter:none}
+.game-only #hudSetupChoices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 12px}
+.game-only #hudSetupChoices button{font-size:1rem;min-height:42px;min-width:0;padding:4px;white-space:nowrap}
+.game-only #hudSetupChoices button[aria-pressed="true"]{outline:2px solid #86f2d1;outline-offset:-3px;background:linear-gradient(175deg,#c5ffea,#55c5ab 45%,#247b69 50%,#a7efd0);color:#143b32;border-color:#d4fff0}
+.game-only #hudSetupConfirm{min-height:42px;min-width:160px}
