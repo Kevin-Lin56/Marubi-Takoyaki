@@ -331,6 +331,30 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  }
 
  const fmt=new Intl.NumberFormat("zh-TW"),coins=n=>"$"+fmt.format(n);
+ // A purchase requires affirmative confirmation. Existing owned skins still apply directly.
+ const buyDialog=document.createElement("dialog"),buyTitle=document.createElement("h2"),buyText=document.createElement("p"),buyActions=document.createElement("div"),buyConfirm=button("\u78ba\u8a8d"),buyCancel=button("\u53d6\u6d88");
+ buyDialog.id="skinBuyConfirm";buyDialog.className="game-metal-dialog shop-buy-confirm";
+ buyTitle.id="skinBuyTitle";buyTitle.textContent="\u78ba\u8a8d\u8cfc\u8cb7";buyText.id="skinBuyText";buyActions.className="modal-actions";
+ buyConfirm.id="skinBuyAccept";buyCancel.id="skinBuyCancel";buyConfirm.type=buyCancel.type="button";buyCancel.autofocus=true;
+ buyDialog.setAttribute("aria-labelledby",buyTitle.id);buyDialog.setAttribute("aria-describedby",buyText.id);
+ buyActions.append(buyConfirm,buyCancel);buyDialog.append(buyTitle,buyText,buyActions);resultBox.after(buyDialog);
+ let pendingBuy=null;
+ function cancelBuy(){pendingBuy=null;if(buyDialog.open)buyDialog.close();}
+ buyCancel.onclick=cancelBuy;
+ buyDialog.addEventListener("close",()=>{if(!buyDialog.open)pendingBuy=null});
+ buyDialog.addEventListener("cancel",()=>{pendingBuy=null});
+ shop.addEventListener("close",()=>{if(!shop.open)cancelBuy()});
+ buyConfirm.onclick=()=>{
+  const pending=pendingBuy;if(!pending||!shop.open){cancelBuy();return;}pendingBuy=null;buyDialog.close();
+  void pending.execute();
+ };
+ function askBuy(item,execute){
+  if(!shop.open||buyDialog.open)return;
+  pendingBuy={execute};
+  buyText.textContent="\u8cfc\u8cb7\u300c"+item.name+"\u300d\u9700\u6263\u9664 "+coins(item.price)+"\u3002\u78ba\u8a8d\u5f8c\u6703\u81ea\u52d5\u5957\u7528\u3002";
+  buyDialog.showModal();
+ }
+
  const setDisplay=(id,value)=>{const n=$(id);if(n&&n.textContent!==value)n.textContent=value;};
  const wallet=()=>{
   setDisplay("shiftRevenue",coins(state.delta));setDisplay("totalAssets",coins(state.money));setDisplay("shopAssets",coins(state.money));
@@ -365,17 +389,18 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
    const title=document.createElement("span");title.className="skin-item-name";title.textContent=item.name;name.append(title);
    const quality=item.rarity==="legendary"?"傳說級":({solid:"素色",gradient:"漸層",marble:"大理石"}[item.finish]||"");
    if(quality){const tag=document.createElement("span");tag.className="skin-rarity";tag.textContent=quality;name.append(tag);}
-   meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);
-   act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買並套用";
+   meta.textContent=isActive?"使用中":has?"已擁有":coins(item.price);meta.dataset.shopState=has?"owned":"price";
+   act.type="button";act.dataset.skinAction=String(item.id);act.textContent=isActive?"使用中":has?"套用":"購買";act.dataset.shopAction=isActive?"owned":has?"apply":"buy";
    act.disabled=isActive;act.setAttribute("aria-label",item.name+"，"+(has?act.textContent:act.textContent+" "+coins(item.price)));
-   act.onclick=()=>{
+   const execute=()=>{
     const result=skins.transact(state,key,item.id);
     if(!result.ok){shopResult("error","購買失敗","總資產不足，還差 "+coins(item.price-state.money)+"。沒有扣款。");return;}
     skins.apply(stage,state.cosmetics);save();
-    if(result.paid)shopResult("success","購買成功","已花費 "+coins(result.paid)+" 購買並套用「"+item.name+"」。");else shopStatus.textContent="已套用「"+item.name+"」。";
+    if(result.paid)shopResult("success","購買成功","已花費 "+coins(result.paid)+" 購買「"+item.name+"」，並已套用。");else shopStatus.textContent="已套用「"+item.name+"」。";
     renderShop(item.id);
    };
-   const demo=button("試看");demo.type="button";demo.dataset.skinPreview=String(item.id);demo.disabled=isActive;
+   act.onclick=()=>{if(has)void execute();else askBuy(item,execute);};
+   const demo=button("試看");demo.type="button";demo.dataset.skinPreview=String(item.id);demo.dataset.shopAction="preview";demo.disabled=isActive;
    demo.setAttribute("aria-label","試看"+item.name);
    demo.onclick=()=>showPreview(key,item);
    const actions=document.createElement("div");actions.className="skin-card-actions";actions.append(demo,act);

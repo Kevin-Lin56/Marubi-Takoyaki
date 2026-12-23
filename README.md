@@ -140,3 +140,9 @@
 ### v2.5.2 Build 25277
 - 遊戲使用者資訊改為獨立著作權聲明，移除免責聲明。
 - Copyright © 2026 林冠賢（Kevin Lin）；依智慧財產局[著作權標示原則](https://www.tipo.gov.tw/tw/copyright/692-13335.html)、[GitHub 服務條款](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service#5-license-grant-to-other-users)及三項錄音來源授權整理權利歸屬、使用範圍與第三方資訊。不改變原有授權或公開範圍。
+
+
+### v2.5.2 Build 25278
+- 商店【購買並套用】字樣簡化為【購買】，原購買及自動套用規則不變。試看藍、購買金、送好友粉、套用綠、已擁有銀灰，各按鈕及狀態標籤以一致粗體呈現。
+- 購買前顯示商品名稱、金額及確認／取消按鈕；僅確認才執行原購買與套用流程；已擁有商品套用不扣款。
+- 初始介面縮放視窗與商店試看提示同步 100%〜200% 選擇，保留畫面內的操作範圍。

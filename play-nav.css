@@ -564,3 +564,33 @@ html[data-marubi-rotated=true] .game-only dialog[open] :is(.skin-scroll,.shop-fi
 .game-only .copyright-notice .copyright-sources{margin:5px 0 8px;padding-left:1.25em}
 .game-only .copyright-notice .copyright-sources li{margin:4px 0}
 .game-only .copyright-notice a{color:#ffdb9b;text-decoration:underline;text-underline-offset:2px}
+
+/* Build25278: shop action colors stay distinct without changing layout or transaction state. */
+.game-only #skinShop .skin-card-actions button[data-shop-action]{
+ --shop-top:#fff0cc;--shop-light:#edd29d;--shop-mid:#cda367;--shop-bottom:#e7c38b;--shop-rim:#ffe7b4;
+ background:linear-gradient(163deg,var(--shop-top) 0%,var(--shop-light) 37%,var(--shop-mid) 49%,var(--shop-bottom) 57%,var(--shop-light) 100%);
+ color:#19222a;border:1px solid var(--shop-rim);box-shadow:inset 0 1px 2px #ffffff9c,inset 0 -2px 3px #36281939,0 2px 3px #080a1060;
+ font-family:inherit;font-weight:800;font-size:.84rem;line-height:1.2;text-shadow:0 1px 1px #ffffff55;
+}
+.game-only #skinShop .skin-card-actions button[data-shop-action=preview]{--shop-top:#e5f6ff;--shop-light:#b2d6e9;--shop-mid:#7ca7c3;--shop-bottom:#b9ddec;--shop-rim:#ccecff}
+.game-only #skinShop .skin-card-actions button[data-shop-action=buy]{--shop-top:#ffefd0;--shop-light:#f5d388;--shop-mid:#d7a859;--shop-bottom:#f4cc7d;--shop-rim:#ffe5a7}
+.game-only #skinShop .skin-card-actions button[data-shop-action=gift]{--shop-top:#ffe7ec;--shop-light:#efbdcd;--shop-mid:#c68fa6;--shop-bottom:#f1c3d4;--shop-rim:#ffe0e9}
+.game-only #skinShop .skin-card-actions button[data-shop-action=apply]{--shop-top:#e2faed;--shop-light:#b1e3c9;--shop-mid:#7fbba0;--shop-bottom:#b4e4cc;--shop-rim:#d3f8e3}
+.game-only #skinShop .skin-card-actions button[data-shop-action=owned]{--shop-top:#eef0f4;--shop-light:#c9ced7;--shop-mid:#959eaf;--shop-bottom:#c3cad5;--shop-rim:#e4e8f0}
+.game-only #skinShop .skin-card-actions button[data-shop-action]:disabled{opacity:.62;cursor:default}
+.game-only #skinShop .skin-card-actions button[data-shop-action=owned]:disabled{opacity:1}
+.game-only #skinShop .skin-card small[data-shop-state]{font-family:inherit;font-size:.84rem;font-weight:800;line-height:1.2}
+.game-only #skinShop .skin-card small[data-shop-state=owned]{display:inline-flex;justify-self:start;align-items:center;min-height:1.25em;padding:1px 6px;border-radius:5px;border:1px solid #c1cbd9;background:linear-gradient(165deg,#e8edf4,#a4b0c0 47%,#cbd3df);color:#202c3a;box-shadow:inset 0 1px 1px #ffffffa8}
+
+.game-only #skinBuyConfirm:modal{width:350px;max-width:350px}
+.game-only #skinBuyConfirm .modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.game-only #skinBuyConfirm .modal-actions button{font-family:inherit;font-weight:800;margin:0;min-width:0}
+.game-only #skinBuyConfirm #skinBuyAccept{background:linear-gradient(163deg,#ffefd0,#f5d388 37%,#d7a859 49%,#f4cc7d 57%,#f5d388);border-color:#ffe5a7;color:#19222a}
+.game-only #skinBuyConfirm #skinBuyCancel{background:linear-gradient(163deg,#eef0f4,#c9ced7 37%,#959eaf 49%,#c3cad5 57%,#c9ced7);border-color:#e4e8f0;color:#19222a}
+
+/* The live skin preview and first-entry scale picker follow the same HUD scale.
+   Anchor the setup dialog's lower edge in the game frame to keep 200% on screen. */
+body.game-only #skinPreviewBar{zoom:var(--hud-user-scale,1);max-width:calc((1600px - 24px) / var(--hud-user-scale,1))}
+body.game-only #skinPreviewName{min-width:0;overflow-wrap:anywhere}
+body.game-only #skinPreviewEnd{flex:none}
+body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud-user-scale,1)))!important;max-height:calc(800px / var(--hud-user-scale,1))!important;transform:translate(-50%,-50%) rotate(var(--marubi-frame-angle,0deg)) scale(calc(var(--marubi-frame-scale,1) * var(--hud-user-scale,1))) translateY(calc(370px / var(--hud-user-scale,1) - 50%));overflow:auto;overscroll-behavior:contain}
