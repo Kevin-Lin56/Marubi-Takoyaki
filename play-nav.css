@@ -661,3 +661,20 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #friendsDialog #friendSearch input,.game-only #friendsDialog #friendSearch>button{box-sizing:border-box;height:30px;min-height:30px;max-height:30px;line-height:1.2;margin:0}
 .game-only #friendsDialog #friendSearch input{margin-top:4px;padding:3px 8px}
 .game-only #friendsDialog #friendSearch>button{padding:2px 7px;white-space:nowrap}
+
+/* v2.5.4c: keep the store hint legible and scale the order bubble with the HUD. */
+.game-only #skinShop .skin-wallet .shop-earn-tip{color:#ffdb79;font-weight:800;text-shadow:0 1px 2px #312013;line-height:1.25}
+.icon-kitchen.game-only .workbench .webgl3d #orderCards>.order-ticket{
+ --order-scaled-width:min(calc(156px * var(--hud-user-scale,1)),38%);
+ width:var(--order-scaled-width);left:clamp(8px,var(--bx,61%),calc(100% - var(--order-scaled-width) - 7px))
+}
+.icon-kitchen.game-only .workbench .stage:not(.webgl3d) #orderCards>.order-ticket{
+ width:min(calc(220px + 156px * (var(--hud-user-scale,1) - 1)),100%)
+}
+.icon-kitchen.game-only .workbench .stage .order-ticket .order-bubble{
+ box-sizing:border-box;padding:calc(4px * var(--hud-user-scale,1)) calc(7px * var(--hud-user-scale,1));gap:calc(2px * var(--hud-user-scale,1));border-radius:calc(9px * var(--hud-user-scale,1))
+}
+.icon-kitchen.game-only .workbench .stage .order-ticket .order-bubble>strong{font-size:calc(.92rem * var(--hud-user-scale,1))}
+.icon-kitchen.game-only .workbench .stage .order-ticket .order-bubble :is(.order-flavors,.order-flavor-row,.order-flavor-row>span:not(.recipe-icon)){font-size:calc(.75rem * var(--hud-user-scale,1))}
+.game-only .order-flavors .order-flavor-row{gap:calc(4px * var(--hud-user-scale,1))}
+.game-only .order-flavor-row .recipe-icon{width:calc(16px * var(--hud-user-scale,1));height:calc(16px * var(--hud-user-scale,1));flex-basis:calc(16px * var(--hud-user-scale,1));font-size:calc(13px * var(--hud-user-scale,1))}
