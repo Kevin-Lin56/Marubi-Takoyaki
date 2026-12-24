@@ -147,10 +147,16 @@ function sphere(n=40,m=22){
  for(let j=0;j<m;j++)for(let i=0;i<n;i++){let a=pt(i,j),c=pt(i+1,j),d=pt(i,j+1),e=pt(i+1,j+1);b.triangle(a,c,d,[a,c,d]);b.triangle(c,e,d,[c,e,d]);}return b.a;
 }
 // Unbroken circular batter surface, slightly curved at the wall, without a sampled cut-out.
-function moldSurface(){
+function moldSurface(natural=false){
  const m=mesh(),segments=112;
  const radii=[0,.57,.85,.96,1], heights=[0,0,.015,.14,.48];
- const at=(j,k)=>{const a=TAU*k/segments;return [radii[j]*Math.cos(a),heights[j],radii[j]*Math.sin(a)]};
+ const at=(j,k)=>{
+  const a=TAU*k/segments,r=radii[j];
+  // A tiny, deterministic irregular rim after scraping only; the molded
+  // cavity, collision geometry and untouched liquid keep their original form.
+  const rim=natural?Math.pow(r,6)*(.019*Math.sin(9*a+.6)+.012*Math.sin(17*a+1.1)+.007*Math.sin(27*a+.4)-.008):0;
+  return [r*(1+rim)*Math.cos(a),heights[j],r*(1+rim)*Math.sin(a)];
+ };
  const normal=(j,k)=>{const a=TAU*k/segments,d=[0,0,.013,.06,.19][j];return norm([-d*Math.cos(a),1,-d*Math.sin(a)]);};
  for(let j=0;j<radii.length-1;j++)for(let k=0;k<segments;k++){
   const a=at(j,k),b=at(j,k+1),c=at(j+1,k+1),d=at(j+1,k);
@@ -263,10 +269,29 @@ const cupRing=lathe([[.57,-.11],[.88,-.15],[1,.024],[.92,.16],[.60,.16],[.55,.03
 const {PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK}=window.Takoyaki;
 const liquidNX=192, liquidNZ=98, liquidMinX=-PAN_X, liquidMinZ=PAN_FRONT;
 const gridDX=2*PAN_X/(liquidNX-1),gridDZ=2*PAN_Z/(liquidNZ-1),wetThreshold=.13;
-function liquidMeshes(pan,spots,wiped){
- const K=window.Takoyaki, pools=K.wellPools(pan,spots), solidTops=pan.map(K.wellBatterSurface);
+ // Pan geometry is static. Cache the grid and cavity ownership once rather than
+ // recalculating it for every deposited liquid sample on every frame.
+ const liquidGrid=(()=>{
+   const K=window.Takoyaki,n=liquidNX*liquidNZ;
+   const xs=Float32Array.from({length:liquidNX},(_,i)=>liquidMinX+i*gridDX), zs=Float32Array.from({length:liquidNZ},(_,j)=>liquidMinZ+j*gridDZ);
+   const owner=new Uint8Array(n), radial=new Float32Array(n), deck=new Uint8Array(n);
+   for(let j=0;j<liquidNZ;j++)for(let i=0;i<liquidNX;i++){
+    const x=xs[i],z=zs[j],k=j*liquidNX+i,ix=Math.max(0,Math.min(3,Math.floor(x/2.10+2)))+(z<-.05?0:4);
+    const cx=(ix%4-1.5)*2.10,cz=ix<4?-1.10:1.00;
+    owner[k]=ix;radial[k]=(x-cx)**2+(z-cz)**2;
+    deck[k]=Math.abs(x)<=K.IRON_RIM[0].x+.009&&Math.abs(z-K.PAN_CZ)<=K.IRON_RIM[0].z+.009?1:0;
+   }
+   return {xs,zs,owner,radial,deck};
+ })();
+function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
+ const K=window.Takoyaki, pools=K.wellPools(pan,spots), solidTops=pan.map(K.wellBatterSurface), joined=pan.map((p,i)=>K.joinedBatterSurface(p,i));
  const poolByKey=new Map(pools.map(p=>[p.j+':'+p.k,p]));
  const mergedAt=new Uint8Array(liquidNX*liquidNZ);
+ const {xs,zs,owner,radial,deck}=liquidGrid;
+ const erased=wiped?Uint8Array.from({length:liquidNX*liquidNZ},(_,i)=>wiped(xs[i%liquidNX],zs[Math.floor(i/liquidNX)])?1:0):null;
+ const coverage=wipeCoverage?Float32Array.from({length:liquidNX*liquidNZ},(_,i)=>wipeCoverage(xs[i%liquidNX],zs[Math.floor(i/liquidNX)])):null;
+ // The blade mask itself is the sole authority. Do not expand the
+ // cleaned region by closing holes or preparing entire mold outlines.
  const layers=new Map(), strongest=new Float32Array(liquidNX*liquidNZ), runnerUp=new Float32Array(liquidNX*liquidNZ), owners=new Uint8Array(liquidNX*liquidNZ);
  function stamp(kind,x,z,a,b,y,amplitude,angle=0,brown=0,patch=null,cure=0){
   if(a<=0||b<=0||amplitude<=0)return;
@@ -276,13 +301,23 @@ function liquidMeshes(pan,spots,wiped){
   const i0=Math.max(0,Math.floor((x-rad-liquidMinX)/gridDX)), i1=Math.min(liquidNX-1,Math.ceil((x+rad-liquidMinX)/gridDX));
   const j0=Math.max(0,Math.floor((z-rad-liquidMinZ)/gridDZ)), j1=Math.min(liquidNZ-1,Math.ceil((z+rad-liquidMinZ)/gridDZ));
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
-   const dx=(liquidMinX+i*gridDX)-x,dz=(liquidMinZ+j*gridDZ)-z;
-   const px=x+dx,pz=z+dz;
-   if(wiped?.(px,pz))continue;
+   const px=xs[i],pz=zs[j],dx=px-x,dz=pz-z,id=j*liquidNX+i;
+    // A blade only wipes the iron deck; a coarse wipe-mask cell must
+    // never punch a hole into the liquid in a joined, filled cavity.
+    const preservePool=kind==="batter"&&joined[owner[id]]&&radial[id]<K.WELL.radius**2&&(patch?.deck||patch?.joinedPool);
+    const deckCut=kind==="batter"&&(patch?.deck||patch?.ribbon)&&!patch?.cx&&!preservePool;
+    const cleared=deckCut&&coverage?coverage[id]:(erased?.[id]||0);
+    // Only enclosed pinholes are removed categorically. The actual blade edge
+    // uses graded coverage, joining the mesh at a smooth contour.
+    if(!preservePool&&cleared>=.995)continue;
    // Do not Z-fight the continuous pool with a second layer at its waterline.
    if(kind==="batter"||kind==="oil"){
-    const ix=Math.max(0,Math.min(3,Math.floor(px/2.10+2)))+(pz<-.05?0:4), cover=solidTops[ix];
-    if(cover){const [ax,az]=coord(ix);if((px-ax)**2+(pz-az)**2<cover.radius**2)continue;}
+    const ix=owner[id],cover=solidTops[ix],radial2=radial[id];
+     const merges=kind==="batter"&&joined[ix]&&(patch?.deck||patch?.joinedPool);
+      if(cover&&radial2<cover.radius**2&&!merges)continue;
+      // Empty or partially filled wells remain open. Only joined, full wells
+      // can be part of the same top layer, including their rim.
+      if(patch?.deck&&((radial2<.938**2&&!merges)||!deck[id]))continue;
    }
    if(patch?.cx!=null){
     const radial=Math.hypot(px-patch.cx,pz-patch.cz);
@@ -291,11 +326,23 @@ function liquidMeshes(pan,spots,wiped){
    }
    const rr=((dx*c+dz*s)/a)**2+((-dx*s+dz*c)/b)**2;
    if(rr>=1)continue;
-   const weight=amplitude*(1-rr)**2,id=j*liquidNX+i;
-   if(weight>strongest[id]){runnerUp[id]=strongest[id];strongest[id]=weight;owners[id]=f.id;mergedAt[id]=patch?.pool||patch?.ribbon?1:0;}
-   else if((patch?.pool||patch?.ribbon)&&owners[id]===f.id&&weight>wetThreshold)mergedAt[id]=1;
+   const weight=amplitude*(1-rr)**2*(preservePool?1:1-cleared);
+    // Softly unite adjacent wet batter packets as one puddle, avoiding gaps
+    // between barely overlapping droplets. Keep the underlying liquid volume.
+    const previous=f.m[id];
+    const blend=kind==="batter"?(patch?.blendSheet?.77:patch?.mergeDrops?.34:0):0;
+    // Smooth union of wet neighboring sheets. Overlap increases coverage
+    // continuously as real overflow arrives, without creating any new volume.
+    const merged=blend>0&&previous>0?Math.min(1.10,Math.max(previous,weight)+blend*Math.min(previous,weight)):Math.max(previous,weight);
+   if(weight>strongest[id]){runnerUp[id]=strongest[id];strongest[id]=weight;owners[id]=f.id;mergedAt[id]=patch?.pool||patch?.ribbon||kind==="batter"&&cure<.45?1:0;}
+   else if((patch?.pool||patch?.ribbon||kind==="batter"&&cure<.45)&&owners[id]===f.id&&weight>wetThreshold)mergedAt[id]=1;
    else if(weight>runnerUp[id])runnerUp[id]=weight;
-   if(weight>f.m[id]){f.m[id]=weight;f.y[id]=weight*y;f.cure[id]=cure;}
+   if(merged>previous){
+     const priorY=previous>1e-8?f.y[id]/previous:y;
+     const level=weight>=previous?y:priorY;
+     f.m[id]=merged;f.y[id]=merged*level;if(weight>=previous)f.cure[id]=cure;
+    }
+    if(blend>0&&merged>strongest[id]){owners[id]=f.id;strongest[id]=merged;mergedAt[id]=1;}
   }
  }
  for(const p of pools){
@@ -310,7 +357,8 @@ function liquidMeshes(pan,spots,wiped){
   const thin=v.k==="oil", wet=v.v||0, cure=v.gel||0, visc=window.Takoyaki.materials[v.k]?.viscosity??.75;
   const speed=Math.hypot(v.vx||0,v.vz||0), angle=Math.atan2(v.vz||0,v.vx||0);
   const radius=Math.max(.085,v.size*(.61+wet*(thin?1.60:1.11-visc*.43)));
-  const a=radius*(1+Math.min(.48,speed*.32)), b=radius*(.79+wet*.13);
+  const filmSpread=v.k==="batter"&&!v.well?1+.42*wet*(1-cure):1;
+   const a=radius*filmSpread*(1+Math.min(.48,speed*.32)), b=radius*filmSpread*(.79+wet*.13);
   const y=v.y>=.177?Math.max(.183+K.rimSurface(v.x,v.z).h,v.y)+(thin?.003:v.k==="batter"? .014+.006*cure:.026):v.y;
   const remain=1-(v.settle||0);
   if(v.well){
@@ -318,13 +366,22 @@ function liquidMeshes(pan,spots,wiped){
    const [cx,cz]=coord(v.j), p=poolByKey.get(v.j+':'+v.k);
    const localY=Math.min(.175,Math.max(v.y,p?.y??-.5)+.012);
    stamp(v.k,v.x,v.z,a,b,localY,(.46+Math.sqrt(v.mass)*1.55)*remain,angle,pan[v.j]?.filmBrown||0,{cx,cz,cover:poolByKey.get(v.j+':batter')},cure);
-  }else stamp(v.k,v.x,v.z,a,b,y,Math.min(1.13,.36+Math.sqrt(v.mass)*2.1)*(1-.06*cure),angle,pan[v.j]?.filmBrown||0,null,cure);
+  }else stamp(v.k,v.x,v.z,a,b,y,Math.min(1.13,.36+Math.sqrt(v.mass)*2.1)*(1-.06*cure),angle,pan[v.j]?.filmBrown||0,v.k==="batter"?{deck:true,mergeDrops:cure<.45}:null,cure);
  }
  for(let i=0;i<8;i++){
   const p=pan[i], [x,z]=coord(i);
-  for(const f of K.spillRibbon(p,i)){
-   stamp("batter",f.x,f.z,f.a,f.b,f.y,.59+.35*f.body,f.angle,p.filmBrown||0,{ribbon:true},p.gel||0);
-  }
+  const sheet=K.spillSheet(p,i);
+    if(joined[i]){
+     const support=(K.WELL.radius+.035)/Math.sqrt(1-Math.sqrt(wetThreshold/.89));
+     stamp("batter",x,z,support,support,K.WELL.lip+.022,.89,0,p.filmBrown||0,{ribbon:true,deck:true,joinedPool:true},p.gel||0);
+    }
+    if(sheet)stamp("batter",sheet.x,sheet.z,sheet.a,sheet.b,sheet.y,sheet.amplitude,sheet.angle,p.filmBrown||0,{ribbon:true,deck:true,blendSheet:(p.gel||0)<.6},p.gel||0);
+   // Early directional trickles remain; after the liquid sheet has formed,
+   // avoid drawing many isolated overlapping lobes on its boundary.
+   const fade=sheet?Math.max(0,Math.min(1,(.43-p.overflow)/.30)):1;
+    if(fade>.015)for(const f of K.spillRibbon(p,i)){
+     stamp("batter",f.x,f.z,f.a,f.b,f.y,(.59+.35*f.body)*fade,f.angle,p.filmBrown||0,{ribbon:true,deck:true},p.gel||0);
+    }
   if(p.bridges)for(let j=0;j<8;j++){
    const vol=p.bridges[j]||0;if(vol<.012||pan[j].served)continue;
    const [u,v]=coord(j), angle=Math.atan2(v-z,u-x), size=.092+.18*Math.min(1,Math.sqrt(vol));
@@ -345,9 +402,15 @@ function liquidMeshes(pan,spots,wiped){
   const points=m.map((v,i)=>v>1e-5?y[i]/v:.181),data=[];
   function point(i){
    const x=i%liquidNX,z=Math.floor(i/liquidNX);
-   const mAt=(j)=>m[j]??m[i], meniscus=kind==="batter"?.049:.019;
-   const nx=(mAt(x+1<liquidNX?i+1:i)-mAt(x>0?i-1:i))*(-meniscus/gridDX);
-   const nz=(mAt(z+1<liquidNZ?i+liquidNX:i)-mAt(z>0?i-liquidNX:i))*(-meniscus/gridDZ);
+   const mAt=(j)=>m[j]??m[i];
+    const left=mAt(x>0?i-1:i),right=mAt(x+1<liquidNX?i+1:i),up=mAt(z>0?i-liquidNX:i),down=mAt(z+1<liquidNZ?i+liquidNX:i);
+    // Meniscus at the actual wet/dry boundary only; never create shiny ridges
+    // where different patches of the same liquid meet on a flat iron deck.
+    const interior=Math.min(m[i],left,right,up,down);
+    const edge=kind==="batter"?Math.max(0,Math.min(1,(.23-interior)/.13)):1;
+    const meniscus=kind==="batter"?.025:.019;
+    const nx=(right-left)*(-meniscus/gridDX)*edge;
+    const nz=(down-up)*(-meniscus/gridDZ)*edge;
    return [liquidMinX+x*gridDX,points[i],liquidMinZ+z*gridDZ,m[i],...norm([nx,1,nz]),cure[i]];
   }
   function connect(a,b){
@@ -619,8 +682,8 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
   // A satin highlight makes the raised metal rim readable even on dark skins.
   float liftedRim=smoothstep(.205,.383,W.y);
   c=mix(c,c*1.12+vec3(.108,.115,.126)*(max(N1.y,0.)*.62+.38),liftedRim);
-  float brushed=texture2D(oilTint,(W.xz+vec2(${PAN_X.toFixed(3)},${(-PAN_FRONT).toFixed(3)}))/vec2(${(PAN_X*2).toFixed(3)},${(PAN_Z*2).toFixed(3)})).r*smoothstep(.05,.70,N1.y);
-  c=mix(c,c*vec3(1.22,1.08,.57)+vec3(.285,.207,.018),brushed*.76);
+  float brushed=texture2D(oilTint,(W.xz+vec2(${PAN_X.toFixed(3)},${(-PAN_FRONT).toFixed(3)}))/vec2(${(PAN_X*2).toFixed(3)},${(PAN_Z*2).toFixed(3)})).r*smoothstep(.02,.40,N1.y);
+  c=mix(c,c*vec3(1.15,1.10,.77)+vec3(.22,.17,.065),brushed*.85);
   // A thin wet coat has a sharper lantern reflection than the iron underneath.
   if(brushed>.002){
    vec3 R=reflect(-view,N1);
@@ -740,7 +803,7 @@ function initialize(stage,wells,plate){
  const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="",hitSelection=Object.create(null);
- const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),moldSurfaceNatural:moldSurface(true),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
@@ -748,14 +811,18 @@ function initialize(stage,wells,plate){
  // Retain one vertex buffer per liquid material; use the same full-resolution mesh until its inputs change.
  let liquidCacheKey="",liquidCacheState=null,liquidCachePan=null,liquidCache=[];
  function liquidSignature(pan,state){
-  return JSON.stringify([state?.wipeRevision||0,pan.map(p=>[p.seed,p.batter,p.served,p.half,p.turns,p.lifted,p.gel,p.wellInflow,p.filmBrown,p.overflow,p.spillReach,p.spillVector,p.spillLanes,p.bridges]),(state?.spots||[]).map(v=>[v.k,v.j,v.well,v.x,v.z,v.y,v.v,v.size,v.vx,v.vz,v.gel,v.mass,v.settle])]);
+  const q=(v,s=200)=>Math.round((v||0)*s);
+  const wells=pan.map(window.Takoyaki.wellBatterSurface);
+  // Ignore raw packets already hidden by the retained mold surface; quantize
+  // sub-pixel changes so static liquid does not force repeat mesh generation.
+  return JSON.stringify([state?.wipeRevision||0,pan.map(p=>[p.seed,q(p.batter,1000),p.served,p.half,p.turns,p.lifted,q(p.gel),q(p.wellInflow,1000),q(p.filmBrown),q(p.overflow,1000),q(p.spillReach),p.spillVector?.map(x=>q(x)),p.spillLanes?.map(v=>[v.index,q(v.angle),q(v.mass,1000),q(v.run)]),p.bridges?.map(x=>q(x,1000))]),(state?.spots||[]).filter(v=>!(v.k==="batter"&&v.well&&wells[v.j])).map(v=>[v.k,v.j,v.well,q(v.x,100),q(v.z,100),q(v.y),q(v.v),q(v.size),q(v.vx,75),q(v.vz,75),q(v.gel),q(v.mass,1000),q(v.settle)])]);
  }
  function cachedLiquidMeshes(pan,liquid){
   const state=liquid?.state, key=liquidSignature(pan,state);
   if(key===liquidCacheKey&&state===liquidCacheState&&pan===liquidCachePan)return liquidCache;
   const spots=state?.spots||[];
   const hasLiquid=spots.length||pan.some(p=>p.wellInflow>.0005||p.overflow>.012||p.bridges?.some(v=>v>=.012));
-  const meshes=hasLiquid?liquidMeshes(pan,spots,state?.wipeRevision?liquid.wiped:null):[];
+  const meshes=hasLiquid?liquidMeshes(pan,spots,state?.wipeRevision?liquid.wiped:null,state?.wipeRevision?liquid.wipeCoverage:null):[];
   for(const f of meshes){
    const id="spillSurface:"+f.kind;f.id=id;
    if(!ms[id])ms[id]=[gl.createBuffer(),0];
@@ -765,6 +832,7 @@ function initialize(stage,wells,plate){
   return meshes;
  }
  ms.mayoStream=[gl.createBuffer(),0];
+  ms.batterStream=[gl.createBuffer(),0];
  ms.mayoCoat=[gl.createBuffer(),0];
  const mapW=window.Takoyaki.contactWidth,mapH=window.Takoyaki.contactHeight, mapTex=gl.createTexture();
  const mapBytes=new Uint8Array(mapW*mapH*17*4);const mapLast=Array(17).fill(null);
@@ -1789,7 +1857,9 @@ for(let i=0;i<8;i++){
     const skinColor=doughTint(p), thermal=window.Takoyaki.surfaceToast(p);
     if(unturned){
      panFood=0;
-     draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,skinColor,.86,14,0,0,{skin:unturned.skin});
+     // Do not switch the entire well mesh while scraping. Only the
+      // local mask changes the joined surface; its natural rim stays local.
+      if(!window.Takoyaki.joinedBatterSurface(p,i))draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,skinColor,.86,14,0,0,{skin:unturned.skin});
      panFood=1;
     }else if(open>.12){
       // Half-up shell, visible cut lip and the still soft batter in the opposite side.
@@ -1843,9 +1913,35 @@ for(let i=0;i<8;i++){
     panFood=1;
    const q=liquid.state,c=[.98,.86,.60],oil=[.94,.64,.19],liquidTone=k=>k==="oil"?oil:c;
    panFood=1;
-    for(const r of q.rings){let k=(.065+r.t*.58)*(.65+r.q*.55);draw("ripple",r.x,r.y+.004,r.z,k,.013*(1-r.t/.44),k,liquidTone(r.k),r.k==="oil"?.85:.59,r.k==="oil"?5:0);}
-   for(const v of q.drops){
-    const rr=v.radius||(v.garnish?.012:.023);
+    for(const r of q.rings){
+     const isOil=r.k==="oil",k=(.065+r.t*(isOil?.58:.42))*(.65+r.q*.55);
+     draw("ripple",r.x,r.y+.004,r.z,k,(isOil?.013:.0045)*(1-r.t/.44),k,isOil?oil:[1,.94,.76],isOil?.85:.27,isOil?5:11);
+    }
+   // Join the real falling packets; no separate volume source.
+    const packets=q.drops.filter(v=>v.k==="batter"&&!v.garnish&&!v.done).sort((a,b)=>a.life-b.life);
+    const runs=[];let run=[];
+    if(q.emitting&&q.outlet&&q.tilt>.19&&packets.length&&Math.hypot(packets[0].x-q.outlet.x,packets[0].z-q.outlet.z,packets[0].y-q.outlet.y)<.48)run.push(q.outlet);
+    for(const v of packets){
+     const a=run.at(-1);
+     if(a&&Math.hypot(v.x-a.x,v.y-a.y,v.z-a.z)>.48){if(run.length>1)runs.push(run);run=[];}
+     run.push(v);
+    }
+    if(run.length>1)runs.push(run);
+    const linked=new Set();
+    for(const points of runs){
+     points.forEach(p=>linked.add(p));
+     const center=points.map((p,i)=>{
+      if(i===0||i===points.length-1)return p;
+      const a=points[i-1],b=points[i+1];return {x:.22*a.x+.56*p.x+.22*b.x,y:p.y,z:.22*a.z+.56*p.z+.22*b.z};
+     });
+     drawSauceTube("batterStream",t=>{
+      const u=t*(center.length-1),i=Math.min(center.length-2,Math.floor(u)),f=u-i,a=center[i],b=center[i+1];
+      return [a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,a.z+(b.z-a.z)*f,.028+.013*Math.sin(t*Math.PI)];
+     },Math.min(48,Math.max(12,points.length*2)),c,.71);
+    }
+    for(const v of q.drops){
+     if(linked.has(v))continue;
+     const rr=v.radius||(v.garnish?.012:.023);
     draw("drop",v.x,v.y,v.z,rr,rr*(v.garnish?1.28:1.38+Math.min(.95,Math.abs(v.vy)*.12)),rr,liquidTone(v.k),v.k==="oil"?.88:.72,v.k==="oil"?12:11);
    }
     panFood=0;

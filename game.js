@@ -428,7 +428,7 @@ const tintCanvas=document.createElement("canvas");
  const tint2d=tintCanvas.getContext("2d");let tintState=null,tintRevision="";
  function paintTint(){
   if(!tint2d||stage.dataset.renderer==="webgl")return;
-  const stamp=flow.state.oilRevision+":"+flow.state.wipeRevision+":"+pan.map(p=>Math.round(p.overflow*130)+"/"+Math.round((p.spillReach||0)*95)).join(",");
+  const stamp=flow.state.oilRevision+":"+flow.state.wipeRevision+":"+pan.map(p=>Math.round(p.overflow*130)+"/"+Math.round((p.spillReach||0)*95)).join(",")+":"+flow.state.spots.filter(v=>v.k==="batter"&&!v.well).map(v=>[v.id,Math.round(v.x*30),Math.round(v.z*30),Math.round(v.v*16)]).join(";");
   if(tintState===flow.state&&tintRevision===stamp)return;
   tintState=flow.state;tintRevision=stamp;
   const im=tint2d.createImageData(tintCanvas.width,tintCanvas.height);
@@ -438,15 +438,42 @@ const tintCanvas=document.createElement("canvas");
    im.data[k]=240+15*shine;im.data[k+1]=185+58*shine;im.data[k+2]=52+135*shine;im.data[k+3]=Math.round(wet*(.57+.24*shine));
   }
   tint2d.putImageData(im,0,0);
-  const {PAN_X,PAN_Z,PAN_FRONT,spillRibbon}=window.Takoyaki;
+  const {PAN_X,PAN_Z,PAN_FRONT,spillRibbon,spillSheet,position,WELL,joinedBatterSurface}=window.Takoyaki;
   const ux=tintCanvas.width/(2*PAN_X),uz=tintCanvas.height/(2*PAN_Z);
   tint2d.save();tint2d.setTransform(ux,0,0,uz,ux*PAN_X,-uz*PAN_FRONT);
-  tint2d.fillStyle="#e9c782";
-  for(let i=0;i<pan.length;i++)for(const f of spillRibbon(pan[i],i)){
-   if(flow.wiped(f.x,f.z))continue;
-   tint2d.beginPath();tint2d.ellipse(f.x,f.z,Math.max(.032,f.a*.76),Math.max(.030,f.b*.76),f.angle,0,Math.PI*2);tint2d.fill();
+  tint2d.fillStyle="#f4dfa9";
+  for(const v of flow.state.spots){
+   if(v.k!=="batter"||v.well||flow.wiped(v.x,v.z))continue;
+   const wet=v.v||0, r=Math.max(.085,v.size*(.61+wet*.787))*(1+.42*wet*(1-(v.gel||0)));
+   tint2d.beginPath();tint2d.ellipse(v.x,v.z,r,r*.88,Math.atan2(v.vz||0,v.vx||0),0,Math.PI*2);tint2d.fill();
   }
+  tint2d.save();
+   // Clip the fallback liquid layer to the iron deck, so unfilled holes stay open.
+   tint2d.beginPath();tint2d.rect(-PAN_X,PAN_FRONT,2*PAN_X,2*PAN_Z);
+   for(let i=0;i<pan.length;i++){if(joinedBatterSurface(pan[i],i))continue;const [cx,cz]=position(i);tint2d.moveTo(cx+WELL.radius,cz);tint2d.arc(cx,cz,WELL.radius,0,2*Math.PI);}
+   tint2d.clip("evenodd");
+   for(let i=0;i<pan.length;i++){
+    const sheet=spillSheet(pan[i],i);
+    if(sheet){tint2d.beginPath();tint2d.ellipse(sheet.x,sheet.z,sheet.visibleA,sheet.visibleB,sheet.angle,0,Math.PI*2);tint2d.fill();}
+    if(!sheet||pan[i].overflow<.30)for(const f of spillRibbon(pan[i],i)){
+     if(flow.wiped(f.x,f.z))continue;
+     tint2d.beginPath();tint2d.ellipse(f.x,f.z,Math.max(.032,f.a*.76),Math.max(.030,f.b*.76),f.angle,0,Math.PI*2);tint2d.fill();
+    }
+   }
+   tint2d.restore();
   tint2d.restore();
+  if(flow.state.wipeRevision){
+   const pixels=tint2d.getImageData(0,0,tintCanvas.width,tintCanvas.height);
+   for(let j=0;j<tintCanvas.height;j++)for(let i=0;i<tintCanvas.width;i++){
+    const k=(j*tintCanvas.width+i)*4+3,x=(i+.5)/ux-PAN_X,z=(j+.5)/uz+PAN_FRONT;
+    const cover=flow.wipeCoverage(x,z);
+    if(cover<=0)continue;
+    const hit=window.Takoyaki.panLanding(x,z);
+    if(hit.inside&&joinedBatterSurface(pan[hit.i],hit.i))continue;
+    pixels.data[k]=Math.round(pixels.data[k]*(1-cover));
+   }
+   tint2d.putImageData(pixels,0,0);
+  }
  }
  function fallbackFascia(){
   if(stage.dataset.renderer==="webgl")return;
@@ -945,9 +972,9 @@ function dropTarget(x,y,spec){
 }
 function brushBetween(prev,point,owned=false){
  if(!point||(!owned&&active!=="oil"&&held?.kind!=="oil"&&drag?.spec.kind!=="oil"))return false;
- const a=prev&&Math.hypot(point.x-prev.x,point.z-prev.z)<1.8?prev:point,d=Math.hypot(point.x-a.x,point.z-a.z);
+ const a=prev||point,d=Math.hypot(point.x-a.x,point.z-a.z);
  if(a!==point&&d<.045)return false;
- const steps=Math.min(55,Math.max(1,Math.ceil(d/.075)));
+ const steps=Math.min(160,Math.max(1,Math.ceil(d/.055)));
  let applied=false;
  for(let i=1;i<=steps;i++)applied=flow.brushAt(pan,a.x+(point.x-a.x)*i/steps,a.z+(point.z-a.z)*i/steps,d>.001?point.x-a.x:0,d>.001?point.z-a.z:1,interpolateFoot(a,point,i/steps))||applied;
  if(applied){sfx("brush");setStatus("抹油刷接觸的位置留下薄油。");}

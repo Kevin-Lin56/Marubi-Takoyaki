@@ -224,6 +224,46 @@ function spillRibbon(p,i){
  }
  return out;
 }
+// The broad liquid film uses the *actual* retained overflow and its existing
+// spreading clock. It never creates additional batter or changes scoring.
+function spillSheet(p,i){
+ if(!p||p.served||p.half||p.turns||p.batter<1.01||p.overflow<=.025)return null;
+ const mass=p.overflow, [x,z]=position(i), angle=spillAngle(p,i);
+ const limit=.04+clamp(mass/.92,0,1)*.96, growth=clamp((p.spillReach||0)/Math.max(.04,limit),0,1);
+ if(growth<.015)return null;
+ const volume=clamp(mass/1.05,0,1), reach=.94+.76*Math.min(Math.pow(volume,.92),p.spillReach||0);
+ const bias=.10*(1-volume)*growth, amplitude=.89;
+ // Convert the visible radius into the support of the renderer's smooth kernel.
+ const cutoff=Math.sqrt(1-Math.sqrt(.13/amplitude));
+ return {x:x+Math.cos(angle)*bias,z:z+Math.sin(angle)*bias,
+  a:reach*(1+.07*(1-volume))/cutoff,b:reach*(1-.035*(1-volume))/cutoff,
+  visibleA:reach*(1+.07*(1-volume)),visibleB:reach*(1-.035*(1-volume)),
+  angle,amplitude,body:volume,y:WELL.lip+.022};
+}
+// A full, still-soft cavity with an established overflow film shares the same
+// continuous visible surface as the surrounding batter. No gameplay state changes.
+function joinedBatterSurface(p,i,wiped=null){
+ const pool=wellBatterSurface(p);
+ if(!(pool?.full&&(p.gel||0)<.40&&spillSheet(p,i)))return false;
+ // When the scraper reaches a mold perimeter, restore its analytic circular
+ // surface instead of cutting a circle out of the coarse deck erase grid.
+ if(typeof wiped==="function"){
+  const [x,z]=position(i);let total=0,cleaned=0;
+  // While sweeping a portion of a mold, retain the continuous liquid
+  // around the untouched sides. Switch to the analytic circle only once
+  // almost all of its accessible perimeter has actually been cleared.
+  for(let j=0;j<32;j++){
+   const a=j*TAU/32;
+   for(const r of [.99,1.05]){
+    const xx=x+Math.cos(a)*r,zz=z+Math.sin(a)*r;
+    if(!panContains(xx,zz)||Math.abs(xx)>IRON_RIM[0].x||Math.abs(zz-PAN_CZ)>IRON_RIM[0].z)continue;
+    total++;if(wiped(xx,zz))cleaned++;
+   }
+  }
+  if(total&&cleaned/total>=.87)return false;
+ }
+ return true;
+}
 function advanceSpill(p,dt,i){
  if(p.overflow<=.012||p.served){p.spillReach=0;p.spillLanes=[];return;}
  const gel=p.gel||0, spread=clamp(p.overflow/.92,0,1);
@@ -803,11 +843,11 @@ function score(pan){
 function createPour(random=Math.random,onImpact){
  const state={oilMask:new Uint8Array(OIL_W*OIL_H),oilRevision:0,wipe:new Uint8Array(WIPE_W*WIPE_H),wipeRevision:0,drops:[],rings:[],spots:[],target:-1,free:null,kind:"batter",surfaceVolume:0,oilVolume:0,foodHits:0,x:0,z:0,outlet:null,tilt:0,acc:0,queue:0,hits:0,wallHits:0,misses:0,loaded:0,landed:0};
  function aim(i,burst=false,amount=.22){if(i<0||i>=8)return;if(state.kind!=="batter")state.queue=0;state.kind="batter";state.free=null;state.outlet=null;if(state.target<0){[state.x,state.z]=position(i);state.acc=0;}if(i!==state.target&&!burst){state.queue=0;}state.target=i;if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.22);}
- function stop(){state.queue=0;state.acc=0;}
+ function stop(){state.queue=0;state.acc=0;state.emitting=false;lastEmission=null;}
  function aimAt(x,z,burst=true,amount=.40,kind="batter",outlet=null){
   const pos=panLanding(x,z);if(pos.i<0)return false;
   if(state.target<0){state.x=x;state.z=z;state.acc=0;}
-  if(state.kind!==kind)state.queue=0;state.kind=kind;
+  if(state.kind!==kind){state.queue=0;lastEmission=null;}state.kind=kind;
   state.target=pos.i;state.free={x,z};
   state.outlet=outlet&&[outlet.x,outlet.y,outlet.z].every(Number.isFinite)&&outlet.y>.18?{x:outlet.x,y:outlet.y,z:outlet.z}:null;
   if(burst)state.queue=Math.max(state.queue,Number.isFinite(amount)?clamp(amount,.03,.72):.40);
@@ -829,13 +869,56 @@ function createPour(random=Math.random,onImpact){
   const i=clamp(Math.floor((x+PAN_X)/WIPE_DX),0,WIPE_W-1),j=clamp(Math.floor((z-PAN_FRONT)/WIPE_DZ),0,WIPE_H-1);
   return Boolean(state.wipe[j*WIPE_W+i]);
  }
+ // Bilinear edge of the same wipe mask: no visible stair steps, no larger blade.
+ function wipeCoverage(x,z){
+  const fx=clamp((x+PAN_X)/WIPE_DX-.5,0,WIPE_W-1),fz=clamp((z-PAN_FRONT)/WIPE_DZ-.5,0,WIPE_H-1);
+  const i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,ii=Math.min(i+1,WIPE_W-1),jj=Math.min(j+1,WIPE_H-1);
+  return ((1-u)*(1-v)*state.wipe[j*WIPE_W+i]+u*(1-v)*state.wipe[j*WIPE_W+ii]+(1-u)*v*state.wipe[jj*WIPE_W+i]+u*v*state.wipe[jj*WIPE_W+ii])/255;
+ }
+ let wipeEpoch=0,reflowClock=0;
+ const freshReflow=Array(8).fill(null);
  function eraseAt(x,z,foot=null,legal=null){
   const wet=oilStroke(x,z,foot?.dx??0,foot?.dz??1,foot?.width??SCRAPER_RADIUS,foot?.depth??SCRAPER_RADIUS,null,foot,legal);
-  return strokeMask(x,z,foot?Math.hypot(foot.width,foot.depth):SCRAPER_RADIUS,true,foot,legal)||wet;
+  const cut=strokeMask(x,z,foot?Math.hypot(foot.width,foot.depth):SCRAPER_RADIUS,true,foot,legal);
+  if(cut){wipeEpoch++;freshReflow.fill(null);}
+  return cut||wet;
+ }
+ function recordReflow(i,amount){
+  if(!state.wipeRevision||i<0||amount<=0)return;
+  const q=freshReflow[i]??={mass:0,reach:0,dirty:true};
+  const next=Math.min(1.15,q.mass+amount);if(next>q.mass+1e-8){q.mass=next;q.dirty=true;}
+ }
+ function rewetOverflow(pan,d){
+  if(!freshReflow.some(Boolean))return;
+  reflowClock+=d;
+  if(reflowClock<.06)return;
+  const dt=reflowClock;reflowClock=0;let expanding=false;
+  const sheets=[];
+  for(let i=0;i<8;i++){
+   const q=freshReflow[i],p=pan[i];if(!q||!p||p.served||p.turns||p.half){freshReflow[i]=null;continue;}
+   const target=.04+clamp(q.mass/.92,0,1)*.96,prior=q.reach;
+   q.reach=approach(prior,target,dt*Math.pow(1-(p.gel||0),1.8),.38);
+   if(q.dirty||Math.abs(q.reach-prior)>.001){expanding=true;q.dirty=false;}
+   const sheet=spillSheet({...p,batter:1.05,overflow:q.mass,spillReach:q.reach},i);
+   if(sheet)sheets.push({...sheet,c:Math.cos(sheet.angle),s:Math.sin(sheet.angle)});
+  }
+  if(!expanding||!sheets.length)return;
+  // Restore only cells reached by newly deposited overflow. Old scraped
+  // marks elsewhere remain removed. The same smooth union as the visible sheet.
+  let changed=false;
+  for(let j=0;j<WIPE_H;j++)for(let i=0;i<WIPE_W;i++){
+   const k=j*WIPE_W+i;if(!state.wipe[k])continue;
+   const x=(i+.5)*WIPE_DX-PAN_X,z=(j+.5)*WIPE_DZ+PAN_FRONT;
+   let weight=0;
+   for(const a of sheets){const dx=x-a.x,dz=z-a.z,rr=((dx*a.c+dz*a.s)/a.a)**2+((-dx*a.s+dz*a.c)/a.b)**2;
+    if(rr>=1)continue;const w=a.amplitude*(1-rr)**2;weight=Math.max(weight,w)+.77*Math.min(weight,w);}
+   if(weight>=.13){state.wipe[k]=0;changed=true;}
+  }
+  if(changed)state.wipeRevision++;
  }
  function rewet(x,z,r=.18){if(state.wipeRevision)strokeMask(x,z,r,false);}
  const MAX_DROPLETS=1200, BATTER_FILMS=900;
- let dropSerial=0;
+ let dropSerial=0, lastEmission=null;
  function liquidAt(k,x,z,pan=null){
   if(!panContains(x,z)||materials[k]?.phase!=="liquid")return false;
   const hit=panLanding(x,z), p=pan?.[hit.i], inWell=hit.inside&&p&&!p.served&&!p.turns&&!p.half&&p.gel<.20;
@@ -864,7 +947,7 @@ function createPour(random=Math.random,onImpact){
   const a=serial*2.399963,delta=well?0:Math.min(.14,Math.sqrt(crowded)*.032);
   x=clamp(x+Math.cos(a)*delta,-PAN_X,PAN_X);z=clamp(z+Math.sin(a)*delta,PAN_FRONT,PAN_BACK);
   state.spots.push({id:serial,raw,well,settle:0,x,z,y,size:(k==="oil"?.043:.047)+Math.sqrt(mass)*(k==="oil"?.43:.37),mass,v:0,j,k,
-   vx:(impact?.vx||0)+Math.cos(a)*delta*1.6,vz:(impact?.vz||0)+Math.sin(a)*delta*1.6,seed:random()});
+   vx:(impact?.vx||0)+Math.cos(a)*delta*1.6,vz:(impact?.vz||0)+Math.sin(a)*delta*1.6,seed:random(),bornWipe:wipeEpoch,rewetClock:0});
   return true;
  }
  function disturb(x,z,y,key,force=.5,exact=false){
@@ -877,12 +960,12 @@ function createPour(random=Math.random,onImpact){
    state.drops.push({x,y:y+.025,z,vx:Math.cos(a)*s,vy:.35+random()*q*1.45,vz:Math.sin(a)*s,vol:0,life:0,n:1,garnish:true,k,radius:(k==="oil"?.007:.011)+random()*.008});
   }
  }
- function spawn(x,z,rate){
+ function spawn(x,z,rate,outlet=state.outlet){
   const v=.20+(random()-.5)*.28;
   const ringNoise=(random()-.5)*.046;
   if(state.drops.length>=165)return false;
   const k=state.kind, volume=(k==="oil"?.007:.015)*rate;if(k==="batter")state.loaded+=volume;
-  const o=state.outlet;
+  const o=outlet;
   state.drops.push({k,x:(o?.x??x-.096)+ringNoise,y:o?.y??1.10,z:(o?.z??z)+(random()-.5)*.049,vx:o?v*.14:v,vy:-.37,vz:(random()-.5)*.26,vol:volume,life:0,n:0,garnish:false,radius:(k==="oil"?.009:.014)+random()*.012});return true;
  }
  function nearest(x,z){let best=0,min=Infinity;for(let j=0;j<8;j++){const [a,b]=position(j),q=(x-a)**2+(z-b)**2;if(q<min){min=q;best=j}}return [best,Math.sqrt(min)];}
@@ -899,13 +982,20 @@ function createPour(random=Math.random,onImpact){
   }
   const d=clamp(dt,0,.07);
   if(state.target>=0){const [x,z]=state.free?[state.free.x,state.free.z]:position(state.target);state.x=approach(state.x,x,d,.05);state.z=approach(state.z,z,d,.05);}
-  const active=state.target>=0&&(held||state.queue>0);
+  const active=state.target>=0&&(held||state.queue>0);state.emitting=active;
   state.tilt=approach(state.tilt,active?1:0,d,active?.14:.19);
   if(active){
    const rate=clamp((state.tilt-.16)*1.25,0,1);
    state.acc+=d*(state.kind==="oil"?70:55)*rate;
-   while(state.acc>=1){state.acc--;if(spawn(state.x,state.z,1)&&state.queue>0)state.queue=Math.max(0,state.queue-(state.kind==="oil"?.007:.015));}
-  }else if(state.tilt<.013&&!state.drops.length){state.target=-1;state.free=null;state.outlet=null;state.acc=0;}
+    // Same volume per second, distributed along the travelled spout path.
+    const end=state.outlet?{...state.outlet}:null, start=lastEmission||end, n=Math.floor(state.acc);
+    for(let j=0;j<n;j++){
+     state.acc--;
+     const t=(j+1)/Math.max(1,n), o=end?{x:start.x+(end.x-start.x)*t,y:start.y+(end.y-start.y)*t,z:start.z+(end.z-start.z)*t}:null;
+     if(spawn(state.x,state.z,1,o)&&state.queue>0)state.queue=Math.max(0,state.queue-(state.kind==="oil"?.007:.015));
+    }
+    lastEmission=end;
+  }else{lastEmission=null;if(state.tilt<.013&&!state.drops.length){state.target=-1;state.free=null;state.outlet=null;state.acc=0;}}
   for(const v of state.drops){if(v.done)continue;
    let rem=d;
    while(rem>1e-7&&!v.done){const si=Math.min(rem,1/120);rem-=si;
@@ -968,6 +1058,7 @@ function createPour(random=Math.random,onImpact){
         if(reach>.10){const prior=p.spillVector||[dx,dz];p.spillVector=[prior[0]*.90+dx*.10,prior[1]*.90+dz*.10];}
        }
        state.landed+=deposited;
+       if(p.batter>=1.05-1e-7&&!p.turns&&!p.half)recordReflow(j,Math.max(0,p.overflow-beforeSpill)+Math.max(0,v.vol-deposited));
        const retained=p.batter-beforeFill;
        if(retained>0&&!(p.half||p.turns)&&p.gel<.30)film("batter",v.x,v.z,retained,Math.min(.165,y+.026),j,v,true,true);
        if(p.batter>=1.05-1e-7&&p.overflow>beforeSpill+.0001){
@@ -1003,6 +1094,22 @@ function createPour(random=Math.random,onImpact){
    const v=state.spots[i],p=pan[v.j];
    if(v.raw&&(!p?.batter||p.served||p.gel>=.30||p.turns))state.spots.splice(i,1);
   }
+  // The eight cavity centers are fixed. Each flat batter packet remembers
+  // its nearby drain target; search again only periodically or when it fills.
+  const canReceive=p=>p&&!p.served&&!p.turns&&!p.half&&!p.lifted&&p.gel<.23&&p.batter<1.05-1e-7;
+  const drains=pan.map((p,i)=>canReceive(p)?{i,center:position(i)}:null).filter(Boolean);
+  const drainFor=(v)=>{
+   let best=null,bestD=1.60**2;
+   for(const a of drains){
+    if(!canReceive(pan[a.i]))continue;
+    const dx=a.center[0]-v.x,dz=a.center[1]-v.z,r=dx*dx+dz*dz;
+    if(r>1.60**2)continue;
+    // Stable tie-breaking spreads a center-line pour among equally close wells.
+    const rank=r+.018*((a.i+(v.id||0))%8)/8;
+    if(rank<bestD){best=a.i;bestD=rank;}
+   }
+   return best;
+  };
   for(const s of state.spots){
    if(s.brush)continue;
    if(s.well){
@@ -1020,22 +1127,43 @@ function createPour(random=Math.random,onImpact){
     const foot=Math.min(.115,Math.max(.04,(s.size||.06)*.86)), ramp=slopeAt(pan,s.x,s.z,foot);
     const friction=Math.exp(-d*(2.2+5.2*viscosity));
     s.vx=((s.vx||0)+ramp.ax*d*2.2*mobility)*friction;s.vz=((s.vz||0)+ramp.az*d*2.2*mobility)*friction;
-    const nx=s.x+s.vx*d*mobility,nz=s.z+s.vz*d*mobility;
+    let pullX=0,pullZ=0;
+    if(s.k==="batter"&&s.gel<.42&&mobility>.018){
+     s.drainClock=Math.max(0,(s.drainClock||0)-d);
+     if(s.drainTarget!=null&&!canReceive(pan[s.drainTarget])){s.drainTarget=null;s.drainClock=0;}
+     if(s.drainTarget==null&&s.drainClock<=0){s.drainTarget=drainFor(s);s.drainClock=.24;}
+     if(s.drainTarget!=null){
+      const [tx,tz]=position(s.drainTarget),dx=tx-s.x,dz=tz-s.z,dist=Math.hypot(dx,dz);
+      if(dist>1e-5){
+       // A gradual wet-film drift moves the existing packet toward a nearby lower cavity.
+       const speed=.94*mobility*Math.min(1,.38+dist);
+       pullX=dx/dist*speed;pullZ=dz/dist*speed;
+      }
+     }
+    }
+    s.drainX=approach(s.drainX||0,pullX,d,.16);s.drainZ=approach(s.drainZ||0,pullZ,d,.16);
+    const nx=s.x+(s.vx*mobility+s.drainX)*d,nz=s.z+(s.vz*mobility+s.drainZ)*d;
     s.x=clamp(nx,-PAN_X,PAN_X);s.z=clamp(nz,PAN_FRONT,PAN_BACK);
     if(nx!==s.x)s.vx=0;if(nz!==s.z)s.vz=0;
     if(ramp.h>=WELL.lip&&rimSurface(s.x,s.z).h>.003)s.y=WELL.lip+rimSurface(s.x,s.z).h+.010;
     else if(s.y>.216)s.y=approach(s.y,.202,d,.075);
-    if(mobility>.018&&(s.vx*s.vx+s.vz*s.vz)>.00004){
+    if(mobility>.018&&(s.vx*s.vx+s.vz*s.vz+s.drainX*s.drainX+s.drainZ*s.drainZ)>.00004){
      const hit=panLanding(s.x,s.z), cell=pan[hit.i];
-     if(hit.inside&&cell&&!cell.served&&!cell.turns&&!cell.half&&cell.gel<.23){
+     if(hit.inside&&cell&&!cell.served&&!cell.turns&&!cell.half&&!cell.lifted&&cell.gel<.23){
       let captured=s.mass;
       if(s.k==="batter"){
        const fill=cell.batter;
        captured=Math.min(s.mass,Math.max(0,1.05-fill));
        if(captured>0){deposit(cell,captured);state.landed+=captured;state.surfaceVolume=Math.max(0,state.surfaceVolume-captured);}
-       if(captured>0&&s.mass-captured>.0005&&state.spots.length<MAX_DROPLETS){
-        const [x,z]=position(hit.i),r=Math.max(.001,hit.r);
-        film(s.k,x+(s.x-x)*.945/r,z+(s.z-z)*.945/r,s.mass-captured,.203,hit.i);
+       if(captured>0&&s.mass-captured>1e-8){
+        // Retain the leftover in the same packet at its rim. No new particle
+        // and no loss if a partially filled cavity reaches its capacity.
+        const [x,z]=position(hit.i),r=Math.max(.001,hit.r),old=s.mass;
+        s.mass=old-captured;s.size*=Math.sqrt(s.mass/old);
+        s.x=x+(s.x-x)*.948/r;s.z=z+(s.z-z)*.948/r;s.y=.203;
+        s.j=hit.i;s.drainTarget=null;s.drainClock=0;s.drainX=s.drainZ=0;
+        s.vx=s.vz=0;rewet(s.x,s.z,.09);
+        continue;
        }
        s.raw=captured>0;
       }
@@ -1048,11 +1176,16 @@ function createPour(random=Math.random,onImpact){
     }
    }
    s.v=Math.min(1,s.v+d*(s.k==="batter"?2.5*(1-(s.gel||0)*.78):4));
+   if(state.wipeRevision&&s.k==="batter"&&!s.well&&s.bornWipe===wipeEpoch&&s.gel<.45){
+    s.rewetClock=(s.rewetClock||0)+d;
+    if(s.rewetClock>=.12){s.rewetClock=0;rewet(s.x,s.z,Math.max(.10,s.size*(.65+s.v*.90)));}
+   }
    if(s.k==="batter"){
     const iron=pan[s.j]?.tempPlate||ambient;
     s.gel=clamp((s.gel||0)+d*.21*clamp((iron-59)/45,0,1),0,1);
    }
   }
+  rewetOverflow(pan,d);
   for(const {food} of dry)food.impactCooldown=Math.max(0,(food.impactCooldown||0)-d);
  }
  // Brush strokes are a tint on the iron only: no liquid entities, volume or collision shape.
@@ -1069,7 +1202,7 @@ function createPour(random=Math.random,onImpact){
    const k=j*OIL_W+i;
    if(pan){
     const hit=panLanding(px,pz),p=pan[hit.i];if(hit.inside&&(!p||p.batter||p.served))continue;
-    const alpha=Math.round(180*clamp((1-d)/.57,0,1));
+    const alpha=Math.round(195*clamp((1-d)/.57,0,1));
     if(!alpha)continue;
     if(hit.inside){p.oil=true;p.brushedOil=true;p.oilFilm=.18;}
     const next=Math.max(state.oilMask[k],alpha);if(next!==state.oilMask[k]){state.oilMask[k]=next;changed=true;}
@@ -1093,7 +1226,7 @@ function createPour(random=Math.random,onImpact){
   }
   if(dirty)state.oilRevision++;
  }
- return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,film,clearWellOil};
+ return {state,aim,aimAt,liquidAt,brushAt,simulate,disturb,stop,eraseAt,rewet,wiped,wipeCoverage,film,clearWellOil};
 }
 // Visual bodies use fixed substeps. They never change scoring or cooked state.
 function growPile(target,added){
@@ -1378,7 +1511,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,SURFACE_COOKING,surfaceCooking,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,spillSheet,joinedBatterSurface,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,SURFACE_COOKING,surfaceCooking,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);
