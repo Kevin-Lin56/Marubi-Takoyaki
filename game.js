@@ -1673,7 +1673,7 @@ $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPendin
  $("result").showModal();sfx(740);
 };
 $("again").onclick=()=>{$("result").close();restart()};$("closeResult").onclick=()=>$("result").close();
-let lastSceneDraw=0;
+let lastSceneDraw=0,lastRenderQuality='high';
 function loop(now){
  requestAnimationFrame(loop);
  // On 90/120 Hz touch displays avoid processing redundant complete scenes; input handlers remain immediate.
@@ -1698,7 +1698,10 @@ function loop(now){
  const returning=animateBatterReturn(now)||animateUtensilReturn(now);
  const touchHands=touchHandModels(now);
  if(kitchen){if(effect&&now-effect.start>.72*1000)effect=null;const scrollBusy=mobilePacing.matches&&now<(window.marubiScrollBusyUntil||0)&&document.querySelector("dialog[open]");
-  if(!scrollBusy||now-lastSceneDraw>=1000/24){lastSceneDraw=now;const rendered=kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning,touchHands);if(rendered||active!=="none"||guidePinned||drag||touchDrags.size||glowKey)updateSeasoningGlow();}
+  const quality=document.body.dataset.renderQuality||'high',changed=lastRenderQuality!==quality;
+   const interval=quality==='medium'?1000/45:quality==='low'?1000/30:0;
+   // Only the WebGL draw cadence changes. Physics, input, cooking and customer timers above run as before.
+   if((!scrollBusy||now-lastSceneDraw>=1000/24)&&(changed||now-lastSceneDraw+1>=interval)){lastSceneDraw=now;lastRenderQuality=quality;const rendered=kitchen.render(pan,heat,yaw,zoom,now,flow,effect,solids.bodies,solids.surface,handBottle||returning,touchHands);if(rendered||active!=="none"||guidePinned||drag||touchDrags.size||glowKey)updateSeasoningGlow();}
   if(now-diagnosticsAt>=115){diagnosticsAt=now;stage.dataset.surfaceMass=flow.state.surfaceVolume.toFixed(3);stage.dataset.looseItems=solids.surface.length;stage.dataset.foodImpacts=flow.state.foodHits;stage.dataset.oilVolume=flow.state.oilVolume.toFixed(3);stage.dataset.pourImpacts=flow.state.hits;stage.dataset.pourWall=flow.state.wallHits;}
  }
 }

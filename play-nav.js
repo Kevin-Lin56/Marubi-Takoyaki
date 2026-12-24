@@ -38,6 +38,26 @@
   panel.querySelector("[data-close-dialog]").onclick=()=>panel.close();
   panel.addEventListener("close",()=>trigger.focus({preventScroll:true}));
  }
+
+ // Render-only preferences are local to this browser; never modify the simulation.
+ const qualityButton=byId("graphicsQuality"),levels=["high","medium","low"],qualityNames={high:"高",medium:"中",low:"低"};
+ const qualityInfo={high:"維持原有畫質",medium:"降低渲染負載",low:"大幅降低渲染負載"};
+ const qualityKey="marubi.renderQuality";
+ let renderQuality="high";
+ function applyQuality(value,save=false){
+   renderQuality=levels.includes(value)?value:"high";
+   document.body.dataset.renderQuality=renderQuality;
+   qualityButton.dataset.quality=renderQuality;
+   qualityButton.textContent="品質："+qualityNames[renderQuality];
+   const next=levels[(levels.indexOf(renderQuality)+1)%levels.length];
+   qualityButton.setAttribute("aria-label","目前渲染品質："+qualityNames[renderQuality]+"，點擊切換為"+qualityNames[next]);
+   qualityButton.title=qualityInfo[renderQuality]+"；點擊切換高、中、低";
+   if(save)try{localStorage.setItem(qualityKey,renderQuality)}catch{}
+ }
+ let storedQuality=null;try{storedQuality=localStorage.getItem(qualityKey)}catch{}
+ applyQuality(storedQuality);
+ qualityButton.addEventListener("click",()=>applyQuality(levels[(levels.indexOf(renderQuality)+1)%levels.length],true));
+
  // One desktop HUD scale for the visible gameplay and both control panels.
  const scaleChoices=byId("hudScaleChoices"),scaleLabel=byId("hudScaleValue"),allowedScales=[100,125,150,175,200];
  const setupDialog=byId("hudSetupDialog"),setupChoices=byId("hudSetupChoices"),setupConfirm=byId("hudSetupConfirm");

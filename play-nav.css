@@ -678,3 +678,11 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .icon-kitchen.game-only .workbench .stage .order-ticket .order-bubble :is(.order-flavors,.order-flavor-row,.order-flavor-row>span:not(.recipe-icon)){font-size:calc(.75rem * var(--hud-user-scale,1))}
 .game-only .order-flavors .order-flavor-row{gap:calc(4px * var(--hud-user-scale,1))}
 .game-only .order-flavor-row .recipe-icon{width:calc(16px * var(--hud-user-scale,1));height:calc(16px * var(--hud-user-scale,1));flex-basis:calc(16px * var(--hud-user-scale,1));font-size:calc(13px * var(--hud-user-scale,1))}
+
+/* v2.5.5: music, sound and the three-step render-quality control share one aligned row. */
+.game-only #profileDialog .appearance>.audio-switches{grid-template-columns:repeat(3,minmax(0,1fr))}
+.game-only #profileDialog .appearance>.audio-switches>#graphicsQuality{
+ width:100%;min-width:0;max-width:100%;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);padding:0 5px;box-sizing:border-box;margin:0;border-radius:var(--profile-frame);font-size:.86rem;line-height:1.15;white-space:nowrap
+}
+.game-only #profileDialog .appearance>.audio-switches>#graphicsQuality[data-quality=medium]{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}
+.game-only #profileDialog .appearance>.audio-switches>#graphicsQuality[data-quality=low]{background:linear-gradient(163deg,#e2faed,#b1e3c9 37%,#7fbba0 49%,#b4e4cc 57%,#b1e3c9);border-color:#d3f8e3;color:#173b2d}
