@@ -700,3 +700,15 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 /* Keep 2D garnish inside the ball; WebGL uses only its real surface mesh. */
 .game-only .serving .ball{overflow:hidden}
 .game-only .webgl3d .serving .dress{display:none!important}
+
+/* In compatibility mode, the shavings also remain inside the ball. */
+.game-only .serving .ball .dress.bonito{
+ inset:10%;transform:none;
+ background:
+ linear-gradient(33deg,transparent 14%,#ac563e 15% 29%,#eab08e 30% 54%,transparent 55%) 14% 20%/30% 20%,
+ linear-gradient(-28deg,transparent 19%,#ba694c 20% 36%,#e3a17a 37% 55%,transparent 56%) 77% 26%/34% 18%,
+ linear-gradient(50deg,transparent 20%,#9e4d35 21% 37%,#edb491 38% 55%,transparent 56%) 33% 77%/35% 20%,
+ linear-gradient(-42deg,transparent 24%,#ae513e 25% 40%,#e4a27b 41% 56%,transparent 57%) 84% 75%/32% 22%,
+ linear-gradient(25deg,transparent 18%,#ba6247 19% 34%,#f0ba93 35% 55%,transparent 56%) 12% 54%/27% 20%;
+ background-repeat:no-repeat;
+}

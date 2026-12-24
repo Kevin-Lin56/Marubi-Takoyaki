@@ -1084,12 +1084,49 @@ function initialize(stage,wells,plate){
   }
   return new Float32Array(m.a);
  }
+ // Thin, irregular bonito shavings sampled directly from the crust mesh.
+ const bonitoTones=[[.66,.27,.18],[.91,.47,.32],[.98,.69,.52]];
+ function attachedBonito(surface,sx,sz,seed,dose){
+  const batches=bonitoTones.map(()=>mesh()),count=Math.min(21,13+Math.floor(Math.log2(dose)*3));
+  for(let j=0;j<count;j++){
+   const angle=j*2.39996+seed,reach=.22+.47*Math.sqrt((j+.5)/count);
+   const cx=Math.cos(angle)*reach*sx,cz=(Math.sin(angle)*reach+.08)*sz;
+   const yaw=j*1.97+seed*.7,ux=Math.cos(yaw),uz=Math.sin(yaw);
+   const length=.12+.045*(.5+.5*Math.sin(j*3.7+seed)),width=.043+.021*(.5+.5*Math.cos(j*2.3+seed));
+   const rows=[];
+   for(let k=0;k<5;k++){
+    const u=k/4,v=(u-.5)*length,shape=[.30,.87,1,.72,.18][k],curve=Math.sin(u*Math.PI)*width*.35;
+    rows.push(Array.from({length:3},(_,l)=>{
+     const side=l-1,local=side*width*.5*shape+curve,at=surface(cx+ux*v-uz*local,cz+uz*v+ux*local);
+     // Minimum offset avoids z-fighting; a millimetric crease suggests a real dried flake.
+     const relief=.007+.013*Math.sin(u*Math.PI)*(l===1?1:.4)+.003*(l===2?1:0);
+     return [[at.x,at.y+relief,at.z],at.n];
+    }));
+   }
+   for(let k=0;k<4;k++)for(let l=0;l<2;l++){
+    const [a,na]=rows[k][l],[b,nb]=rows[k][l+1],[c,nc]=rows[k+1][l+1],[d,nd]=rows[k+1][l];
+    const m=batches[(j+(l===0&&j%3===0?1:0))%batches.length];
+    m.triangle(a,b,c,[na,nb,nc]);m.triangle(a,c,d,[na,nc,nd]);
+   }
+  }
+  return batches.map(b=>new Float32Array(b.a));
+ }
  function finish(keys,i,doses={},surface,dimensions,newRecipe=false,memo=null,group=null){
   const [sx,sz]=dimensions;
-  for(const key of keys){
+  const visualKeys=keys.includes("bonito")?[...keys.filter(k=>k!=="bonito"),"bonito"]:keys;
+  for(const key of visualKeys){
    const c=dressColors[key];if(!c)continue;
    const extra=Math.log2(doses[key]||1),bulk=1+Math.min(1,extra*.19);
-   if(key==="mayo"||key==="sauce"||key==="mustard"||newRecipe&&(key==="cheese"||key==="mentaiko")){
+   if(key==="bonito"){
+    const dose=doses[key]||1,prior=memo?.bonito;
+    const data=prior?.dose===dose?prior.data:attachedBonito(memo?.local||surface,sx,sz,i,dose);
+    if(memo&&prior?.dose!==dose)memo.bonito={dose,data};
+    for(let n=0;n<data.length;n++){
+     gl.bindBuffer(gl.ARRAY_BUFFER,ms.mayoCoat[0]);gl.bufferData(gl.ARRAY_BUFFER,data[n],gl.DYNAMIC_DRAW);
+     ms.mayoCoat[1]=data[n].length/6;current="";
+     draw("mayoCoat",group?group[12]:0,group?group[13]:0,group?group[14]:0,1,1,1,bonitoTones[n],.21);
+    }
+   }else if(key==="mayo"||key==="sauce"||key==="mustard"||newRecipe&&(key==="cheese"||key==="mentaiko")){
     const mayo=key==="mayo",shift=mayo?-.015:.31;
     const path=t=>[(2*t-1)*.72*sx,(Math.sin(t*TAU*(mayo?2.15:1.95)+(mayo?0:1.72))*(mayo?.23:.20)+shift)*sz];
     const dose=doses[key]||1,cache=memo?(memo.ribbons??=new Map()):null,prior=cache?.get(key);
