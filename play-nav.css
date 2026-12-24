@@ -110,7 +110,7 @@
 .game-only .profile-panel h2,.game-only .profile-panel :is(.profile-version,#profileName){text-align:center}
 .game-only .profile-panel details{position:static;margin:5px 0}
 .game-only .profile-panel summary{display:flex;align-items:center;justify-content:space-between}
-.game-only .profile-panel :is(.menu-cards,#opsBody,.themes){position:static;background:#211b27;width:auto;max-width:none;max-height:none;overflow:visible;border:1px solid #8e7755;box-shadow:none;margin:6px 0;padding:8px;touch-action:pan-y}
+.game-only .profile-panel :is(.menu-cards,#opsBody,#scoreGuideBody,.themes){position:static;background:#211b27;width:auto;max-width:none;max-height:none;overflow:visible;border:1px solid #8e7755;box-shadow:none;margin:6px 0;padding:8px;touch-action:pan-y}
 .game-only .profile-panel .menu-cards strong,.game-only .profile-panel .menu-cards small{white-space:normal}
 .game-only .profile-panel .themes{display:grid;gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .game-only .profile-panel .user-links{margin:9px 0}
@@ -250,7 +250,7 @@
 .game-only #profileDialog .profile-identity #avatarOpen{height:30px;min-height:30px;padding-block:2px}
 .game-only #profileDialog .appearance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--profile-gap);margin:0}
 .game-only #profileDialog .appearance :is(#themes>summary,#mode,#music,#sound),
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary,
+.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide,.profile-legal,#hudScaleSettings)>summary,
 .game-only #profileDialog .user-links>a,
 .game-only #profileDialog>button[data-close-dialog]{
  box-sizing:border-box;width:100%;min-width:0;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);
@@ -258,9 +258,9 @@
 }
 .game-only #profileDialog .appearance #mode{font-size:0}
 .game-only #profileDialog .appearance #mode::after{font-size:.86rem}
-.game-only #profileDialog .appearance>#themes,.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings){width:100%;min-width:0;margin:0}
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary{display:flex;justify-content:space-between;align-items:center;text-align:left}
-.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)[open]>*:not(summary){margin-block:var(--profile-gap) 0}
+.game-only #profileDialog .appearance>#themes,.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide,.profile-legal,#hudScaleSettings){width:100%;min-width:0;margin:0}
+.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide,.profile-legal,#hudScaleSettings)>summary{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide,.profile-legal,#hudScaleSettings)[open]>*:not(summary){margin-block:var(--profile-gap) 0}
 .game-only #profileDialog .user-links{gap:var(--profile-gap);margin:0}
 .game-only #profileDialog .user-links #walletSync{padding:0;text-align:center}
 .game-only #profileDialog .profile-version{margin:0;line-height:1.4;display:flex;align-items:center;justify-content:center;gap:7px}
@@ -611,7 +611,7 @@ body.game-only #hudSetupDialog:modal{max-width:min(620px,calc(1576px / var(--hud
 .game-only #skinShop .shop-filter-options{width:100%;min-width:0;max-width:100%;max-height:var(--shop-filter-room,166px);overflow-x:hidden;padding:3px;grid-template-columns:minmax(0,1fr)}
 .game-only #skinShop .shop-filter-options .shop-filter-option{min-width:0;padding:4px 3px;gap:2px;white-space:nowrap;font-size:.80rem}
 .game-only #skinShop .skin-card[data-rarity=legendary] strong .skin-rarity{justify-self:center;text-align:center}
-.game-only #profileDialog :is(#flavorGuide,#help)>summary{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}
+.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide)>summary{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}
 
 /* Build25301: consistent 6px rhythm and common left edge for legendary title, badge, price. */
 .game-only #skinShop .skin-card[data-rarity=legendary] strong{row-gap:6px;align-content:start}
@@ -646,7 +646,7 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #profileDialog .appearance>.audio-switches>:is(#music,#sound){width:100%;min-width:0;max-width:100%;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);padding:0 8px;box-sizing:border-box;margin:0}
 .game-only #profileDialog .user-links{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--profile-gap);width:100%;margin:0}
 .game-only #profileDialog .user-links:has(#gameAdmin:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}
-.game-only #profileDialog .user-links :is(#gameHome,#gameAdmin),.game-only #profileDialog>button[data-close-dialog],.game-only #profileDialog :is(#flavorGuide,#help,.profile-legal,#hudScaleSettings)>summary{
+.game-only #profileDialog .user-links :is(#gameHome,#gameAdmin),.game-only #profileDialog>button[data-close-dialog],.game-only #profileDialog :is(#flavorGuide,#help,#scoreGuide,.profile-legal,#hudScaleSettings)>summary{
  width:100%;min-width:0;max-width:100%;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);box-sizing:border-box;margin:0;padding:0 8px;border-radius:var(--profile-frame)
 }
 .game-only #profileDialog .user-links :is(#walletSync,#accountNavStatus){grid-column:1/-1}
@@ -778,4 +778,21 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #result .score-closeup-plate .serving{
  position:relative;inset:auto;width:100%;height:100%;min-height:0;transform:none;aspect-ratio:auto;
  padding:0;pointer-events:none;
+}
+
+/* v2.5.7c: delivery grading guide shares the existing profile accordion geometry and material. */
+.game-only #profileDialog #scoreGuideBody{border-radius:10px;line-height:1.45;overflow-wrap:anywhere}
+.game-only #profileDialog #scoreGuideBody .cooking-steps{padding-inline-start:1.4em;margin:.4em 0}
+.game-only #profileDialog #scoreGuideBody .cooking-steps li{margin:.45em 0}
+.game-only #profileDialog #scoreGuideBody b{color:#ffcf70;font-weight:800}
+.game-only #profileDialog #scoreGuideBody .score-guide-lead,.game-only #profileDialog #scoreGuideBody .guide-hint{margin:.55em 0;text-align:left}
+
+/* Mode confirmation follows the game's distinct metallic confirm / cancel colors. */
+.game-only #modeDialog #modeConfirm{
+ background:linear-gradient(174deg,#dcf7bd 0%,#8dd17c 28%,#4c994b 48%,#34763a 50%,#72b961 56%,#b8e79c 100%);
+ border-color:#e5ffd6;color:#10371c;box-shadow:inset 0 1px 1px #f4ffdf,inset 0 -2px 2px #244d28a8,0 2px 5px #0d0a0fb0;text-shadow:0 1px #d9f5c070;
+}
+.game-only #modeDialog #modeCancel{
+ background:linear-gradient(174deg,#ffe1d9 0%,#eea18f 28%,#ce6260 48%,#a94648 50%,#e3837d 56%,#ffc0ad 100%);
+ border-color:#ffe1d9;color:#471b20;box-shadow:inset 0 1px 1px #fff1e8,inset 0 -2px 2px #6b2b2da8,0 2px 5px #0d0a0fb0;text-shadow:0 1px #ffe1d970;
 }

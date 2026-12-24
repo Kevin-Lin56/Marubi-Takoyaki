@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="手作章魚燒的瀏覽器遊戲"><title>丸日章魚燒｜線上料理遊戲</title><link rel="icon" type="image/png" sizes="32x32" href="marubi-icon.png?r=3ec770c0a3f1"><link rel="apple-touch-icon" sizes="180x180" href="marubi-touch.png?r=1c95957bec87"><link rel="stylesheet" href="style.css?r=c1c6f5d7e1eb"><script defer src="model.js?r=b1f245ff958e"></script><script defer src="skins.js?r=0f9d2f5dbb3c"></script><script defer src="kitchen3d.js?r=544fcc8f75de"></script><script defer src="stall.js?r=c25fe341010a"></script><script defer src="kitchen-audio.js?r=6a6efa5b9f72"></script><script defer src="game.js?r=b3f32f24d775"></script><link rel="stylesheet" href="play-nav.css?r=61d6e0760f60"><script defer src="play-nav.js?r=63df1c88d210"></script></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="手作章魚燒的瀏覽器遊戲"><title>丸日章魚燒｜線上料理遊戲</title><link rel="icon" type="image/png" sizes="32x32" href="marubi-icon.png?r=3ec770c0a3f1"><link rel="apple-touch-icon" sizes="180x180" href="marubi-touch.png?r=1c95957bec87"><link rel="stylesheet" href="style.css?r=c1c6f5d7e1eb"><script defer src="model.js?r=b1f245ff958e"></script><script defer src="skins.js?r=0f9d2f5dbb3c"></script><script defer src="kitchen3d.js?r=544fcc8f75de"></script><script defer src="stall.js?r=c25fe341010a"></script><script defer src="kitchen-audio.js?r=6a6efa5b9f72"></script><script defer src="game.js?r=b3f32f24d775"></script><link rel="stylesheet" href="play-nav.css?r=2f1cba3435e4"><script defer src="play-nav.js?r=63df1c88d210"></script></head>
 <body class="icon-kitchen game-only" data-theme="blue" data-mode="dark"><main class="app">
 
 <div class="theme-motion" aria-hidden="true"></div>
@@ -84,6 +84,22 @@
  <p class="guide-hint">營業限時：2 顆 120 秒、4 顆 150 秒、6 顆 180 秒。左側排隊的客人尚未開始倒數。</p>
  <p class="guide-hint">音效來源及授權詳情，請參閱「著作權」。</p></div></details>
  
+
+<details class="guide-help score-guide" id="scoreGuide"><summary>交付評分說明</summary>
+ <div id="scoreGuideBody" class="guide-content">
+  <p class="score-guide-lead">休息模式裝盤 1～8 顆即可交付評分，滿分 100 分。每顆獨立評分，前四項取平均後加上裝盤數量分數。</p>
+  <ol class="cooking-steps">
+   <li><b>雙面火候（40 分）：</b>依整顆表面的純金黃色面積等比例給分；100% 得 40 分。未熟或燒焦時，該顆火候分數乘以 0.3。金黃以上色澤面積達 40% 判定有熟；深褐或更深達 80%，或更黑色澤達 50% 判定燒焦，燒焦優先。</li>
+   <li><b>成形與份量（24 分）：</b>麵糊份量越接近標準值分數越高；份量占此項 55%，完成翻面占 45%。</li>
+   <li><b>內餡搭配（16 分）：</b>章魚 1～2 份得 4 分，超量得 2 分，缺少得 0 分；高麗菜、洋蔥、青蔥各 4 分，四種食材皆符合得滿分。</li>
+   <li><b>刷油與裝飾（12 分）：</b>基礎分 45%，有刷油加 22%，每種調味料加 11%（最多三種）；過早翻面扣此項 10%，此項最高 12 分。</li>
+   <li><b>裝盤數量（8 分）：</b>每裝盤一顆得 1 分，最多 8 分。</li>
+  </ol>
+  <p class="guide-hint"><b>平均分數：</b>前四項平均（滿分 92 分），加上裝盤數量分數後四捨五入為總分（滿分 100 分）。</p>
+  <p class="guide-hint"><b>實際交付數量：</b>符合熟度、沒有燒焦的顆數。<b>總交付數量：</b>本次全部提交評分的裝盤顆數，包含未熟及燒焦。</p>
+  <p class="guide-hint"><b>評級：</b>85～100 分「金黃滿堂」、65～84 分「屋台好手」、0～64 分「下一盤會更好」。休息模式評分不產生營收；營業模式仍須符合客人訂單、內餡和口味才可交付。</p>
+ </div>
+</details>
 <details class="profile-legal" id="copyrightNotice"><summary>著作權</summary>
  <div class="copyright-notice">
   <p class="copyright-heading"><strong>Copyright &copy; 2026 林冠賢（Kevin Lin）</strong><br>All Rights Reserved.</p>
@@ -94,7 +110,7 @@
   <ul class="help-list copyright-sources"><li>煎煮：<a href="https://commons.wikimedia.org/wiki/File:Sauteing_leeks.ogg" target="_blank" rel="noopener noreferrer">Sauteing leeks</a> — hugh（Public Domain）</li><li>切料：<a href="https://commons.wikimedia.org/wiki/File:Chopping_leeks.ogg" target="_blank" rel="noopener noreferrer">Chopping leeks</a> — hugh（Public Domain）</li><li>倒料：<a href="https://commons.wikimedia.org/wiki/File:Boiling_water_being_poured_into_a_mug_for_tea.ogg" target="_blank" rel="noopener noreferrer">Boiling water being poured into a mug for tea</a> — cori（Public Domain）</li></ul><p>上述原始錄音來源為 PDSounds，由 Wikimedia Commons 提供。遊戲內使用的片段經剪輯、濾波及轉檔；原始素材的授權不變。</p>
   <h3>五、授權與權利聯絡</h3><p>如需另行授權，或對著作權、素材來源有疑問，請透過 <a href="https://github.com/Kevin-Lin56/Marubi-Takoyaki" target="_blank" rel="noopener noreferrer">Marubi-Takoyaki GitHub 專案</a> 聯絡維護者。著作權相關權利依<a href="https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=J0070017" target="_blank" rel="noopener noreferrer">中華民國著作權法</a>及其他適用法令辦理。</p>
  </div></details>
-<section class="wallet-strip" aria-label="帳號"><span id="totalAssets" hidden aria-hidden="true">$0</span><nav class="user-links" aria-label="帳號與首頁"><a id="gameHome" href="./">回首頁</a></nav></section><p class="profile-version"><img src="marubi-touch.png?r=1c95957bec87" width="25" height="25" alt="" decoding="async"><span>丸日章魚燒 · <span id="version">v2.5.7b</span></span></p>
+<section class="wallet-strip" aria-label="帳號"><span id="totalAssets" hidden aria-hidden="true">$0</span><nav class="user-links" aria-label="帳號與首頁"><a id="gameHome" href="./">回首頁</a></nav></section><p class="profile-version"><img src="marubi-touch.png?r=1c95957bec87" width="25" height="25" alt="" decoding="async"><span>丸日章魚燒 · <span id="version">v2.5.7c</span></span></p>
 <button type="button" data-close-dialog autofocus>關閉</button></dialog>
 <dialog class="game-metal-dialog avatar-panel" id="avatarDialog" aria-labelledby="avatarTitle"><h2 id="avatarTitle">選擇頭貼</h2><div id="avatarChoices" class="avatar-choices"></div><button type="button" data-close-dialog autofocus>關閉</button></dialog>
 <dialog class="game-metal-dialog profile-panel" id="friendsDialog" aria-labelledby="friendsTitle"><h2 id="friendsTitle" tabindex="-1" autofocus>好友</h2><p id="friendsGuest" hidden>登入後可加好友、接收邀請與查看名單。<br><a href="https://kevin-lin56.github.io/Marubi-Takoyaki/#login">返回首頁登入</a></p><form id="friendSearch" hidden><label>好友名稱 <input name="handle" required pattern="[A-Za-z0-9_]{3,24}" maxlength="24" autocomplete="off" autocapitalize="none"></label><button type="submit">搜尋</button></form><p id="friendStatus" role="status"></p><div id="friendMatch"></div><div id="friendGroups"></div><button type="button" data-close-dialog>收合</button></dialog>
