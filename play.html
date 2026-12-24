@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="手作章魚燒的瀏覽器遊戲"><title>丸日章魚燒｜線上料理遊戲</title><link rel="icon" type="image/png" sizes="32x32" href="marubi-icon.png?r=3ec770c0a3f1"><link rel="apple-touch-icon" sizes="180x180" href="marubi-touch.png?r=1c95957bec87"><link rel="stylesheet" href="style.css?r=c1c6f5d7e1eb"><script defer src="model.js?r=62f7f4547e7f"></script><script defer src="skins.js?r=0f9d2f5dbb3c"></script><script defer src="kitchen3d.js?r=6319f98a08bd"></script><script defer src="stall.js?r=c25fe341010a"></script><script defer src="kitchen-audio.js?r=6a6efa5b9f72"></script><script defer src="game.js?r=923736a0da6e"></script><link rel="stylesheet" href="play-nav.css?r=f26f20ba9ebc"><script defer src="play-nav.js?r=63df1c88d210"></script></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="description" content="手作章魚燒的瀏覽器遊戲"><title>丸日章魚燒｜線上料理遊戲</title><link rel="icon" type="image/png" sizes="32x32" href="marubi-icon.png?r=3ec770c0a3f1"><link rel="apple-touch-icon" sizes="180x180" href="marubi-touch.png?r=1c95957bec87"><link rel="stylesheet" href="style.css?r=c1c6f5d7e1eb"><script defer src="model.js?r=62f7f4547e7f"></script><script defer src="skins.js?r=0f9d2f5dbb3c"></script><script defer src="kitchen3d.js?r=6319f98a08bd"></script><script defer src="stall.js?r=c25fe341010a"></script><script defer src="kitchen-audio.js?r=6a6efa5b9f72"></script><script defer src="game.js?r=72e17162ec1d"></script><link rel="stylesheet" href="play-nav.css?r=f26f20ba9ebc"><script defer src="play-nav.js?r=63df1c88d210"></script></head>
 <body class="icon-kitchen game-only" data-theme="blue" data-mode="dark"><main class="app">
 
 <div class="theme-motion" aria-hidden="true"></div>
@@ -58,7 +58,7 @@
  </div>
  <div class="skin-scroll" id="skinScroll" role="region" aria-label="外觀商品" tabindex="0"><div id="skinCards" class="skin-cards"></div></div>
  </div></dialog>
-<dialog id="result" aria-label="料理評分與裝盤特寫"><div class="score-layout"><figure id="scoreCloseup" aria-label="本次裝盤成品"><figcaption>裝盤成品特寫</figcaption><canvas id="scoreCloseupCanvas" hidden></canvas><div id="scoreCloseupFallback" hidden></div></figure><div class="summary-card"><div class="kicker">COOKING SCORE</div><h2 id="rank">料理評分</h2><meter id="scoreMeter" min="0" max="100" value="0" aria-label="料理分數"></meter><div class="points"><b id="score">0</b><small> / 100</small></div><p class="score-average">平均分數：<strong id="scoreAverage">0 / 92</strong></p><div class="score-counts"><p>實際交付數量<strong id="scoreActual">0 顆</strong></p><p>總交付數量<strong id="scoreTotal">0 顆</strong></p></div><p id="feedback"></p><ul id="breakdown"></ul><div class="score-actions"><button aria-label="重新製作" class="primary" id="again">重新製作</button><button aria-label="回看成品" id="closeResult">回看成品</button></div></div></div></dialog>
+<dialog id="result" aria-label="料理評分與裝盤特寫"><div class="score-layout"><figure id="scoreCloseup" aria-label="本次裝盤成品"><figcaption>裝盤成品特寫</figcaption><canvas id="scoreCloseupCanvas" hidden></canvas><div id="scoreCloseupFallback" hidden></div></figure><div class="summary-card"><div class="kicker">COOKING SCORE</div><h2 id="rank">料理評分</h2><meter id="scoreMeter" min="0" max="100" value="0" aria-label="料理分數"></meter><div class="points"><b id="score">0</b><small> / 100</small></div><p class="score-average">平均分數：<strong id="scoreAverage">0 / 92</strong></p><div class="score-counts"><p>實際交付數量<strong id="scoreActual">0 顆</strong></p><p>需要交付數量<strong id="scoreTotal">8 顆</strong></p></div><p id="feedback"></p><ul id="breakdown"></ul><div class="score-actions"><button aria-label="重新製作" class="primary" id="again">重新製作</button><button aria-label="回看成品" id="closeResult">回看成品</button></div></div></div></dialog>
 <dialog id="resetDialog"><div class="summary-card"><h2>重開一盤？</h2><p>這盤尚未上桌的料理會清空。</p><button aria-label="確認重開" class="primary" id="confirmReset">重開</button><button aria-label="繼續料理" id="cancelReset">繼續料理</button></div></dialog>
 
 
@@ -96,7 +96,7 @@
    <li><b>裝盤數量（8 分）：</b>每裝盤一顆得 1 分，最多 8 分。</li>
   </ol>
   <p class="guide-hint"><b>平均分數：</b>前四項平均（滿分 92 分），加上裝盤數量分數後四捨五入為總分（滿分 100 分）。</p>
-  <p class="guide-hint"><b>實際交付數量：</b>符合熟度、沒有燒焦的顆數。<b>總交付數量：</b>本次全部提交評分的裝盤顆數，包含未熟及燒焦。</p>
+  <p class="guide-hint"><b>實際交付數量：</b>本次全部提交評分的裝盤顆數，包含未熟及燒焦。<b>需要交付數量：</b>固定 8 顆。營業模式未熟及燒焦仍無法交付。</p>
   <p class="guide-hint"><b>評級：</b>85～100 分「金黃滿堂」、65～84 分「屋台好手」、0～64 分「下一盤會更好」。休息模式評分不產生營收；營業模式仍須符合客人訂單、內餡和口味才可交付。</p>
  </div>
 </details>

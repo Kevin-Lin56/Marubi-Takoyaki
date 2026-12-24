@@ -1736,7 +1736,7 @@ let scorePreviewFrame=0,scorePreviewStart=0,scorePreviewLast=-Infinity,scorePrev
 $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPending)return;finished=true;cancelTouchDrags();syncAudio();paint();const s=score(pan.plated.filter(Boolean));$("score").textContent=s.points;$("scoreMeter").value=s.points;
  $("rank").textContent=s.points>=85?"金黃滿堂":s.points>=65?"屋台好手":"下一盤會更好";
  $("feedback").textContent="各顆獨立評分，前四項平均後加上裝盤數量分數。";
- $("scoreAverage").textContent=s.average.toFixed(1)+" / 92";$("scoreActual").textContent=s.actual+" 顆";$("scoreTotal").textContent=s.total+" 顆";
+ $("scoreAverage").textContent=s.average.toFixed(1)+" / 92";$("scoreActual").textContent=s.total+" 顆";$("scoreTotal").textContent="8 顆";
  $("breakdown").replaceChildren(...["雙面火候 / 40","成形與份量 / 24","內餡搭配 / 16","刷油與裝飾 / 12","裝盤數 / 8"].map((n,i)=>{const a=document.createElement("li");a.textContent=n+"：取得 "+s.rows[i];return a}));
  $("result").showModal();showScoreCloseup();setQuick();sfx(740);
 };
