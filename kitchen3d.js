@@ -2049,10 +2049,32 @@ for(let i=0;i<8;i++){
   if(foregroundSeasoning){gl.clear(gl.DEPTH_BUFFER_BIT);foregroundSeasoning();}
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;return true;
  }
+
+ // Snapshot the exact plated food rendered by WebGL, before the drawing buffer is discarded.
+ // This is a visual-only close-up: no camera changes, new physics or picking coordinates.
+ function captureScoreTray(target,...args){
+  if(gl.isContextLost()||stage.dataset.renderer!=="webgl")return false;
+  last=null;
+  if(!render(...args)||!proj||!w||!h)return false;
+  const points=[];
+  for(const x of [-tray.halfX-.14,tray.halfX+.14])
+   for(const y of [-.88,.35])
+    for(const z of [tray.midZ-tray.halfZ-.10,tray.midZ+tray.halfZ+.10])points.push(project(x,y,z));
+  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+  const left=Math.max(0,Math.floor(Math.min(...xs))),top=Math.max(0,Math.floor(Math.min(...ys)));
+  const right=Math.min(w,Math.ceil(Math.max(...xs))),bottom=Math.min(h,Math.ceil(Math.max(...ys)));
+  if(right<=left||bottom<=top)return false;
+  const sx=canvas.width/w,sy=canvas.height/h;
+  target.width=Math.max(1,Math.round((right-left)*sx));target.height=Math.max(1,Math.round((bottom-top)*sy));
+  const ctx=target.getContext("2d");if(!ctx)return false;
+  ctx.drawImage(canvas,left*sx,top*sy,(right-left)*sx,(bottom-top)*sy,0,0,target.width,target.height);
+  return true;
+ }
+
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();delete stage.dataset.fasciaRendered;stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};
+ return {captureScoreTray,panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

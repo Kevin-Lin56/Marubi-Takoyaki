@@ -732,3 +732,50 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
  box-shadow:inset 0 1px 1px #f4ffdf,inset 0 -2px 2px #244d28a8,0 2px 5px #0d0a0fb0;
  text-shadow:0 1px #d9f5c070;
 }
+
+/* v2.5.7b: independent label and color-emoji boxes share the button's optical center. */
+.icon-kitchen.game-only .scene-ui .scene-session #stallStart{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+ padding-block:0;line-height:1;
+}
+.icon-kitchen.game-only .scene-ui .scene-session #stallStart::after{content:none}
+.icon-kitchen.game-only #stallStart .stall-label,
+.icon-kitchen.game-only #stallStart .stall-bell{
+ display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+ line-height:1;margin:0;padding:0;height:1.25em;
+}
+.icon-kitchen.game-only #stallStart .stall-bell{
+ font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
+ font-variant-emoji:emoji;color:#d8a327;text-shadow:none;font-weight:400;
+}
+.game-only #result .score-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;margin:.45em 0;text-align:center}
+.game-only #result .score-counts p{margin:0;padding:.35em .25em;border:1px solid var(--ui-metal-edge);border-radius:9px;background:var(--ui-metal-bg);color:var(--ui-metal-ink)}
+.game-only #result .score-counts strong{display:block;font-size:1.2em}
+.game-only #result .score-average{text-align:center;margin:.25em 0;font-weight:700}
+.game-only #result .summary-card{max-height:min(760px,calc(900px - 24px));overflow:auto}
+
+/* Evaluation view: actual plated-food close-up plus the score, in the same logical game frame. */
+.game-only #result:modal{width:870px}
+.game-only #result .score-layout{
+ display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;align-items:center;
+ padding:14px;box-sizing:border-box;
+}
+.game-only #result .score-layout .summary-card{padding:8px;max-height:none;min-width:0;overflow:visible}
+.game-only #result #scoreCloseup{
+ margin:0;min-width:0;display:flex;flex-direction:column;gap:9px;align-items:center;
+ background:linear-gradient(145deg,#584237,#302720);border:1px solid #af906b;border-radius:12px;
+ padding:12px;color:#fff1d7;box-shadow:inset 0 1px 2px #f3d7ae55;
+}
+.game-only #result #scoreCloseup figcaption{font-weight:800;text-align:center}
+.game-only #result #scoreCloseupCanvas{display:block;width:100%;height:auto;object-fit:contain;border-radius:8px}
+.game-only #result #scoreCloseupCanvas[hidden],.game-only #result #scoreCloseupFallback[hidden]{display:none}
+.game-only #result #scoreCloseupFallback{width:100%}
+.game-only #result .score-closeup-plate{
+ display:grid;position:relative;inset:auto;width:100%;height:auto;max-width:none;min-height:130px;
+ aspect-ratio:2.05;transform:none;box-sizing:border-box;grid-template-columns:repeat(4,minmax(0,1fr));
+ grid-template-rows:repeat(2,minmax(0,1fr));gap:4px;padding:8px;pointer-events:none;
+}
+.game-only #result .score-closeup-plate .serving{
+ position:relative;inset:auto;width:100%;height:100%;min-height:0;transform:none;aspect-ratio:auto;
+ padding:0;pointer-events:none;
+}

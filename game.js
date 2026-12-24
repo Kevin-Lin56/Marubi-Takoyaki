@@ -1666,11 +1666,35 @@ stall=window.createStallUI({stored,persist,onReset:restart,getPan:()=>pan,getPla
 $("reset").onclick=()=>{if(finished||!pan.some(p=>p.batter||p.oil)){restart();return} $("resetDialog").showModal();down=null;};
 $("cancelReset").onclick=()=>$("resetDialog").close();
 $("confirmReset").onclick=()=>{$("resetDialog").close();restart()};
+
+function showScoreCloseup(){
+ const host=$("scoreCloseup"),canvas=$("scoreCloseupCanvas"),fallback=$("scoreCloseupFallback");
+ // Use the same actual scene food, surfaces and toppings, not a generated substitute.
+ let rendered=false;
+ try{rendered=!!kitchen?.captureScoreTray?.(canvas,pan,heat,yaw,zoom,performance.now(),flow,null,solids.bodies,solids.surface,null,[])}catch(e){console.warn("Score close-up fallback",e.message);}
+ canvas.hidden=!rendered;fallback.hidden=rendered;fallback.replaceChildren();
+ if(!rendered){
+  const tray=plate.cloneNode(true);tray.removeAttribute("id");tray.classList.add("score-closeup-plate");
+  tray.setAttribute("aria-hidden","true");tray.querySelectorAll("button").forEach(b=>{b.tabIndex=-1;b.removeAttribute("id");b.removeAttribute("style");});
+  // Retain the plated balls' live DOM classes/inline material, not a newly simulated food.
+  const c=getComputedStyle(plate);
+  tray.style.background=c.background;tray.style.borderColor=c.borderColor;
+  fallback.append(tray);
+ }
+ host.dataset.renderer=rendered?"webgl":"fallback";
+}
+function clearScoreCloseup(){
+ const canvas=$("scoreCloseupCanvas");canvas.width=1;canvas.height=1;
+ $("scoreCloseupFallback").replaceChildren();delete $("scoreCloseup").dataset.renderer;
+}
+$("result").addEventListener("close",clearScoreCloseup);
+
 $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPending)return;finished=true;cancelTouchDrags();syncAudio();paint();const s=score(pan.plated.filter(Boolean));$("score").textContent=s.points;$("scoreMeter").value=s.points;
  $("rank").textContent=s.points>=85?"金黃滿堂":s.points>=65?"屋台好手":"下一盤會更好";
- $("feedback").textContent="這次上桌 "+getCount()+" 顆。各項分數可拿來調整下一盤。";
- $("breakdown").replaceChildren(...["雙面火候 / 42","成形與份量 / 22","內餡搭配 / 16","刷油與裝飾 / 12","裝盤數 / 8"].map((n,i)=>{const a=document.createElement("li");a.textContent=n+"：取得 "+s.rows[i];return a}));
- $("result").showModal();sfx(740);
+ $("feedback").textContent="各顆獨立評分，前四項平均後加上裝盤數量分數。";
+ $("scoreAverage").textContent=s.average.toFixed(1)+" / 92";$("scoreActual").textContent=s.actual+" 顆";$("scoreTotal").textContent=s.total+" 顆";
+ $("breakdown").replaceChildren(...["雙面火候 / 40","成形與份量 / 24","內餡搭配 / 16","刷油與裝飾 / 12","裝盤數 / 8"].map((n,i)=>{const a=document.createElement("li");a.textContent=n+"：取得 "+s.rows[i];return a}));
+ showScoreCloseup();$("result").showModal();sfx(740);
 };
 $("again").onclick=()=>{$("result").close();restart()};$("closeResult").onclick=()=>$("result").close();
 let lastSceneDraw=0,lastRenderQuality='high';

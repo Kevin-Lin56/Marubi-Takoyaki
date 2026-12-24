@@ -777,10 +777,27 @@ function apply(p,tool,option,dose=.51){
  }
 }
 function score(pan){
- const cooked=pan.filter(p=>p.served);if(!cooked.length)return {points:0,rows:[0,0,0,0,0]};
- const h=p=>{const c=surfaceCooking(p);return Math.min(1,c.gold/SURFACE_COOKING.cookedArea)*(c.burnt?.30:1);};
- const comps=cooked.map(p=>[h(p)*42,(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*22,((p.fill.octo>=1&&p.fill.octo<=2?.85:p.fill.octo?.45:.1)+(Object.keys(p.fill).length>=2?.15:0))*16,(.45+(p.oil?.22:0)+Math.min(p.dress.length,3)*.11-(p.early?.1:0))*12]);
- const rows=[0,1,2,3].map(i=>Math.round(comps.reduce((n,p)=>n+p[i],0)/cooked.length));rows.push(cooked.length);return {points:clamp(rows.reduce((x,y)=>x+y,0),0,100),rows};
+ const plates=pan.filter(p=>p?.served&&!p.delivered);
+ if(!plates.length)return {points:0,rows:[0,0,0,0,0],pieces:[],average:0,actual:0,total:0};
+ // Score each complete sphere independently; darker bands are not golden score area.
+ // The separate delivery thresholds and order/revenue logic are unchanged.
+ const pieces=plates.map(p=>{
+  const c=surfaceCooking(p),qualified=c.cooked&&!c.burnt;
+  const gold=clamp(c.gold-c.brown,0,1);
+  const heat=gold*40*(qualified?1:.30);
+  const form=(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*24;
+  // Four recognized ingredients, each worth four points; octopus 1–2 portions is optimal.
+  const fill=p.fill||{},octo=Number(fill.octo)||0;
+  const filling=(octo>=1&&octo<=2?4:octo>2?2:0)+ingredients.filter(k=>k!=="octo"&&Number(fill[k])>0).length*4;
+  const dress=Array.isArray(p.dress)?p.dress:[];
+  const garnish=clamp(.45+(p.oil?.22:0)+Math.min(dress.length,3)*.11-(p.early?.1:0),0,1)*12;
+  const rows=[heat,form,filling,garnish];
+  return {rows,points:rows.reduce((a,b)=>a+b,0),qualified,gold,cooked:c.cooked,burnt:c.burnt};
+ });
+ const means=[0,1,2,3].map(i=>pieces.reduce((n,p)=>n+p.rows[i],0)/pieces.length);
+ const average=means.reduce((a,b)=>a+b,0),count=Math.min(8,pieces.length);
+ const rows=means.map(n=>Math.round(n*10)/10);rows.push(count);
+ return {points:Math.round(clamp(average+count,0,100)),rows,pieces,average:Math.round(average*10)/10,actual:pieces.filter(p=>p.qualified).length,total:pieces.length};
 }
 // Visual liquid: a bounded position/velocity particle approximation, not CFD.
 function createPour(random=Math.random,onImpact){

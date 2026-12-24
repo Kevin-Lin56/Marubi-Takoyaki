@@ -478,7 +478,7 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
  function paint(){
   const playing=mode==="shift";$("stallLive").hidden=!playing;clock();wallet();setDisplay("comboCount",String(state.combo));setDisplay("completeCount",String(state.sold));setDisplay("failedCount",String(state.missed));
   $("stage").dataset.guests=String(playing?state.orders.length:0);$("stage").dataset.guestQueue=playing?state.orders.map(o=>o.avatar).join(","):"";$("stage").dataset.guestAcc=playing?state.orders.map(o=>o.accessory).join(","):"";$("stage").dataset.lantern=String(state.upgrades.decor);
-  const toggle=$("stallStart");toggle.disabled=false;toggle.textContent=playing?"營業中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
+  const toggle=$("stallStart");toggle.disabled=false;toggle.querySelector(".stall-label").textContent=playing?"營業中":"開始營業";toggle.setAttribute("aria-label",playing?"切換為休息中":"開始營業");toggle.setAttribute("aria-pressed",String(playing));
   if($("freePlay"))$("freePlay").hidden=true;
   selected=state.orders[0]?.id??0;
   const next=state.orders.map(o=>o.id).join(",");
