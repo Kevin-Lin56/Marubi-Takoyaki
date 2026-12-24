@@ -1541,6 +1541,21 @@ function initialize(stage,wells,plate){
   return {lift,close,fold:Math.round(lift*8)/8,pool:f.pool,mass:f.mass};
  }
  function blendOrientation(q,t){const sign=q[3]<0?-1:1,a=q.map((v,i)=>v*sign*t+(i===3?1-t:0)),len=Math.hypot(...a)||1;return a.map(v=>v/len);}
+ function drawTrayBoard(traySkin){
+  draw("board",0,-.72,tray.midZ,tray.halfX,.15,tray.halfZ,traySkin?.base||[.53,.30,.16],traySkin?.gloss??.56,18,0,0,traySkin?{second:traySkin.accent,lux:luxe(traySkin)}:null);
+  for(const s of [-1,1]){
+   draw("board",0,-.56,tray.midZ+s*(tray.halfZ-.058),tray.halfX,.19,.058,traySkin?.accent||[.84,.55,.28],.57,18,0,0,traySkin?{lux:luxe(traySkin)}:null);
+   draw("board",s*(tray.halfX-.07),-.56,tray.midZ,.07,.19,tray.halfZ,traySkin?toned(traySkin.accent,.91):[.75,.49,.25],.54,18);
+  }
+ }
+  function drawPlated(p,x,y,z,row){
+   const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin), round=p.roundness||0;
+   const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round,rough=.32-.22*round;
+   const group=mult(world(x,y+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
+   draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row,thermal:window.Takoyaki.surfaceToast(p),group,skin:Math.max(.56,p.gel||0),rough,seed:p.seed});
+   for(const it of p.scatter||[])if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,group,.76,doughTint(p),p.gel||0,1);
+   return {q,sx,sy,sz,group,rough};
+  }
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null,otherHands=[]){
  const hands=hand?[...otherHands,hand]:otherHands;
  const hasHand=(kind,facing)=>hands.some(h=>h.kind===kind&&(facing==null||h.facing===facing));
@@ -2092,20 +2107,8 @@ for(let i=0;i<8;i++){
     stage.dataset.toolGrip="";stage.dataset.toolOutlet="";stage.dataset.toolLanding="";
    }
   panFood=0;
-  draw("board",0,-.72,tray.midZ,tray.halfX,.15,tray.halfZ,traySkin?.base||[.53,.30,.16],traySkin?.gloss??.56,18,0,0,traySkin?{second:traySkin.accent,lux:luxe(traySkin)}:null);
-  for(const s of [-1,1]){
-   draw("board",0,-.56,tray.midZ+s*(tray.halfZ-.058),tray.halfX,.19,.058,traySkin?.accent||[.84,.55,.28],.57,18,0,0,traySkin?{lux:luxe(traySkin)}:null);
-   draw("board",s*(tray.halfX-.07),-.56,tray.midZ,.07,.19,tray.halfZ,traySkin?toned(traySkin.accent,.91):[.75,.49,.25],.54,18);
-  }
+  drawTrayBoard(traySkin);
   const toppingTargets=new Map();
-  function drawPlated(p,x,y,z,row){
-   const q=p.visualOrientation||p.orientation||window.Takoyaki.fromSpin(p.spin), round=p.roundness||0;
-   const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round,rough=.32-.22*round;
-   const group=mult(world(x,y+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
-   draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row,thermal:window.Takoyaki.surfaceToast(p),group,skin:Math.max(.56,p.gel||0),rough,seed:p.seed});
-   for(const it of p.scatter||[])if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,group,.76,doughTint(p),p.gel||0,1);
-   return {q,sx,sy,sz,group,rough};
-  }
   for(let i=0;i<8;i++){
    const p=stage.dataset.deliverySlot===String(i)?null:pan.plated?pan.plated[i]:pan[i]?.served?pan[i]:null,[x,z]=window.Takoyaki.trayPosition(i);
    const b=plate.querySelector('[data-i="'+i+'"]');if(b)place(b,x,-.16,z,.43);
@@ -2234,6 +2237,78 @@ for(let i=0;i<8;i++){
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;return true;
  }
 
+ let scoreTarget=null;
+ function releaseScorePreview(){
+  if(!scoreTarget)return;
+  if(!gl.isContextLost()){
+   gl.deleteFramebuffer(scoreTarget.framebuffer);gl.deleteRenderbuffer(scoreTarget.depth);gl.deleteTexture(scoreTarget.texture);
+  }
+  scoreTarget=null;
+ }
+ function prepareScorePreview(target,quality){
+  const dims=quality==="low"?[432,252]:quality==="medium"?[576,336]:[768,448];
+  const [width,height]=dims;
+  if(scoreTarget?.width===width&&scoreTarget?.height===height&&scoreTarget.target===target)return scoreTarget;
+  releaseScorePreview();
+  const oldUnit=gl.getParameter(gl.ACTIVE_TEXTURE);
+  gl.activeTexture(gl.TEXTURE3);const oldTexture=gl.getParameter(gl.TEXTURE_BINDING_2D);
+  const texture=gl.createTexture(),framebuffer=gl.createFramebuffer(),depth=gl.createRenderbuffer();
+  try{
+   gl.bindTexture(gl.TEXTURE_2D,texture);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,framebuffer);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+   gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,width,height);
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error("Score preview framebuffer incomplete");
+   target.width=width;target.height=height;const ctx=target.getContext("2d");if(!ctx)throw Error("Score preview canvas unavailable");
+   scoreTarget={target,width,height,texture,framebuffer,depth,ctx,pixels:new Uint8Array(width*height*4),image:ctx.createImageData(width,height)};
+   return scoreTarget;
+  }catch(e){gl.deleteFramebuffer(framebuffer);gl.deleteRenderbuffer(depth);gl.deleteTexture(texture);throw e;}
+  finally{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,oldTexture);gl.activeTexture(oldUnit);}
+ }
+ function renderScorePreview(target,pan,elapsed){
+  if(gl.isContextLost()||stage.dataset.renderer!=="webgl"||!pan.plated?.some(Boolean))return false;
+  const quality=document.body.dataset.renderQuality||"high",s=prepareScorePreview(target,quality);
+  const intro=reduce.matches?1:Math.max(0,Math.min(1,elapsed/1050)),u=intro*intro*(3-2*intro);
+  const swing=reduce.matches?0:Math.sin(Math.max(0,elapsed-1050)/5700*TAU)*.225;
+  const distance=10.4+(5.85-10.4)*u,aim=[0,-.30,tray.midZ],eye=[Math.sin(swing)*distance*.82,aim[1]+distance*.62,aim[2]+Math.cos(swing)*distance*.78];
+  const prior={proj,cam,panFood,draws,spills};
+  try{
+   uploadMap(pan);proj=mult(projection(s.width/s.height),look(eye,aim));cam=eye;panFood=0;current="";
+   gl.bindFramebuffer(gl.FRAMEBUFFER,s.framebuffer);gl.viewport(0,0,s.width,s.height);
+   gl.clearColor(.20,.17,.15,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+   gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,eye);
+   const skin=slot=>{const id=Number(stage.dataset[skinKey[slot]])||0;return id?window.MarubiSkins?.get?.(slot,id):null;};
+   const table=skin("table"),traySkin=skin("tray"),tableKind=table?({solid:27,gradient:28,marble:29}[table.finish]??27):7;
+   const tableFinish=table?{second:table.accent,skin:table.material,lux:luxe(table)}:null;
+   draw("tableTop",0,-.97,.05,9.15,.09,5.55,table?.base||[.08,.23,.18],table?.gloss??.86,tableKind,0,0,tableFinish);
+   drawTrayBoard(traySkin);
+   for(let i=0;i<8;i++){
+    const p=pan.plated[i],[x,z]=window.Takoyaki.trayPosition(i);
+    if(!p){draw("board",x,-.591,z,.323,.021,.323,traySkin?toned(traySkin.base,.60):[.35,.17,.085],.43,18);continue;}
+    const {q,sx,sy,sz,group,rough}=drawPlated(p,x,-.24,z,i+8);
+    if(p.dress?.length){
+     const key=[q.map(a=>Math.round(a*4000)),sx,sy,sz,rough,p.seed].join("|");
+     let memo=toppingCache.get(p);if(memo?.key!==key){memo={key,local:toppingSurface(group,sx,sy,sz,rough,p.seed)};toppingCache.set(p,memo);}
+     const surface=(dx,dz)=>{const at=memo.local(dx,dz);return {x:at.x+group[12],y:at.y+group[13],z:at.z+group[14],n:at.n};};
+     finish(p.dress,(p.seed||0)*TAU,p.dressCount,surface,[sx,sz],true,memo,group);
+    }
+   }
+   gl.readPixels(0,0,s.width,s.height,gl.RGBA,gl.UNSIGNED_BYTE,s.pixels);
+   const stride=s.width*4;
+   for(let y=0;y<s.height;y++)s.image.data.set(s.pixels.subarray((s.height-y-1)*stride,(s.height-y)*stride),y*stride);
+   s.ctx.putImageData(s.image,0,0);
+   target.dataset.scorePhase=intro<1?"approach":"orbit";
+   target.dataset.scoreYaw=swing.toFixed(3);target.dataset.scoreDistance=distance.toFixed(3);
+   return true;
+  }finally{
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
+   proj=prior.proj;cam=prior.cam;panFood=prior.panFood;draws=prior.draws;spills=prior.spills;current="";
+   if(proj&&cam){gl.uniformMatrix4fv(loc.vp,false,proj);gl.uniform3fv(loc.eye,cam);}
+  }
+ }
  // Snapshot the exact plated food rendered by WebGL, before the drawing buffer is discarded.
  // This is a visual-only close-up: no camera changes, new physics or picking coordinates.
  function captureScoreTray(target,...args){
@@ -2258,7 +2333,7 @@ for(let i=0;i<8;i++){
  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();delete stage.dataset.fasciaRendered;stage.classList.remove("webgl3d");stage.dataset.renderer="fallback";});
  canvas.addEventListener("webglcontextrestored",()=>{stage.dataset.renderer="reload";});
  stage.classList.add("webgl3d");stage.dataset.renderer="webgl";
- return {captureScoreTray,panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};
+ return {captureScoreTray,renderScorePreview,releaseScorePreview,panAt,panNear,plateAt,plateSlotAt,transferTrayAt,trashAt,guestAt,transferWellAt,tableAt,needleAt,toolPose,heldBrushPose,freeHandPose,projectPanPoint:(x,z)=>{if(!proj)return null;const r=window.MarubiView.rect(stage),[u,v]=project(x,.205,z);return [r.left+u,r.top+v];},rollFrame:()=>window.Takoyaki.cameraRollFrame(cam?vec(cam,[0,.58,-.05]):[0,.60,.78]),render:(...args)=>{if(!gl.isContextLost()&&stage.dataset.renderer==="webgl")return render(...args);return false;}};
  }catch(error){console.warn("WebGL fallback:",error.message);canvas.remove();stage.dataset.renderer="fallback";return null}
 }
 window.Kitchen3D={initialize};

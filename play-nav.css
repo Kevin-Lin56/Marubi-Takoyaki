@@ -796,3 +796,11 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
  background:linear-gradient(174deg,#ffe1d9 0%,#eea18f 28%,#ce6260 48%,#a94648 50%,#e3837d 56%,#ffc0ad 100%);
  border-color:#ffe1d9;color:#471b20;box-shadow:inset 0 1px 1px #fff1e8,inset 0 -2px 2px #6b2b2da8,0 2px 5px #0d0a0fb0;text-shadow:0 1px #ffe1d970;
 }
+
+/* v2.5.10: camera preview stays in its existing card, no layout changes. */
+.game-only #result #scoreCloseupCanvas{aspect-ratio:12/7;object-fit:contain}
+.game-only #result #scoreCloseupFallback{overflow:hidden;border-radius:8px;aspect-ratio:12/7;display:grid;place-items:center}
+.game-only #result #scoreCloseupFallback .score-closeup-plate{width:100%;transform-origin:center;animation:scoreTrayApproach 1.05s ease-out both,scoreTraySweep 5.7s 1.05s ease-in-out infinite}
+@keyframes scoreTrayApproach{from{transform:scale(.65)}to{transform:scale(.93)}}
+@keyframes scoreTraySweep{0%,100%{transform:scale(.93) translateX(0)}25%{transform:scale(.93) translateX(-3%)}75%{transform:scale(.93) translateX(3%)}}
+@media(prefers-reduced-motion:reduce){.game-only #result #scoreCloseupFallback .score-closeup-plate{animation:none;transform:scale(.93)}}
