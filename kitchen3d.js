@@ -283,7 +283,7 @@ const gridDX=2*PAN_X/(liquidNX-1),gridDZ=2*PAN_Z/(liquidNZ-1),wetThreshold=.13;
    }
    return {xs,zs,owner,radial,deck};
  })();
-function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
+function liquidMeshes(pan,spots,wiped,wipeCoverage=null,folds=[]){
  const K=window.Takoyaki, pools=K.wellPools(pan,spots), solidTops=pan.map(K.wellBatterSurface), joined=pan.map((p,i)=>K.joinedBatterSurface(p,i));
  const poolByKey=new Map(pools.map(p=>[p.j+':'+p.k,p]));
  const mergedAt=new Uint8Array(liquidNX*liquidNZ);
@@ -326,7 +326,9 @@ function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
    }
    const rr=((dx*c+dz*s)/a)**2+((-dx*s+dz*c)/b)**2;
    if(rr>=1)continue;
-   const weight=amplitude*(1-rr)**2*(preservePool?1:1-cleared);
+   let rimFold=1;
+    if(kind==="batter"&&(patch?.deck||patch?.ribbon)&&!preservePool){const fold=folds[owner[id]]||0,dist2=radial[id];if(fold>0&&dist2<1.14**2){const u=Math.max(0,Math.min(1,(dist2-.938**2)/(1.14**2-.938**2)));rimFold=1-.46*fold*(1-u*u*(3-2*u));}}
+    const weight=amplitude*(1-rr)**2*(preservePool?1:1-cleared)*rimFold;
     // Softly unite adjacent wet batter packets as one puddle, avoiding gaps
     // between barely overlapping droplets. Keep the underlying liquid volume.
     const previous=f.m[id];
@@ -370,12 +372,13 @@ function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
  }
  for(let i=0;i<8;i++){
   const p=pan[i], [x,z]=coord(i);
-  const sheet=K.spillSheet(p,i);
+  // Keep excess batter outside this well. Only its near edge folds toward the ball.
+   const sheet=K.spillSheet(p,i)||(p.batter&&!p.served&&(p.lifted||p.half||p.turns)?K.spillSheet({...p,half:false,turns:0},i):null);
     if(joined[i]){
      const support=(K.WELL.radius+.035)/Math.sqrt(1-Math.sqrt(wetThreshold/.89));
      stamp("batter",x,z,support,support,K.WELL.lip+.022,.89,0,p.filmBrown||0,{ribbon:true,deck:true,joinedPool:true},p.gel||0);
     }
-    if(sheet)stamp("batter",sheet.x,sheet.z,sheet.a,sheet.b,sheet.y,sheet.amplitude,sheet.angle,p.filmBrown||0,{ribbon:true,deck:true,blendSheet:(p.gel||0)<.6},p.gel||0);
+    if(sheet)stamp("batter",sheet.x,sheet.z,sheet.a,sheet.b,sheet.y,sheet.amplitude,sheet.angle,p.filmBrown||0,{ribbon:true,deck:true,blendSheet:true},p.gel||0);
    // Early directional trickles remain; after the liquid sheet has formed,
    // avoid drawing many isolated overlapping lobes on its boundary.
    const fade=sheet?Math.max(0,Math.min(1,(.43-p.overflow)/.30)):1;
@@ -399,8 +402,9 @@ function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
     m[i]*=valley;y[i]*=valley;
    }
   }
-  const points=m.map((v,i)=>v>1e-5?y[i]/v:.181),data=[];
+  const points=m.map((v,i)=>v>1e-5?y[i]/v:.181),data=[],verticesAt=new Array(m.length);
   function point(i){
+   if(verticesAt[i])return verticesAt[i];
    const x=i%liquidNX,z=Math.floor(i/liquidNX);
    const mAt=(j)=>m[j]??m[i];
     const left=mAt(x>0?i-1:i),right=mAt(x+1<liquidNX?i+1:i),up=mAt(z>0?i-liquidNX:i),down=mAt(z+1<liquidNZ?i+liquidNX:i);
@@ -411,7 +415,7 @@ function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
     const meniscus=kind==="batter"?.025:.019;
     const nx=(right-left)*(-meniscus/gridDX)*edge;
     const nz=(down-up)*(-meniscus/gridDZ)*edge;
-   return [liquidMinX+x*gridDX,points[i],liquidMinZ+z*gridDZ,m[i],...norm([nx,1,nz]),cure[i]];
+   return verticesAt[i]=[liquidMinX+x*gridDX,points[i],liquidMinZ+z*gridDZ,m[i],...norm([nx,1,nz]),cure[i]];
   }
   function connect(a,b){
    const t=(wetThreshold-a[3])/(b[3]-a[3]), high=a[3]>b[3]?a:b;
@@ -420,7 +424,12 @@ function liquidMeshes(pan,spots,wiped,wipeCoverage=null){
   }
   function cut(a,b,c){
    if(Math.max(m[a],m[b],m[c])<wetThreshold)return;
-   const vertices=[point(a),point(b),point(c)],poly=[];
+   const va=point(a),vb=point(b),vc=point(c);
+   if(m[a]>=wetThreshold&&m[b]>=wetThreshold&&m[c]>=wetThreshold){
+    for(const p of [va,vb,vc])data.push(p[0],p[1],p[2],p[4],p[5],p[6],p[7]);
+    return;
+   }
+   const vertices=[va,vb,vc],poly=[];
    for(let i=0;i<3;i++){
     const a=vertices[i], b=vertices[(i+1)%3], wet=a[3]>=wetThreshold;
     if(wet)poly.push(a);
@@ -498,8 +507,8 @@ const steelTip=lathe([[0,-.5],[1,-.37]],20);
 const steelShaft=lathe([[1,-.37],[1,.43],[.85,.5],[0,.5]],20);
 const peg=lathe([[0,-.5],[1,-.5],[1,.5],[0,.5]],24);
 const board=lathe([[0,-.5],[.95,-.5,1],[1,-.28,1],[1,.35,1],[.93,.5,1],[0,.5]],32,false);
-const V='attribute vec3 p; attribute vec3 n; attribute float liquidSet; varying float setHere; uniform mat4 vp,m; uniform vec2 roughForm,carryShift; varying vec3 N,W,L; void main(){  vec3 q=p; setHere=liquidSet; if(roughForm.x>0.){   float a=roughForm.y;   float wave=sin((p.x*5.2+p.z*3.3)*1.64+a)*cos(p.y*9.1-a)+.55*sin(p.x*16.3-p.y*8.9+p.z*11.8+a*1.7);   float hollows=pow(max(0.,sin(p.x*10.1+p.z*7.7+a)*cos(p.y*9.2-p.z*8.2+a*.6)),6.);q*=1.+roughForm.x*(wave*.103+sin(p.z*4.6+a)*.076-hollows*.102);   q.x+=roughForm.x*.105*(p.y+.2)*sin(a);   q.y+=roughForm.x*.069*(p.z-.17)*cos(a*1.3);  }  vec4 w=m*vec4(q,1.0); W=w.xyz; L=p; N=normalize(mat3(normalize(m[0].xyz),normalize(m[1].xyz),normalize(m[2].xyz)) * (n/vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))));gl_Position=vp*w;gl_Position.xy+=carryShift*gl_Position.w;}';
-const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts,oilTint; varying float setHere; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood,lux; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
+const V='attribute vec3 p; attribute vec3 n; attribute float liquidSet; varying float setHere; uniform mat4 vp,m; uniform vec2 roughForm,carryShift; uniform float shellOpen,shellCrease; varying vec3 N,W,L; void main(){  vec3 q=p; vec3 nn=n; setHere=liquidSet; if(shellOpen>0.){if(p.y>=0.){q.y*=mix(1.,.98,shellOpen);}else{float inside=-p.y;float thickness=.34+.10*inside;q.y=mix(p.y,-thickness*inside,shellOpen);float slope=mix(1.,.34+.20*inside,shellOpen);nn=normalize(vec3(n.x,n.y/max(.30,slope),n.z));}}if(shellCrease>0.)q*=1.-.026*shellCrease*exp(-pow(p.y/.105,2.)); if(roughForm.x>0.){   float a=roughForm.y;   float wave=sin((p.x*5.2+p.z*3.3)*1.64+a)*cos(p.y*9.1-a)+.55*sin(p.x*16.3-p.y*8.9+p.z*11.8+a*1.7);   float hollows=pow(max(0.,sin(p.x*10.1+p.z*7.7+a)*cos(p.y*9.2-p.z*8.2+a*.6)),6.);q*=1.+roughForm.x*(wave*.103+sin(p.z*4.6+a)*.076-hollows*.102);   q.x+=roughForm.x*.105*(p.y+.2)*sin(a);   q.y+=roughForm.x*.069*(p.z-.17)*cos(a*1.3);  }  vec4 w=m*vec4(q,1.0); W=w.xyz; L=p; N=normalize(mat3(normalize(m[0].xyz),normalize(m[1].xyz),normalize(m[2].xyz)) * (nn/vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz))));gl_Position=vp*w;gl_Position.xy+=carryShift*gl_Position.w;}';
+const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2D contacts,oilTint; uniform vec4 freshFilm,coatFlow; varying float setHere; uniform float gloss,kind,duo,thermal,contactRow,skin,panFood,lux; varying vec3 N,W,L; float rand(vec3 x){return fract(sin(dot(x,vec3(17.43,42.78,63.12)))*14342.17);}
  float stoneNoise(vec2 p){
   vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(rand(vec3(i,4.)),rand(vec3(i+vec2(1.,0.),4.)),f.x),mix(rand(vec3(i+vec2(0.,1.),4.)),rand(vec3(i+1.,4.)),f.x),f.y);
@@ -667,6 +676,32 @@ const F=`precision mediump float; uniform vec3 base,eye,second; uniform sampler2
     float broad=pow(max(0.,dot(halfV,N1)),16.), glossy=pow(max(0.,dot(halfV,N1)),72.);
     c+=vec3(.99,.74,.36)*coat*(.105*broad+.18*glossy*(.80+.20*speck)+.13*edge);
     c*=1.-black*.16;
+    if(freshFilm.w>.001){
+     float strength=clamp(freshFilm.w,0.,1.);
+     vec3 local=normalize(L),up=normalize(coatFlow.xyz);
+     float run=clamp(coatFlow.w,0.,1.),noise=(decorNoise(L.xz*7.+L.y*vec2(3.,5.))-.5);
+     float patch=dot(local,freshFilm.xyz)+noise*.10;
+     float boundary=mix(.975,.74,sqrt(strength));
+     float contact=smoothstep(boundary-.085,boundary+.075,patch);
+     // Follow gravity on the curved surface from the actual material-local contact.
+     // A narrow attached rivulet expands downward without floating or rebuilding meshes.
+     float start=dot(freshFilm.xyz,up),h=dot(local,up);
+     vec3 tangent=freshFilm.xyz-up*start,side=local-up*h;
+     float tlen=length(tangent),slen=length(side);
+     vec3 axis=normalize(cross(up,abs(up.x)<.8?vec3(1.,0.,0.):vec3(0.,0.,1.)));
+     float sideDot=dot(side/(slen+.001),tangent/(tlen+.001));
+     float stripe=dot(side,axis);
+     float radialLane=1.-smoothstep(.065,.24+strength*.16,abs(stripe+noise*.11));
+     float directedLane=smoothstep(.66,.94,sideDot+noise*.12);
+     float lane=mix(radialLane,directedLane,smoothstep(.08,.40,tlen));
+     float flowEnd=start-run*(.70+.72*strength);
+     float down=smoothstep(flowEnd-.12,flowEnd+.10,h)*(1.-smoothstep(start+.035,start+.25,h));
+     float rivulet=lane*down*smoothstep(.015,.24,run);
+     float coatMask=max(contact,rivulet*.82)*sqrt(strength);
+     // Preserve the original cooked palette underneath this localized wet film.
+     vec3 batter=vec3(.98,.86,.58)*(.64+.35*shade)+vec3(1.,.91,.76)*sp*(.16+.17*rivulet);
+     c=mix(c,batter,coatMask*.84);
+    }
    }
    // Gel changes gloss and pore contrast, never the hue of the batter base.
   }
@@ -800,35 +835,40 @@ function initialize(stage,wells,plate){
  const pr=gl.createProgram();gl.attachShader(pr,shader(gl,gl.VERTEX_SHADER,V));const deriv=gl.getExtension("OES_standard_derivatives");gl.attachShader(pr,shader(gl,gl.FRAGMENT_SHADER,(deriv?"#extension GL_OES_standard_derivatives : enable\n#define MARUBI_DERIV\n":"")+F));gl.linkProgram(pr);
  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));
  gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
- const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
+ const loc=Object.fromEntries(["vp","m","base","eye","gloss","kind","second","duo","thermal","contacts","oilTint","contactRow","roughForm","carryShift","skin","panFood","lux","shellOpen","shellCrease","freshFilm","coatFlow"].map(n=>[n,gl.getUniformLocation(pr,n)])), pp=gl.getAttribLocation(pr,"p"),nn=gl.getAttribLocation(pr,"n"),cs=gl.getAttribLocation(pr,"liquidSet");
  gl.enableVertexAttribArray(pp);gl.enableVertexAttribArray(nn);
  const hitMesh={},hitCache=new Map();let hitSampler=null,hitLayout="",hitSelection=Object.create(null);
- const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),moldSurfaceNatural:moldSurface(true),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
+ const ms=Object.fromEntries(Object.entries({box:box(),tiledFloor:tiledFloor(),softBox:softBox(),shade:shadowCard(),tableTop:roundTop(),fireGlyph:fireGlyph(),board,cup:bowl,tub,oilBand,halfShell,flask,squeeze,spiceJar,iron:ironPlate(),ball:servedSphere,guestOval:sphere(28,20),drop:sphere(12,8),oct:tentacle(),chip:chips(),ring,peg,steelPick,steelTip,steelShaft,suction:cupRing,ripple:rippleMesh,moldSurface:moldSurface(),moldLower:sphere(28,14),moldSurfaceNatural:moldSurface(true),brushLight:brushFibers(0),brushDark:brushFibers(1),cheeseTube,foldedFlake}).map(([id,data])=>{
   const v=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
   const keys=new Set();hitMesh[id]=[];
   for(let i=0;i<data.length;i+=6){const pt=[data[i],data[i+1],data[i+2]],k=pt.map(a=>a.toFixed(3)).join(",");if(!keys.has(k)){keys.add(k);hitMesh[id].push(pt);}}
   return [id,[v,data.length/6]]}));
  // Retain one vertex buffer per liquid material; use the same full-resolution mesh until its inputs change.
- let liquidCacheKey="",liquidCacheState=null,liquidCachePan=null,liquidCache=[];
- function liquidSignature(pan,state){
+ let liquidCacheKey="",liquidShapeKey="",liquidCacheAt=-Infinity,liquidCacheState=null,liquidCachePan=null,liquidCache=[];
+ function liquidSignature(pan,state,folds,geometryOnly=false){
   const q=(v,s=200)=>Math.round((v||0)*s);
   const wells=pan.map(window.Takoyaki.wellBatterSurface);
   // Ignore raw packets already hidden by the retained mold surface; quantize
   // sub-pixel changes so static liquid does not force repeat mesh generation.
-  return JSON.stringify([state?.wipeRevision||0,pan.map(p=>[p.seed,q(p.batter,1000),p.served,p.half,p.turns,p.lifted,q(p.gel),q(p.wellInflow,1000),q(p.filmBrown),q(p.overflow,1000),q(p.spillReach),p.spillVector?.map(x=>q(x)),p.spillLanes?.map(v=>[v.index,q(v.angle),q(v.mass,1000),q(v.run)]),p.bridges?.map(x=>q(x,1000))]),(state?.spots||[]).filter(v=>!(v.k==="batter"&&v.well&&wells[v.j])).map(v=>[v.k,v.j,v.well,q(v.x,100),q(v.z,100),q(v.y),q(v.v),q(v.size),q(v.vx,75),q(v.vz,75),q(v.gel),q(v.mass,1000),q(v.settle)])]);
+  return JSON.stringify([state?.wipeRevision||0,folds,pan.map(p=>[p.seed,q(p.batter,1000),p.served,p.half,!!p.turns,p.lifted,geometryOnly?0:q(p.gel),q(p.wellInflow,1000),geometryOnly?0:q(p.filmBrown),q(p.overflow,1000),q(p.spillReach),p.spillVector?.map(x=>q(x)),p.spillLanes?.map(v=>[v.index,q(v.angle),q(v.mass,1000),q(v.run)]),p.bridges?.map(x=>q(x,1000))]),(state?.spots||[]).filter(v=>!(v.k==="batter"&&v.well&&wells[v.j])).map(v=>[v.k,v.j,v.well,q(v.x,100),q(v.z,100),q(v.y),q(v.v),q(v.size),q(v.vx,75),q(v.vz,75),geometryOnly?0:q(v.gel),q(v.mass,1000),q(v.settle)])]);
  }
- function cachedLiquidMeshes(pan,liquid){
-  const state=liquid?.state, key=liquidSignature(pan,state);
+ function cachedLiquidMeshes(pan,liquid,folds,now){
+  const state=liquid?.state, key=liquidSignature(pan,state,folds);
   if(key===liquidCacheKey&&state===liquidCacheState&&pan===liquidCachePan)return liquidCache;
+  const shapeKey=liquidSignature(pan,state,folds,true);
+  // Temperature/cure alone changes over seconds, not at display-refresh speed.
+  // Rebuild immediately for any changed mass, sweep mask, spill motion, or fold.
+  // On stationary iron refresh the thermal surface at least every 80 ms.
+  if(shapeKey===liquidShapeKey&&state===liquidCacheState&&pan===liquidCachePan&&now-liquidCacheAt<80)return liquidCache;
   const spots=state?.spots||[];
   const hasLiquid=spots.length||pan.some(p=>p.wellInflow>.0005||p.overflow>.012||p.bridges?.some(v=>v>=.012));
-  const meshes=hasLiquid?liquidMeshes(pan,spots,state?.wipeRevision?liquid.wiped:null,state?.wipeRevision?liquid.wipeCoverage:null):[];
+  const meshes=hasLiquid?liquidMeshes(pan,spots,state?.wipeRevision?liquid.wiped:null,state?.wipeRevision?liquid.wipeCoverage:null,folds):[];
   for(const f of meshes){
    const id="spillSurface:"+f.kind;f.id=id;
    if(!ms[id])ms[id]=[gl.createBuffer(),0];
    gl.bindBuffer(gl.ARRAY_BUFFER,ms[id][0]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(f.data),gl.DYNAMIC_DRAW);ms[id][1]=f.data.length/7;delete f.data;current="";
   }
-  liquidCacheKey=key;liquidCacheState=state;liquidCachePan=pan;liquidCache=meshes;
+  liquidCacheKey=key;liquidShapeKey=shapeKey;liquidCacheAt=now;liquidCacheState=state;liquidCachePan=pan;liquidCache=meshes;
   return meshes;
  }
  ms.mayoStream=[gl.createBuffer(),0];
@@ -882,6 +922,7 @@ function initialize(stage,wells,plate){
   const uniformCache=Object.create(null);
   function scalar(name,value){if(uniformCache[name]!==value){uniformCache[name]=value;gl.uniform1f(loc[name],value);}}
   function vector3(name,value){const prev=uniformCache[name];if(!prev||prev[0]!==value[0]||prev[1]!==value[1]||prev[2]!==value[2]){uniformCache[name]=[...value];gl.uniform3fv(loc[name],value);}}
+  function filmValue(name,value){const prev=uniformCache[name];if(!prev||prev.some((x,i)=>x!==value[i])){uniformCache[name]=[...value];gl.uniform4fv(loc[name],value);}}
   function roughPair(value,seed){const prev=uniformCache.roughForm;if(!prev||prev[0]!==value||prev[1]!==seed){uniformCache.roughForm=[value,seed];gl.uniform2f(loc.roughForm,value,seed);}}
   function shadowFootprint(x,z,sx,sz,height){const h=Math.max(0,height);return [x+.16*h,z+.14*h,sx*.98+.13*h,sz*.98+.11*h];}
  function draw(id,x,y,z,sx,sy,sz,col,g=.08,kind=0,ry=0,rz=0,extra=null){
@@ -895,7 +936,7 @@ function initialize(stage,wells,plate){
    if(hitSampler&&hitMesh[id])for(const [a,b,c] of hitMesh[id]){
     hitSampler.push(project(M[0]*a+M[4]*b+M[8]*c+M[12],M[1]*a+M[5]*b+M[9]*c+M[13],M[2]*a+M[6]*b+M[10]*c+M[14]));
    }
-   scalar("panFood",panFood);scalar("lux",extra?.lux?1:0);
+   scalar("panFood",panFood);scalar("lux",extra?.lux?1:0);scalar("shellOpen",extra?.shellOpen||0);scalar("shellCrease",extra?.shellCrease||0);filmValue("freshFilm",extra?.freshFilm||[0,1,0,0]);filmValue("coatFlow",extra?.coatFlow||[0,1,0,0]);
    gl.uniformMatrix4fv(loc.m,false,M);vector3("base",col);vector3("second",extra?.second||col);scalar("duo",extra?.second?1:0);scalar("gloss",g);scalar("kind",kind);scalar("skin",extra?.skin||0);roughPair(extra?.rough||0,(extra?.seed||0)*26);scalar("thermal",Number.isInteger(extra?.row)?(extra?.thermal??1):0);if(Number.isInteger(extra?.row))scalar("contactRow",extra.row);gl.drawArrays(gl.TRIANGLES,0,count);draws++;if(id.startsWith("spill"))spills++;
  }
  function convexOutline(points){
@@ -1118,14 +1159,16 @@ function initialize(stage,wells,plate){
    }
   }
  }
- function seatedIngredient(item,scale,radius,parent,portionScale=1,tint=tintFilm(),gel=0){
+ function seatedIngredient(item,scale,radius,parent,portionScale=1,tint=tintFilm(),gel=0,embed=0){
   const {origin,normal}=window.Takoyaki.foodBatterSeat(item,scale,radius);
   const axis=Math.abs(normal[2])>.9?[1,0,0]:[0,0,1];
   const side=norm(cross(normal,axis)), front=cross(side,normal);
-  const basis=[...side,0,...normal,0,...front,0,...origin,1], seat=mult(parent,basis);
   const sz=item.size*portionScale;
+  const bury=embed*sz*(item.key==="octo"?.19:item.key==="scallion"?.115:.10);
+  const seated=origin.map((v,k)=>v-normal[k]*bury);
+  const basis=[...side,0,...normal,0,...front,0,...seated,1],seat=mult(parent,basis);
   ingredientPile(item.key,0,0,0,item.rot,sz,seat,item);
-  if(item.batterCoat>.45){
+  if(item.batterCoat>.45&&embed<.55){
    const width=(item.key==="octo"?.20:.13)*sz;
    draw("ball",0,-.008,0,width,.017*sz,width*.78,tint,.68,14,0,0,{group:seat,skin:gel});
   }
@@ -1478,6 +1521,26 @@ function initialize(stage,wells,plate){
    draw("fireGlyph",x,y-.023,z+.003,.024+.044*span,.014+.075*span,1,[1,.81,.30],.34,22,0,-sway*.22);
   }
  }
+ const forming=Array(8).fill(null),easeFold=v=>{const q=Math.max(0,Math.min(1,v));return q*q*(3-2*q);};
+ function foldState(p,i,now){
+  const pool=window.Takoyaki.wellBatterSurface(p);
+  if(!p.batter||p.served){forming[i]=null;return {lift:1,close:1,fold:0,pool:null,mass:0};}
+  let f=forming[i];
+  if(pool){forming[i]={p,pool,active:false,half:false,turned:false,start:now,closeStart:now,mass:p.batter,massAt:now};return {lift:1,close:0,fold:0,pool,mass:p.batter};}
+  if(!f||f.p!==p)f=forming[i]={p,pool:null,active:true,half:p.half&&!p.turns,turned:!!p.turns,start:now-1000,closeStart:now-1000,mass:p.batter,massAt:now};
+  else if(!f.active){f.active=true;f.start=now;f.closeStart=p.turns?now+150:Infinity;}
+  else if(!f.turned&&p.turns)f.closeStart=now;
+  f.half=p.half&&!p.turns;f.turned=!!p.turns;
+  const lift=reduce.matches?1:easeFold((now-f.start)/390),close=!p.turns?0:reduce.matches?1:easeFold((now-f.closeStart)/600);
+  // A formed ball grows over several frames rather than ballooning the instant
+  // the model absorbs the retained batter; no mass or scoring rule is changed.
+  const dt=Math.min(100,Math.max(0,now-(f.massAt??now)));f.massAt=now;
+  const previous=f.mass??p.batter;
+  f.mass=reduce.matches||!p.turns||p.batter<=previous? p.batter:previous+(p.batter-previous)*(1-Math.exp(-dt/470));
+  if(Math.abs(p.batter-f.mass)<.002)f.mass=p.batter;
+  return {lift,close,fold:Math.round(lift*8)/8,pool:f.pool,mass:f.mass};
+ }
+ function blendOrientation(q,t){const sign=q[3]<0?-1:1,a=q.map((v,i)=>v*sign*t+(i===3?1-t:0)),len=Math.hypot(...a)||1;return a.map(v=>v/len);}
  function render(pan,heat,angle,zoom,now,liquid,effect,bodies=[],loose=[],hand=null,otherHands=[]){
  const hands=hand?[...otherHands,hand]:otherHands;
  const hasHand=(kind,facing)=>hands.some(h=>h.kind===kind&&(facing==null||h.facing===facing));
@@ -1493,7 +1556,9 @@ function initialize(stage,wells,plate){
   const pickedStock=stage.dataset.selectedStock||"";
   const stockFraction=pickedStock?(reduce.matches?1:Math.min(1,Math.max(0,(now-Number(stage.dataset.stockPickedAt||now))/210))):0;
   const stockLift=1-(1-stockFraction)**3;
-  const key=JSON.stringify([fasciaState(),pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,viewScale,quality,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
+  const formingNow=pan.map((p,i)=>foldState(p,i,now)),folds=formingNow.map(f=>f.fold);
+  const motionKey=formingNow.map(f=>[Math.round(f.lift*60),Math.round(f.close*60),Math.round(f.mass*180)]);
+  const key=JSON.stringify([motionKey,fasciaState(),pickedSeason,Math.round(liftAmount*28),pickedStock,Math.round(stockLift*28),equipped,reaction,stage.dataset.guestReactionAt,exits,movePhase,r.width,r.height,scalePref,viewScale,quality,heat,heat>0&&!reduce.matches?Math.floor(now/47):0,angle,zoom,hands.map(h=>[h.kind,h.x-r.left,h.y-r.top,h.inside,h.visible,h.facing,h.returning&&Math.round(h.returning.q*200),h.returningTool&&Math.round(h.returningTool.q*200)]),Array.from(stage.querySelectorAll(".order-ticket"),b=>b.dataset.order),stage.dataset.guests,stage.dataset.guestQueue,stage.dataset.guestAcc,stage.dataset.lantern,stage.dataset.renderer,stage.dataset.sesame,loose.map(s=>[s.x,s.z,s.y,s.size,s.pile,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),bodies.map(b=>[b.kind,b.i,b.key,Math.round(b.age*60)]),effect?.kind,effect?.key,effect?.slot,Math.max(0,effect?Math.floor((now-effect.start)/16):0),stage.dataset.deliverySlot,stage.dataset.deliveryX,stage.dataset.deliveryY,pan.plated?.map(p=>p&&[p.seed,p.contactRevision,p.dress,p.dressCount]),pan.carried?.seed,pan.map(p=>[p.batter,p.wellInflow,p.lifted,p.overflow,Math.round((p.spillReach||0)*160),p.spillVector,p.spillLanes?.map(v=>[v.index,Math.round(v.mass*220),Math.round(v.run*170)]),p.half,Math.floor((p.refilled||0)*120),Math.floor((p.freshCoat||0)*80),p.coatAnchor,p.coatUp,Math.round((p.coatRun||0)*40),Math.floor((p.seam||0)*80),Math.floor((p.closing||0)*70),p.bridges,p.oil,Math.floor((p.oilFilm||0)*20),Math.floor((p.form||0)*90),Math.floor((p.roundness||0)*140),Math.floor((p.gel||0)*50),p.scatter?.map(s=>[s.dx,s.dz,s.size,s.pile,s.anchor,s.batterCoat,Math.round((s.cooked||0)*80),Math.round((s.toast||0)*80)]),p.side,Math.floor((p.filmBrown||0)*70),p.contactRevision,p.seed,p.heat.map(h=>Math.floor(h*5)),p.turns,p.served,p.fill,p.dress,p.dressCount,(p.visualOrientation||p.orientation||p.spin).map(n=>Math.round(n*300)),Math.round(p.tempPlate)]) , liquid?.state.tilt>.014||liquid?.state.drops.length||liquid?.state.rings.length ? Math.floor(now/16):0,liquid?.state.wipeRevision||0,liquid?.state.oilRevision||0,liquid?.state.spots.map(s=>[s.k,s.j,s.well,Math.round((s.vx||0)*100),Math.round((s.vz||0)*100),Math.round((s.gel||0)*35),Math.round(s.size*120),Math.round(s.v*45),Math.round(s.x*120),Math.round(s.z*120),Math.round(s.y*120),Math.round(s.mass*160),Math.round((s.settle||0)*120)])]);
   uploadTint(liquid?.state);if(last===key)return false;last=key;w=r.width;h=r.height;draws=0;spills=0;uploadMap(pan);
   skins=Object.fromEntries(Object.entries(skinKey).map(([slot,key])=>{
    const id=Number(stage.dataset[key])||0;return [slot,id?window.MarubiSkins?.get?.(slot,id):null];
@@ -1849,40 +1914,63 @@ for(let i=0;i<8;i++){
      ingredientPile(item.key,x+item.dx,y,z+item.dz,item.rot,item.size,null,item);
    }
    if(p.batter&&!p.served){
-    const pose=window.Takoyaki.doughPose(p),{fill,form,gel,roundness,open,orientation,y}=pose;
-    const [size,height,depth]=pose.scale;
-    const doughGroup=mult(world(x,y,z+pose.z,1,1,1),turnMatrix(orientation));
-    const fillNow=p.refilled||0, wet=p.freshCoat||0;
-    const unturned=window.Takoyaki.wellBatterSurface(p);
-    const skinColor=doughTint(p), thermal=window.Takoyaki.surfaceToast(p);
+    const f=formingNow[i],unturned=window.Takoyaki.wellBatterSurface(p);
+    const visual=p.turns&&Math.abs(f.mass-p.batter)>.002?{...p,batter:f.mass}:p;
+    const pose=window.Takoyaki.doughPose(visual),{fill,form,gel,roundness,open}=pose;
+    const initial=f.pool,lift=initial?f.lift:1;
+    const mix=(a,b,t)=>a+(b-a)*t;
+    const held=!p.turns&&(p.half||p.lifted),morph=held?1:1-f.close;
+    // Render a full-thickness half shell. Keep the collision/heat pose intact,
+    // and interpolate toward the original closed pose independently of seam state.
+    const closed=morph>.001?window.Takoyaki.doughPose({...visual,half:false,seam:0,turns:Math.max(1,p.turns||0)}):pose;
+    const [sx,sy,sz]=closed.scale,halfRadius=sy*1.045;
+    const targetX=mix(sx,halfRadius,morph),targetY=mix(sy,sy*.99,morph),targetZ=mix(sz,sy*1.03,morph);
+    // Flat waterline curls inward while lifting, rather than enlarging to the
+    // diameter of the raw disk and collapsing into the ball on the next turn.
+    const curl=1-(1-lift)*(1-lift);
+    const size=mix(initial?.radius??targetX,targetX,curl),height=mix(.055,targetY,lift),depth=mix(initial?.radius??targetZ,targetZ,curl);
+    const targetYPos=closed.y+.035*morph,y=mix((initial?.y??targetYPos)+.012,targetYPos,lift);
+    const orientation=blendOrientation(pose.orientation,lift);
+    const doughGroup=mult(world(x,y,z+pose.z*lift*morph,1,1,1),turnMatrix(orientation));
+    const fillNow=p.refilled||0,wet=p.freshCoat||0;
+    const skinColor=doughTint(p),thermal=window.Takoyaki.surfaceToast(p);
     if(unturned){
      panFood=0;
-     // Do not switch the entire well mesh while scraping. Only the
-      // local mask changes the joined surface; its natural rim stays local.
-      if(!window.Takoyaki.joinedBatterSurface(p,i))draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,skinColor,.86,14,0,0,{skin:unturned.skin});
+     if(!window.Takoyaki.joinedBatterSurface(p,i))draw("moldSurface",x,unturned.y,z,unturned.radius,.033,unturned.radius,skinColor,.86,14,0,0,{skin:unturned.skin});
      panFood=1;
-    }else if(open>.12){
-      // Half-up shell, visible cut lip and the still soft batter in the opposite side.
-      draw("halfShell",0,0,0,size,height,depth,skinColor,.64,14,0,0,{row:i,thermal,group:doughGroup,skin:gel,rough:.06+.23*gel,seed:p.seed});
-      draw("ring",0,-.025,0,size*.98,.18,depth*.97,skinColor,.64,14,0,0,{group:doughGroup,skin:gel,rough:.14,seed:p.seed});
-      const level=-.20+.25*fillNow;
-      draw("ball",x,level,z+.24*open,.42+.27*fillNow,.054+.116*fillNow,.42+.18*fillNow,tintFilm(),.82,14,0,0,{skin:gel*.3,rough:.08,seed:p.seed+.4});
     }else{
-      const reveal=1;
-      const grain=.03+(.28*gel+.14*form)*(1-roundness*.73);
-      draw("ball",0,0,0,size*reveal,height*reveal,depth*reveal,skinColor,.68,14,0,0,{row:i,thermal,group:doughGroup,skin:gel,rough:grain,seed:p.seed});
-      if(p.seam>.05){
-       const bead=doughGroup;
-       draw("ring",0,-height*.12,0,size*.995,.11*p.seam,size*.98,skinColor,.68,14,0,0,{group:bead,skin:gel,rough:.13,seed:p.seed});
-      }
-      if((p.turns||p.half)&&Math.max(wet,fillNow)>.02){
-       draw("ball",x-.13,y+height*.83,z+.04,.19+.29*wet,.019+.071*fillNow,.19+.24*wet,tintFilm(),.82,14,0,0,{skin:gel*.25,rough:.10,seed:p.seed+.4});
-       draw("ball",x-.26,.176,z+.43,.19+.30*fillNow,.023,.14+.24*fillNow,tintFilm(),.78,14,0,0,{skin:gel*.27,rough:.11,seed:p.seed+.31});
-      }
+     // The shallow rounded underside gives the lifted shell volume, rather
+     // than folding the entire lower hemisphere up into a thin face.
+     const grain=.025+(.17*gel+.10*form)*(1-roundness*.73);
+     const crease=(held?0:Math.sin(Math.PI*f.close))*.28;
+     const coatAnchor=p.coatAnchor||window.Takoyaki.rotateQ([0,1,0],pose.orientation,true);
+     const freshFilm=[...coatAnchor,Math.max(0,Math.min(1,wet))],coatFlow=[...(p.coatUp||[0,1,0]),Math.max(0,Math.min(1,p.coatRun||0))];
+     draw("ball",0,0,0,size,height,depth,skinColor,.68,14,0,0,{row:i,thermal,group:doughGroup,skin:gel,rough:grain*lift,seed:p.seed,shellOpen:morph,shellCrease:crease,freshFilm,coatFlow});
+     // The lower batter starts at the real waterline, remains nested in
+     // the cavity, and rises into the closing shell before it is occluded.
+     // A low-cost rounded mesh replaces the detached flat disk.
+     if(morph>.035){
+      const openRadius=initial?.radius??Math.min(.93,halfRadius*1.10);
+      const lowerRadius=mix(openRadius,Math.min(.91,halfRadius*.86+.08*fillNow),curl);
+      const join=1-morph, radius=lowerRadius*(1-.34*join);
+      const lowerHeight=Math.max(.045,sy*.30+.06*fillNow);
+      const startTop=(initial?.y??window.Takoyaki.WELL.lip)-.014;
+      // Lower liquid stays in the cavity, below the shell's equilibrium center.
+      // Only the covered part is narrowed during closing, no upward disk jump.
+      const lowerTop=mix(startTop,Math.min(startTop-.025,closed.y-sy*.30)+.05*fillNow,lift)+.05*join;
+      const raw=tintFilm(),lowerColor=skinColor.map((v,j)=>mix(raw[j],v,.54+.38*join));
+      draw("moldLower",x,lowerTop-lowerHeight,z,radius,lowerHeight,radius,lowerColor,.79,14,0,0,{skin:gel*.35});
+     }else if(p.turns&&fillNow>.025){
+      // Retained excess follows the concave cavity, underneath the body.
+      // One existing static mesh only, not another simulated liquid surface.
+      const pocket=window.Takoyaki.wellFill(Math.min(1,fillNow/1.05));
+      draw("moldSurface",x,pocket.y+.012,z,pocket.radius,.027,pocket.radius,tintFilm(),.84,14,0,0,{skin:Math.max(0,gel*.18)});
+     }
     }
     for(const item of p.scatter){
      if(item.anchor&&!unturned){
-      seatedIngredient(item,pose.scale,pose.skinRadius,doughGroup,1,skinColor,gel);
+      const embed=lift*(p.half?.25+.18*gel:p.turns?.42+.58*f.close:.22+.25*gel);
+      seatedIngredient(item,[size,height,depth],pose.skinRadius,doughGroup,1,skinColor,gel,embed);
      }else{
       const [dx,top,dz]=window.Takoyaki.foodVisibleOffset(p,item,pose);
       ingredientPile(item.key,x+dx,top,z+dz,item.rot,item.size,null,item);
@@ -1903,7 +1991,7 @@ for(let i=0;i<8;i++){
   withHit("[data-prop=batter]",()=>{if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
   let animatedBottle=null, heldModel=null, mayoSpout=null, foregroundSeasoning=null;
    const heldFoodModels=[];
-   for(const f of cachedLiquidMeshes(pan,liquid)){
+   for(const f of cachedLiquidMeshes(pan,liquid,folds,now)){
     const oil=f.kind==="oil", batter=f.kind==="batter";
     const color=oil?[.29,.244,.15]:batter?tintFilm(f.brown):palette[f.kind]?.body||[.90,.77,.52];
     panFood=2;
@@ -2015,7 +2103,7 @@ for(let i=0;i<8;i++){
    const sx=.417-.032*round,sy=.279+.115*round,sz=.401-.016*round,rough=.32-.22*round;
    const group=mult(world(x,y+(sy-.38)*.48,z,1,1,1),turnMatrix(q));
    draw("ball",0,0,0,sx,sy,sz,doughTint(p),.62,14,0,0,{row,thermal:window.Takoyaki.surfaceToast(p),group,skin:Math.max(.56,p.gel||0),rough,seed:p.seed});
-   for(const it of p.scatter||[])if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,group,.76,doughTint(p),p.gel||0);
+   for(const it of p.scatter||[])if(it.anchor)seatedIngredient(it,[sx,sy,sz],1,group,.76,doughTint(p),p.gel||0,1);
    return {q,sx,sy,sz,group,rough};
   }
   for(let i=0;i<8;i++){

@@ -428,7 +428,7 @@ const tintCanvas=document.createElement("canvas");
  const tint2d=tintCanvas.getContext("2d");let tintState=null,tintRevision="";
  function paintTint(){
   if(!tint2d||stage.dataset.renderer==="webgl")return;
-  const stamp=flow.state.oilRevision+":"+flow.state.wipeRevision+":"+pan.map(p=>Math.round(p.overflow*130)+"/"+Math.round((p.spillReach||0)*95)).join(",")+":"+flow.state.spots.filter(v=>v.k==="batter"&&!v.well).map(v=>[v.id,Math.round(v.x*30),Math.round(v.z*30),Math.round(v.v*16)]).join(";");
+  const stamp=flow.state.oilRevision+":"+flow.state.wipeRevision+":"+pan.map(p=>Math.round(p.overflow*130)+"/"+Math.round((p.spillReach||0)*95)+"/"+Number(Boolean(p.half||p.turns||p.lifted))).join(",")+":"+flow.state.spots.filter(v=>v.k==="batter"&&!v.well).map(v=>[v.id,Math.round(v.x*30),Math.round(v.z*30),Math.round(v.v*16)]).join(";");
   if(tintState===flow.state&&tintRevision===stamp)return;
   tintState=flow.state;tintRevision=stamp;
   const im=tint2d.createImageData(tintCanvas.width,tintCanvas.height);
@@ -453,7 +453,7 @@ const tintCanvas=document.createElement("canvas");
    for(let i=0;i<pan.length;i++){if(joinedBatterSurface(pan[i],i))continue;const [cx,cz]=position(i);tint2d.moveTo(cx+WELL.radius,cz);tint2d.arc(cx,cz,WELL.radius,0,2*Math.PI);}
    tint2d.clip("evenodd");
    for(let i=0;i<pan.length;i++){
-    const sheet=spillSheet(pan[i],i);
+    const p=pan[i],sheet=spillSheet(p,i)||(p.batter&&!p.served&&(p.lifted||p.half||p.turns)?spillSheet({...p,half:false,turns:0},i):null);
     if(sheet){tint2d.beginPath();tint2d.ellipse(sheet.x,sheet.z,sheet.visibleA,sheet.visibleB,sheet.angle,0,Math.PI*2);tint2d.fill();}
     if(!sheet||pan[i].overflow<.30)for(const f of spillRibbon(pan[i],i)){
      if(flow.wiped(f.x,f.z))continue;

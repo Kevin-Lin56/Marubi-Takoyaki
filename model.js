@@ -244,7 +244,8 @@ function spillSheet(p,i){
 // continuous visible surface as the surrounding batter. No gameplay state changes.
 function joinedBatterSurface(p,i,wiped=null){
  const pool=wellBatterSurface(p);
- if(!(pool?.full&&(p.gel||0)<.40&&spillSheet(p,i)))return false;
+ // Heat sets the film but must not abruptly disconnect its existing footprint.
+ if(!(pool?.full&&spillSheet(p,i)))return false;
  // When the scraper reaches a mold perimeter, restore its analytic circular
  // surface instead of cutting a circle out of the coarse deck erase grid.
  if(typeof wiped==="function"){
@@ -334,7 +335,16 @@ function rotateBy(p,axis,angle){
  p.orientation=multiplyQ(around(axis,angle),before);
  trackRounding(p,before,p.orientation);
  const face=rotateQ([0,1,0],p.orientation)[1],next=face<-.14?1:face>.14?0:p.side;
- if(next!==p.side){p.side=next;p.turns++;}
+ if(next!==p.side){
+  const alreadyFormed=p.turns>0;
+  p.side=next;p.turns++;
+  // Only a real face crossing wraps the exposed pocket into a formed ball.
+  // Tiny motions never consume the entire pool; mass, caps and scoring remain the same.
+  if(alreadyFormed&&!p.half&&(p.refilled||0)>.001){
+   const amount=p.refilled<.045?p.refilled:p.refilled*.78;
+   mergeRefill(p,amount);
+  }
+ }
 }
 const TRAY=Object.freeze({columns:4,rows:2,dx:1.02,dz:1.02,midZ:4.05,halfX:2.15,halfZ:1.06});
  const trayPosition=i=>[(i%TRAY.columns-1.5)*TRAY.dx,TRAY.midZ+(Math.floor(i/TRAY.columns)-.5)*TRAY.dz];
@@ -404,24 +414,30 @@ function removeCarried(pan){
 
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
 function doughPose(p){
- const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=fill/1.05,roundness=p.roundness||0;
+ const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=Math.max(0,fill/1.05),roundness=p.roundness||0;
  const base=(.22+.67*Math.pow(amount,.48))*(1-.12*gel);
  const size=base+(.45+fill*.42-base)*form,pool=-.36+.41*amount;
- const thickness=.032+amount*.112+gel*(.045+amount*.061),height=thickness+(.43+fill*.12)*form;
- const y=pool-.077+(.40-pool)*form+gel*.025;
- const spin=p.spin, orientation=p.visualOrientation||p.orientation||fromSpin(spin);
- const open=p.half?1:p.turns&&p.seam>0?Math.max(0,1-(p.closing||0)*1.67):0;
- if(open>.12){
-  const sz=.61+.21*fill, blend=clamp((open-.12)/.44,0,1);
-  const mix=(a,b)=>a+(b-a)*blend;
-
-  return {fill,form,gel,roundness,open,skinRadius:mix(1,.84),y:mix(y,y+.13+.13*open),z:-.24*open*blend,scale:[mix(size,sz),mix(height,.68+.12*open),mix(size*(1+.09*Math.sin(p.seed*8)),sz*.96)],orientation};
+ const thickness=.032+amount*.112+gel*(.045+amount*.061),naturalHeight=thickness+(.43+fill*.12)*form;
+ const height=p.turns?Math.max(naturalHeight,size*(.76+.19*roundness)*Math.sqrt(amount)):p.lifted?Math.max(naturalHeight,size*.60*Math.sqrt(amount)):naturalHeight;
+ const y=pool-.077+(.40-pool)*form+gel*.025+.28*(height-naturalHeight);
+ const orientation=p.visualOrientation||p.orientation||fromSpin(p.spin);
+ // A genuinely formed ball keeps the same three-axis proportions as it rotates.
+ // The cubic root scales volume with the deposited batter, not the turning angle.
+ const radius=Math.max(.025,.785*Math.cbrt(Math.min(1.34,Math.max(0,p.batter))/1.05)*(1-.025*gel));
+ const variation=.013*Math.sin(p.seed*8);
+ if(p.turns){
+  const scale=[radius*(1+variation),radius,radius/(1+variation)];
+  return {fill,form,gel,roundness,open:0,skinRadius:1,y:y+.26*(radius-height),z:0,scale,orientation};
  }
- const rawScale=[size,height,size*(1+.09*Math.sin(p.seed*8))], radius=Math.cbrt(rawScale[0]*rawScale[1]*rawScale[2]);
- const even=roundness*.84;
- // Move toward the equivalent round volume, preserving slight handmade irregularity.
- const scale=rawScale.map(v=>v*(1-even)+radius*even);
- return {fill,form,gel,roundness,open,skinRadius:1,y:y+.26*(scale[1]-height),z:0,scale,orientation};
+ if(p.half||p.lifted){
+  // A lifted half-shell has the same volume envelope as the final ball.
+  // No large well-radius shell or floating center before the first face crossing.
+  const shell=radius*1.045;
+  const closedHeight=Math.max(naturalHeight,size*(.76+.19*roundness)*Math.sqrt(amount));
+  const seated=pool-.077+(.40-pool)*form+gel*.025+.28*(closedHeight-naturalHeight)+.26*(radius-closedHeight);
+  return {fill,form,gel,roundness,open:p.half?1:0,skinRadius:.98,y:seated+.035,z:-.04*amount,scale:[shell,radius*.99,radius*1.03],orientation};
+ }
+ return {fill,form,gel,roundness,open:0,skinRadius:1,y,z:0,scale:[size,naturalHeight,size*(1+.09*Math.sin(p.seed*8))],orientation};
 }
 // R = Rx * Rz; inverse rotates world-relative contacts back into dough coordinates.
 function doughRotate(v,spin,inverse=false){
@@ -664,6 +680,8 @@ function heatTick(pan,level,dt,stable){
   const set=clamp(cooked/22,0,1);
   if(!p.half&&p.turns&&p.refilled>0&&p.tempPlate>atHeat(81))mergeRefill(p,dt*.155*(p.tempPlate-atHeat(68))/(atHeat(188)-atHeat(68)));
   p.freshCoat=Math.max(0,(p.freshCoat||0)-dt*(.035+.065*Math.max(0,p.tempPlate-atHeat(90))/(atHeat(230)-atHeat(90))));
+  if(p.freshCoat>.001)p.coatRun=Math.min(1,(p.coatRun||0)+dt*.88);
+  else p.coatRun=0;
   p.seam=Math.max(0,(p.seam||0)-dt*.40);
   p.closing=approach(p.closing||0,p.half?0:1,dt,.39);
   const balanced=clamp((Math.min(...p.heat)-1.45)/7.5,0,1), work=p.shapeWork||0, gel=p.gel||0;
@@ -777,7 +795,7 @@ function turnDragged(p,dx,dy,width,frame){
  p.visualOrientation=p.orientation;
  return true;
 }
-function deposit(p,amount){
+function deposit(p,amount,impact=null){
  if(p.served||!Number.isFinite(amount)||amount<=0)return 0;
  if(p.half||p.turns){
   const available=Math.max(0,2.20-p.batter-p.overflow-(p.refilled||0));
@@ -786,7 +804,18 @@ function deposit(p,amount){
   const retained=Math.max(0,Math.min(delivered,pocket-(p.refilled||0)));
   coolIron(p,delivered);blendFresh(p,p.batter+(p.refilled||0),retained,1-p.side);
   p.refilled=(p.refilled||0)+retained;p.overflow+=delivered-retained;
-  p.freshCoat=Math.min(1,(p.freshCoat||0)+retained*2.1);
+  if(retained>0&&impact!==false){
+    // Material-local contact, not the same painted cap for every pour.
+    // A pour into the exposed cavity still retains volume but does not paint the ball.
+    const up=impact?.up||rotateQ([0,1,0],p.visualOrientation||p.orientation||fromSpin(p.spin),true);
+    const next=impact?.anchor?unit(impact.anchor):up,old=p.coatAnchor;
+    const existing=p.freshCoat||0,w=clamp(retained*2.1/Math.max(.01,existing+retained*2.1),0,1);
+    const a=old&&existing>.025?old.map((v,i)=>v*(1-w)+next[i]*w):next;
+    p.coatAnchor=Math.hypot(...a)>.10?unit(a):next;
+    p.coatUp=up;
+    if(existing<.025)p.coatRun=0;
+    p.freshCoat=Math.min(1,existing+retained*2.1);
+   }
   return delivered;
  }
  const before=p.batter+p.overflow;
@@ -996,6 +1025,7 @@ function createPour(random=Math.random,onImpact){
     }
     lastEmission=end;
   }else{lastEmission=null;if(state.tilt<.013&&!state.drops.length){state.target=-1;state.free=null;state.outlet=null;state.acc=0;}}
+  const formedPoses=new Array(8);
   for(const v of state.drops){if(v.done)continue;
    let rem=d;
    while(rem>1e-7&&!v.done){const si=Math.min(rem,1/120);rem-=si;
@@ -1006,7 +1036,15 @@ function createPour(random=Math.random,onImpact){
     const cap=p.turns&&!p.half&&r<.68?.10+Math.sqrt(Math.max(0,1-(r/.72)**2))*(p.form||.3)*.39:edgePool;
     const pool=Math.max(edgePool,cap);
     const bowl=wellFloor(r);
-    const y=inWell?Math.max(bowl,pool):WELL.lip+rimSurface(v.x,v.z).h;
+    // Resolve an actual formed-ball contact before the drop penetrates the surface.
+    // Reuse the pose within the simulation frame; the existing volume accounting is unchanged.
+    let surfaceHit=null,impact=null;
+    if(inWell&&v.k==="batter"&&!v.garnish&&(p.turns||p.half)&&v.y<1.65&&v.vy<0){
+     const pose=formedPoses[j]??=doughPose(p);
+     surfaceHit=doughSurface(p,v.x-a,v.z-b,pose);
+     if(surfaceHit&&surfaceHit.y>Math.max(bowl,edgePool)+.015)impact={anchor:surfaceHit.anchor,up:rotateQ([0,1,0],pose.orientation,true)};
+    }
+    const y=inWell?Math.max(bowl,pool,impact?surfaceHit.y:-Infinity):WELL.lip+rimSurface(v.x,v.z).h;
     if(v.k==="batter"&&!v.garnish&&!v.foodContact&&v.vy<0&&v.y<.48&&panContains(v.x,v.z)){
      for(const f of dry){
       const reach=(f.food.key==="octo"?.23:.17)*f.food.size+.018;
@@ -1050,7 +1088,7 @@ function createPour(random=Math.random,onImpact){
      }
      if(inWell){
        const wall=bowl>pool+.014;if(wall)state.wallHits++;
-       state.hits++;const impulse=Math.min(1,Math.abs(v.vy)/6), beforeSpill=p.overflow,beforeFill=p.batter,deposited=deposit(p,v.vol);
+       state.hits++;const impulse=Math.min(1,Math.abs(v.vy)/6), beforeSpill=p.overflow,beforeFill=p.batter,deposited=deposit(p,v.vol,(p.turns||p.half)?(impact||false):null);
        rewet(v.x,v.z,.16);
        if(p.overflow>beforeSpill+.0001){
         const dx=v.x-a,dz=v.z-b,reach=Math.hypot(dx,dz);
@@ -1073,7 +1111,7 @@ function createPour(random=Math.random,onImpact){
         state.surfaceVolume+=extra;
         film("batter",lx,lz,extra,WELL.lip+.022+rimSurface(lx,lz).h,j,{vx:Math.cos(dir)*.78,vz:Math.sin(dir)*.78});
        }
-       if(r<.64&&!state.rings.some(r=>r.t<.065&&Math.hypot(r.x-v.x,r.z-v.z)<.19))state.rings.push({x:v.x,y:Math.max(pool,bowl)+.025,z:v.z,t:0,q:impulse});
+       if(!impact&&r<.64&&!state.rings.some(r=>r.t<.065&&Math.hypot(r.x-v.x,r.z-v.z)<.19))state.rings.push({x:v.x,y:Math.max(pool,bowl)+.025,z:v.z,t:0,q:impulse});
        if(state.rings.length>28)state.rings.shift();
      }else{
        state.misses++;state.surfaceVolume+=v.vol;
