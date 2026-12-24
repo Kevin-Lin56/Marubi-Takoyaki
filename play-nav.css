@@ -452,7 +452,7 @@ body.icon-kitchen.game-only{width:1600px;height:900px;overflow:clip;transform:ro
 /* Build 25258: magnify the HUD as complete units, independent of scene/camera scale.
    The two side rails reserve room in proportion to the selected zoom, keeping
    the timer centered and preventing the controls from overlapping it. */
-body.game-only{--hud-user-scale:1}
+body.game-only{--hud-user-scale:1.5}
 body.game-only:not([data-hud-scale="100"])[data-hud-scale] .scene-ui{
  grid-template-columns:calc(var(--hud-rail) * var(--hud-user-scale)) minmax(0,1fr) calc(var(--hud-rail) * var(--hud-user-scale));
  grid-template-rows:calc(var(--hud-row) * var(--hud-user-scale)) calc(var(--hud-row) * var(--hud-user-scale)) max-content;
@@ -712,3 +712,9 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
  linear-gradient(25deg,transparent 18%,#ba6247 19% 34%,#f0ba93 35% 55%,transparent 56%) 12% 54%/27% 20%;
  background-repeat:no-repeat;
 }
+
+/* v2.5.7: guide emphasis only; centered mobile entry reminder. */
+.game-only #opsBody .cooking-steps b{color:#ffcf70;font-weight:800}
+.game-only #phoneOrientationHint:modal{box-sizing:border-box;width:300px;max-width:300px;text-align:center}
+.game-only #phoneOrientationHint>h2,.game-only #phoneOrientationHint>p{text-align:center;margin:0 0 12px}
+.game-only #phoneOrientationHint>button{display:block;margin:0 auto;min-width:100px}

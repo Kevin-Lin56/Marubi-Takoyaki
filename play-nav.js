@@ -62,10 +62,10 @@
  const scaleChoices=byId("hudScaleChoices"),scaleLabel=byId("hudScaleValue"),allowedScales=[100,125,150,175,200];
  const setupDialog=byId("hudSetupDialog"),setupChoices=byId("hudSetupChoices"),setupConfirm=byId("hudSetupConfirm");
  const guestSessionKey="marubi.hudSetup.guest.session";
- let scaleStorage="marubi.hudScale."+(member?"member":"guest"),activeScale=100;
+ let scaleStorage="marubi.hudScale."+(member?"member":"guest"),activeScale=150;
  const readScale=()=>{try{const n=Number(localStorage.getItem(scaleStorage));return allowedScales.includes(n)?n:null}catch{return null}};
  function applyHudScale(value,save=false){
-   const n=Number(value),pct=allowedScales.includes(n)?n:100;
+   const n=Number(value),pct=allowedScales.includes(n)?n:150;
    activeScale=pct;document.body.dataset.hudScale=String(pct);
    document.body.style.setProperty("--hud-user-scale",String(pct/100));
    scaleLabel.textContent=pct+"%";
@@ -73,6 +73,20 @@
    if(save)try{localStorage.setItem(scaleStorage,String(pct));}catch{}
  }
  const showSetup=()=>{if(!setupDialog.open)setupDialog.showModal()};
+ const phoneHint=byId("phoneOrientationHint");
+ const isPhone=()=>matchMedia("(pointer: coarse)").matches&&(
+  /iPhone|iPod|Windows Phone|Android.*Mobile/i.test(navigator.userAgent)||
+  (navigator.maxTouchPoints>0&&Math.min(screen.width,screen.height)<=600));
+ let entryShown=false;
+ function showEntry(needsSetup){
+  if(entryShown)return;entryShown=true;
+  const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
+  if(isPhone()&&!reload){
+   phoneHint.addEventListener("close",()=>{if(needsSetup)showSetup()},{once:true});
+   phoneHint.showModal();
+  }else if(needsSetup)showSetup();
+ }
+ byId("phoneOrientationConfirm").onclick=()=>phoneHint.close();
  setupDialog.addEventListener("cancel",e=>e.preventDefault());
  setupConfirm.addEventListener("click",()=>{
    applyHudScale(activeScale,true);
@@ -81,7 +95,7 @@
  });
  for(const b of setupChoices.querySelectorAll("[data-hud-scale]"))b.addEventListener("click",()=>applyHudScale(b.dataset.hudScale));
  for(const b of scaleChoices.querySelectorAll("[data-hud-scale]"))b.addEventListener("click",()=>applyHudScale(b.dataset.hudScale,true));
- applyHudScale(readScale()||100);
+ applyHudScale(readScale()||150);
  if(member){
    // Wait only for the already-authenticated player's handle, not for wallet data.
    const app=document.querySelector(".app");app.inert=true;
@@ -96,8 +110,8 @@
          }}
        }finally{clearTimeout(timeout)}
      }catch{}
-     const saved=readScale();applyHudScale(saved||100);
-     app.inert=false;if(saved===null)showSetup();
+     const saved=readScale();applyHudScale(saved||150);
+     app.inert=false;showEntry(saved===null);
    })();
  }else{
    // A fresh guest entry opens the preview; reloading a confirmed game does not.
@@ -105,7 +119,7 @@
    const ref=document.referrer;let cameFromHome=false;
    try{const from=new URL(ref),here=new URL(location.href);cameFromHome=from.origin===here.origin&&(from.pathname.endsWith("/")||from.pathname.endsWith("/index.html"))}catch{}
    const reload=performance.getEntriesByType("navigation")[0]?.type==="reload";
-   if(!done||(cameFromHome&&!reload))showSetup();
+   showEntry(!done||(cameFromHome&&!reload));
    home?.addEventListener("click",()=>{try{sessionStorage.removeItem(guestSessionKey)}catch{}});
  }
  const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details")];

@@ -14,7 +14,7 @@ window.MarubiView=(()=>{
   const ox=(vv?.offsetLeft||0)+safe("left"),oy=(vv?.offsetTop||0)+safe("top");
   const width=Math.max(1,(vv?.width||window.innerWidth)-safe("left")-safe("right"));
   const height=Math.max(1,(vv?.height||window.innerHeight)-safe("top")-safe("bottom"));
-  const mobile=coarse.matches,vertical=mobile&&portrait.matches,reported=sensorAngle();
+  const mobile=coarse.matches,vertical=mobile&&window.innerHeight>window.innerWidth,reported=sensorAngle();
   if(mobile&&preferred===null&&reported!==null)preferred=normalize(reported+(vertical?90:0));
   let angle=mobile&&preferred!==null&&reported!==null?normalize(preferred-reported):(vertical?90:0);
   // Viewport resize and orientation notifications can arrive separately. Never fit
@@ -36,17 +36,23 @@ window.MarubiView=(()=>{
   window.dispatchEvent(new Event("marubi:framefit"));
  }
  fit();
- let pending=0,settle=0;
- function refit(){
-  if(coarse.matches){
-   // Mobile browser chrome and focused-dialog scroll generate transient
-   // visualViewport resize/scroll bursts. Commit one stable frame only.
-   clearTimeout(settle);settle=setTimeout(()=>{settle=0;fit()},450);
-   return;
-  }
-  fit();if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});
+ let pending=0,settle=0,rotatingUntil=0,lastVertical=window.innerHeight>window.innerWidth,lastAngle=sensorAngle();
+ function queueFit(){
+  if(!pending)pending=requestAnimationFrame(()=>{pending=0;fit()});
  }
- for(const event of ["resize","orientationchange"])window.addEventListener(event,refit);
+ function refit(event){
+  const vertical=window.innerHeight>window.innerWidth,angle=sensorAngle(),now=performance.now();
+  const turn=event?.type==="orientationchange"||event?.type==="change"||vertical!==lastVertical||angle!==lastAngle;
+  if(turn){lastVertical=vertical;lastAngle=angle;rotatingUntil=now+650;}
+  clearTimeout(settle);
+  if(!coarse.matches||turn||now<rotatingUntil){
+   // Follow browser rotation frame by frame; keep a final fit for late safe-area updates.
+   fit();queueFit();settle=setTimeout(()=>{settle=0;queueFit()},100);return;
+  }
+  // Ordinary address-bar / focus movement remains coalesced, not mistaken for a turn.
+  settle=setTimeout(()=>{settle=0;queueFit()},150);
+ }
+ for(const event of ["resize","orientationchange","pageshow"])window.addEventListener(event,refit);
  screen.orientation?.addEventListener?.("change",refit);
  coarse.addEventListener?.("change",refit);portrait.addEventListener?.("change",refit);
  for(const event of ["resize","scroll"])window.visualViewport?.addEventListener(event,refit);
