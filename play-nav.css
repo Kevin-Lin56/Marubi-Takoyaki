@@ -718,3 +718,17 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #phoneOrientationHint:modal{box-sizing:border-box;width:300px;max-width:300px;text-align:center}
 .game-only #phoneOrientationHint>h2,.game-only #phoneOrientationHint>p{text-align:center;margin:0 0 12px}
 .game-only #phoneOrientationHint>button{display:block;margin:0 auto;min-width:100px}
+
+/* v2.5.7a: reflect the actual business mode without changing the toggle behavior. */
+.icon-kitchen.game-only .scene-ui .scene-session #stallStart{
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;
+}
+.icon-kitchen.game-only .scene-ui .scene-session #stallStart::after{
+ content:"🛎";flex:0 0 auto;display:inline-block;line-height:1;align-self:center;
+}
+.icon-kitchen.game-only .scene-ui .scene-session #stallStart[aria-pressed="true"]{
+ background:linear-gradient(174deg,#dcf7bd 0%,#8dd17c 28%,#4c994b 48%,#34763a 50%,#72b961 56%,#b8e79c 100%);
+ color:#10371c;border-color:#e5ffd6;
+ box-shadow:inset 0 1px 1px #f4ffdf,inset 0 -2px 2px #244d28a8,0 2px 5px #0d0a0fb0;
+ text-shadow:0 1px #d9f5c070;
+}
