@@ -1067,22 +1067,41 @@ function initialize(stage,wells,plate){
   ms[id][1]=data.length/6;current="";
   draw(id,0,0,0,1,1,1,color,gloss);
  }
- function finish(keys,i,doses={},surface,dimensions,newRecipe=false){
+ function attachedRibbon(path,surface,width){
+  const m=mesh(),rows=[];
+  for(let i=0;i<=72;i++){
+   const t=i/72,[x,z]=path(t),[ax,az]=path(Math.max(0,t-.003)),[bx,bz]=path(Math.min(1,t+.003));
+   const l=Math.hypot(bx-ax,bz-az)||1,ux=-(bz-az)/l,uz=(bx-ax)/l;
+   const r=width*(.87+.13*Math.cos(t*TAU*3))*Math.min(1,t*25,(1-t)*25);
+   rows.push(Array.from({length:5},(_,j)=>{
+    const v=(j-2)/2,at=surface(x+ux*r*v,z+uz*r*v);
+    return [[at.x,at.y+.005+.018*(1-v*v)*Math.min(1,t*25,(1-t)*25),at.z],at.n];
+   }));
+  }
+  for(let i=0;i<72;i++)for(let j=0;j<4;j++){
+   const [a,na]=rows[i][j],[b,nb]=rows[i][j+1],[c,nc]=rows[i+1][j+1],[d,nd]=rows[i+1][j];
+   m.triangle(a,b,c,[na,nb,nc]);m.triangle(a,c,d,[na,nc,nd]);
+  }
+  return new Float32Array(m.a);
+ }
+ function finish(keys,i,doses={},surface,dimensions,newRecipe=false,memo=null,group=null){
   const [sx,sz]=dimensions;
   for(const key of keys){
    const c=dressColors[key];if(!c)continue;
    const extra=Math.log2(doses[key]||1),bulk=1+Math.min(1,extra*.19);
    if(key==="mayo"||key==="sauce"||key==="mustard"||newRecipe&&(key==="cheese"||key==="mentaiko")){
-    const mayo=key==="mayo",shift=key==="sauce"?-.13:key==="mustard"?.20:key==="cheese"?.25:key==="mentaiko"?-.22:.035;
-    drawSauceTube("mayoCoat",t=>{
-     const x=(2*t-1)*.78*sx,z=(Math.sin(t*TAU*(mayo?2.35:1.95)+(mayo?0:1.72))*(mayo?.33:.265)+shift)*sz;
-     const at=surface(x,z),r=(mayo?.032:.026)*bulk*(.87+.13*Math.cos(t*TAU*3))*Math.min(1,t*33,(1-t)*33);
-     return [at.x+at.n[0]*r*.14,at.y+at.n[1]*r*.14,at.z+at.n[2]*r*.14,r];
-    },72,c,mayo?.59:.52);
+    const mayo=key==="mayo",shift=mayo?-.015:.31;
+    const path=t=>[(2*t-1)*.72*sx,(Math.sin(t*TAU*(mayo?2.15:1.95)+(mayo?0:1.72))*(mayo?.23:.20)+shift)*sz];
+    const dose=doses[key]||1,cache=memo?(memo.ribbons??=new Map()):null,prior=cache?.get(key);
+    const data=prior?.dose===dose?prior.data:attachedRibbon(path,memo?.local||surface,(mayo?.044:.041)*bulk);
+    if(cache&&prior?.dose!==dose)cache.set(key,{dose,data});
+    gl.bindBuffer(gl.ARRAY_BUFFER,ms.mayoCoat[0]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    ms.mayoCoat[1]=data.length/6;current="";
+    draw("mayoCoat",group?group[12]:0,group?group[13]:0,group?group[14]:0,1,1,1,c,mayo?.59:.52);
    }else for(let j=0;j<Math.min(19,7+Math.floor(extra*3));j++){
-    const a=j*2.4+i,reach=.20+.56*Math.sqrt((j+.5)/19),at=surface(Math.cos(a)*reach*sx,Math.sin(a)*reach*sz);
+    const a=j*2.4+i,reach=.18+.48*Math.sqrt((j+.5)/19),at=surface(Math.cos(a)*reach*sx,Math.sin(a)*reach*sz);
     const bead=key==="mentaiko"||key==="sesame",thin=key==="nori"||bead;
-    draw(bead?"ball":newRecipe&&key==="bonito"?"foldedFlake":"chip",0,0,0,thin?.051:.091,thin?.029:.042,key==="cheese"?.075:.056,c.map((v,i)=>v*(.88+(j%4)*.055)+(i===0?.018:0)),.18,0,j,.02,{group:immersion(at,.008)});
+    draw(bead?"ball":newRecipe&&key==="bonito"?"foldedFlake":"chip",0,0,0,thin?.045:.075,thin?.019:.024,key==="cheese"?.065:.048,c.map((v,i)=>v*(.88+(j%4)*.055)+(i===0?.018:0)),.18,0,j,.02,{group:immersion(at,.009)});
    }
   }
  }
@@ -1766,14 +1785,6 @@ for(let i=0;i<8;i++){
    b.style.left=Math.max(bw/2+1,Math.min(w-bw/2-1,u))+"px";b.style.top=Math.max(bh/2+1,Math.min(h-bh/2-1,v))+"px";
    b.style.setProperty("--hot-w",bw+"px");b.style.setProperty("--hot-h",bh+"px");
   }
-  for(const [i,k] of pantry.entries()){
-   if(k==="sesame"&&stage.dataset.sesame!=="true")continue;
-   const [x,z]=pantrySpot(i), mesh=palette[k].mesh, size=mesh==="cup"?.82:.73;
-   const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
-   const grip=-.923+base*size;
-   const lift=pickedSeason===k?liftAmount:0;
-   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip+.29*lift,z+.12*lift,size,(i<4?-.17:.11)*lift);});
-  }
   const bottleZ=1.03,oilX=7.68;
   withHit("[data-prop=oil]",()=>{if(!hasHand("oil"))bottle("oil",oilX,-.55,bottleZ,1.42,.08);});
   withHit("[data-prop=batter]",()=>{if(!hasHand("batter")&&(!liquid?.state.tilt||liquid.state.tilt<.10))bottle("batter",...batterDock,1.29);});
@@ -1886,7 +1897,7 @@ for(let i=0;i<8;i++){
     // Reuse the translation-free hull but bind its points to the current ball on every draw.
     const surface=(dx,dz)=>{const at=memo.local(dx,dz);return {x:at.x+group[12],y:at.y+group[13],z:at.z+group[14],n:at.n};};
     if(!dragging)toppingTargets.set(i,surface);
-    finish(p.dress||[],(p.seed||0)*6.283185307179586,p.dressCount,surface,[sx,sz],Boolean(pan.plated));
+    finish(p.dress||[],(p.seed||0)*6.283185307179586,p.dressCount,surface,[sx,sz],Boolean(pan.plated),memo,group);
    }
   }
   // Camera-readable scoop/pour arc. No seasoning is generated on the pan.
@@ -1958,13 +1969,9 @@ for(let i=0;i<8;i++){
    // Draw the fascia once before held food and tools; they occlude it naturally.
    paintFascia();
    for(const model of heldFoodModels)model();
-   if(heldModels.length){
-    const forkEntry=entry=>entry.hand&&forkLike(entry.hand.kind);
-    for(const entry of heldModels)if(forkEntry(entry))entry.model("contact");
-    gl.clear(gl.DEPTH_BUFFER_BIT);
-    for(const entry of heldModels)if(!forkEntry(entry))entry.model("contact");
-    for(const entry of heldModels)entry.model("body");
-   }
+   // Keep fork contact depth-tested against the pan before foreground passes.
+   const forkEntry=entry=>entry.hand&&forkLike(entry.hand.kind);
+   for(const entry of heldModels)if(forkEntry(entry))entry.model("contact");
   const carryIndex=Number(stage.dataset.deliverySlot),carryFood=pan.plated?.[carryIndex];
   if(carryFood&&Number.isInteger(carryIndex)&&stage.dataset.deliveryX!=null&&stage.dataset.deliveryY!=null){
    const r=window.MarubiView.rect(stage),[x,z]=window.Takoyaki.trayPosition(carryIndex);
@@ -1979,6 +1986,22 @@ for(let i=0;i<8;i++){
     canvas.dataset.carriedPlate="true";
    }
   }else delete canvas.dataset.carriedPlate;
+  // A screen-space carried ball cannot write meaningful scene depth. Restore
+  // the pantry's foreground visibility without changing its coordinates or hit areas.
+  if(canvas.dataset.carriedPlate==="true")gl.clear(gl.DEPTH_BUFFER_BIT);
+  for(const [i,k] of pantry.entries()){
+   if(k==="sesame"&&stage.dataset.sesame!=="true")continue;
+   const [x,z]=pantrySpot(i), mesh=palette[k].mesh, size=mesh==="cup"?.82:.73;
+   const base=mesh==="cup"?.397:mesh==="spiceJar"?.53:.594;
+   const grip=-.923+base*size;
+   const lift=pickedSeason===k?liftAmount:0;
+   withHit("[data-prop="+k+"]",()=>{if(hand?.kind!==k&&liftedSeasoning!==k)bottle(k,x,grip+.29*lift,z+.12*lift,size,(i<4?-.17:.11)*lift);});
+  }
+   if(heldModels.length){
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    for(const entry of heldModels)if(!forkEntry(entry))entry.model("contact");
+    for(const entry of heldModels)entry.model("body");
+   }
   // Render the selected seasoning container last; keep internal depth testing for the model.
   if(foregroundSeasoning){gl.clear(gl.DEPTH_BUFFER_BIT);foregroundSeasoning();}
   frames++;canvas.dataset.frames=frames;canvas.dataset.drawCalls=draws;canvas.dataset.spillPatches=spills;return true;

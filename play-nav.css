@@ -686,3 +686,17 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 }
 .game-only #profileDialog .appearance>.audio-switches>#graphicsQuality[data-quality=medium]{background:linear-gradient(163deg,#e1f0fb,#98c3d8 37%,#6c9db7 49%,#b0d6e7 57%,#8ebed6);border-color:#cce9fa;color:#142d3c}
 .game-only #profileDialog .appearance>.audio-switches>#graphicsQuality[data-quality=low]{background:linear-gradient(163deg,#e2faed,#b1e3c9 37%,#7fbba0 49%,#b4e4cc 57%,#b1e3c9);border-color:#d3f8e3;color:#173b2d}
+
+/* Gameplay-only HUD scale: no change to the food, anchor or drag coordinates. */
+.game-only .plated-info{gap:calc(4px * var(--hud-user-scale,1));max-width:min(calc(220px * var(--hud-user-scale,1)),70%);padding:calc(6px * var(--hud-user-scale,1)) calc(9px * var(--hud-user-scale,1));border-radius:calc(9px * var(--hud-user-scale,1));font-size:calc(.78rem * var(--hud-user-scale,1))}
+.game-only .plated-info strong{gap:calc(5px * var(--hud-user-scale,1));font-size:calc(.9rem * var(--hud-user-scale,1))}
+.game-only .plated-info .recipe-icon{width:calc(18px * var(--hud-user-scale,1));height:calc(18px * var(--hud-user-scale,1));font-size:calc(18px * var(--hud-user-scale,1))}
+.game-only .drag-lesson path:is(.drag-track,.drag-arrow){stroke-width:calc(2.5px * var(--hud-user-scale,1))}
+.game-only .drag-lesson .drag-track{stroke-dasharray:calc(5px * var(--hud-user-scale,1)) calc(6px * var(--hud-user-scale,1))}
+.game-only .drag-lesson .drag-gesture-icon{transform:scale(var(--hud-user-scale,1));transform-origin:0 0}
+.game-only .drag-lesson span{font-size:calc(15px * var(--hud-user-scale,1));border-radius:calc(10px * var(--hud-user-scale,1));max-width:calc(100% - 16px);white-space:normal;text-align:center}
+.game-only .drag-lesson span[hidden]{display:none!important}
+
+/* Keep 2D garnish inside the ball; WebGL uses only its real surface mesh. */
+.game-only .serving .ball{overflow:hidden}
+.game-only .webgl3d .serving .dress{display:none!important}

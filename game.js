@@ -522,7 +522,7 @@ const tintCanvas=document.createElement("canvas");
  v.plate.dataset.occupied=String(Boolean(food));
  if(food){colors(v.servedBall,Math.max(...food.heat)*.78+Math.min(...food.heat)*.22,false,Math.max(0,...(food.sustainedChar||[])));contactCSS(v.servedBall,food);}
  const recipe=food?.dress.join(",")??"";
- if(v.plate.dataset.dress!==recipe){v.plate.dataset.dress=recipe;v.plate.querySelectorAll(".dress").forEach(x=>x.remove());for(const d of food?.dress||[]){const mark=document.createElement("span");mark.className="dress "+d;v.plate.append(mark);}}
+ if(v.plate.dataset.dress!==recipe){v.plate.dataset.dress=recipe;v.plate.querySelectorAll(".dress").forEach(x=>x.remove());for(const d of food?.dress||[]){const mark=document.createElement("span");mark.className="dress "+d;v.servedBall.append(mark);}}
  });
  const board=Math.round(pan.reduce((v,p)=>v+p.tempPlate,0)/pan.length);$("panIndicator").textContent=board+"°C";$("heatPreheat").dataset.ready=String(board>=PREHEAT-5);$("thermalValue").textContent=board+"°C";fallbackFascia();
  alignOrderCard();
@@ -1199,7 +1199,7 @@ function hoverDrag(d,x,y){
 // Guidance is visual only: it never captures input or applies tools.
 const dragGuide=document.createElement("div");
 dragGuide.className="drag-lesson";dragGuide.hidden=true;dragGuide.setAttribute("aria-hidden","true");
-dragGuide.innerHTML='<svg aria-hidden="true"><path class="drag-track"/><path class="drag-arrow"/><g class="drag-gesture"><circle r="16" fill="currentColor" opacity=".20"/><path d="M-4 7V-5a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-2 7-7 7h-2c-2 0-4-2-6-5l-2-4a2 2 0 0 1 3-2z" fill="currentColor"/></g></svg><span></span><span class="drag-trash-label" hidden>垃圾桶</span><span class="drag-reheat-label" hidden>放回鍋內</span>';
+dragGuide.innerHTML='<svg aria-hidden="true"><path class="drag-track"/><path class="drag-arrow"/><g class="drag-gesture"><g class="drag-gesture-icon"><circle r="16" fill="currentColor" opacity=".20"/><path d="M-4 7V-5a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-2 7-7 7h-2c-2 0-4-2-6-5l-2-4a2 2 0 0 1 3-2z" fill="currentColor"/></g></g></svg><span></span><span class="drag-trash-label" hidden>垃圾桶</span><span class="drag-reheat-label" hidden>放回鍋內</span>';
 document.body.append(dragGuide);
 let guideMotion=null,guideTimer=0,guidePinned=null;
 function hideDragGuide(){
@@ -1208,7 +1208,7 @@ function hideDragGuide(){
 function showDragGuide(e,spec,anchor=null){
  hideDragGuide();
  if(anchor){guidePinned={spec,anchor};dragGuide.dataset.persistent="true";}
- const panBox=window.MarubiView.rect(stage.querySelector(".pan")),stageBox=window.MarubiView.rect(stage);
+ const panBox=window.MarubiView.rect(stage.querySelector(".pan")),stageBox=window.MarubiView.rect(stage),uiScale=(Number(document.body.dataset.hudScale)||100)/100;
  const a=[window.MarubiView.x(e),window.MarubiView.y(e)], raw=kitchen?.projectPanPoint(0,0);
  const end=raw||[panBox.left+panBox.width/2,panBox.top+panBox.height*.46];
  const center=el=>{const q=window.MarubiView.rect(el);return [q.left+q.width/2,q.top+q.height/2];};
@@ -1224,9 +1224,9 @@ function showDragGuide(e,spec,anchor=null){
   const [tx,ty]=to, dx=tx-from[0],dy=ty-from[1],len=Math.hypot(dx,dy)||1;
   const bend=Math.min(60,Math.max(15,len*.21)), side=dx<0?-1:1;
   const cx=from[0]+dx*.51+dy/len*bend*side,cy=from[1]+dy*.51-dx/len*bend*side;
-  const tangent=Math.hypot(tx-cx,ty-cy)||1,ux=(tx-cx)/tangent,uy=(ty-cy)/tangent,wing=10;
+  const tangent=Math.hypot(tx-cx,ty-cy)||1,ux=(tx-cx)/tangent,uy=(ty-cy)/tangent,wing=10*uiScale,inner=4*uiScale,sideWing=3*uiScale;
   const point=t=>{const q=1-t;return [q*q*from[0]+2*q*t*cx+t*t*tx,q*q*from[1]+2*q*t*cy+t*t*ty];};
-  return {point,line:`M ${from.join(" ")} Q ${cx} ${cy} ${tx} ${ty}`,arrow:`M ${tx-ux*wing+uy*wing*.68} ${ty-uy*wing-ux*wing*.68} Q ${tx-ux*4+uy*3} ${ty-uy*4-ux*3} ${tx} ${ty} Q ${tx-ux*4-uy*3} ${ty-uy*4+ux*3} ${tx-ux*wing-uy*wing*.68} ${ty-uy*wing+ux*wing*.68}`};
+  return {point,line:`M ${from.join(" ")} Q ${cx} ${cy} ${tx} ${ty}`,arrow:`M ${tx-ux*wing+uy*wing*.68} ${ty-uy*wing-ux*wing*.68} Q ${tx-ux*inner+uy*sideWing} ${ty-uy*inner-ux*sideWing} ${tx} ${ty} Q ${tx-ux*inner-uy*sideWing} ${ty-uy*inner+ux*sideWing} ${tx-ux*wing-uy*wing*.68} ${ty-uy*wing+ux*wing*.68}`};
  }
  const branches=[[a,bEnd],...(delivery?[[a,trash],[a,reheat]]:transfer?[[bEnd,trash]]:[])];
  const paths=branches.map(([from,to])=>geometry(from,to));
@@ -1236,7 +1236,7 @@ function showDragGuide(e,spec,anchor=null){
  const label=dragGuide.querySelector("span");
  const hint={oil:"拖曳刷頭抹油",batter:"拖曳倒入麵糊",turn:"拖曳叉尖翻面",transfer:"裝盤叉：先挑起，再裝盤或丟棄",clean:"拖曳刀頭清理鍋面"};
  label.textContent=delivery?(card?"交付客人":"營業時可交付客人"):hint[spec.kind]||"按住並拖移";dragGuide.hidden=false;
- function position(el,x,y){const half=el.offsetWidth/2;el.style.left=Math.min(window.MarubiView.w()-half-8,Math.max(half+8,x))+"px";el.style.top=Math.min(window.MarubiView.h()-38,Math.max(8,y))+"px";}
+ function position(el,x,y){const half=el.offsetWidth/2;el.style.left=Math.min(window.MarubiView.w()-half-8,Math.max(half+8,x))+"px";el.style.top=Math.min(window.MarubiView.h()-el.offsetHeight-8,Math.max(8,y))+"px";}
  position(label,delivery?bEnd[0]:(a[0]+bEnd[0])*.5,delivery?bEnd[1]+22:(a[1]+bEnd[1])*.5+18);
  const binLabel=dragGuide.querySelector(".drag-trash-label");
  binLabel.hidden=branches.length<2;if(!binLabel.hidden)position(binLabel,trash[0],trash[1]+18);
