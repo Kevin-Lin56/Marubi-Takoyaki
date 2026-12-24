@@ -804,3 +804,29 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 @keyframes scoreTrayApproach{from{transform:scale(.65)}to{transform:scale(.93)}}
 @keyframes scoreTraySweep{0%,100%{transform:scale(.93) translateX(0)}25%{transform:scale(.93) translateX(-3%)}75%{transform:scale(.93) translateX(3%)}}
 @media(prefers-reduced-motion:reduce){.game-only #result #scoreCloseupFallback .score-closeup-plate{animation:none;transform:scale(.93)}}
+
+/* v2.5.11: smaller score window, consistent two-column rhythm and clear action states. */
+.game-only #result:modal{width:700px;border-radius:16px}
+.game-only #result .score-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px;align-items:center}
+.game-only #result #scoreCloseup{gap:7px;padding:9px}
+.game-only #result .score-layout .summary-card{display:grid;gap:7px;padding:0;align-content:start;min-width:0;font-size:14px;line-height:1.28;font-weight:700}
+.game-only #result .summary-card .kicker{font-size:10px;letter-spacing:.12em;margin:0}
+.game-only #result .summary-card h2{font-size:18px;line-height:1.2;margin:0}
+.game-only #result .summary-card #scoreMeter{height:11px;margin:0;width:100%}
+.game-only #result .summary-card .points{display:flex;align-items:baseline;gap:4px;line-height:1;margin:0}
+.game-only #result .summary-card .points b{font-size:40px}
+.game-only #result .summary-card .points small{font-size:14px}
+.game-only #result .score-average{margin:0;text-align:left;font-size:14px}
+.game-only #result .score-counts{margin:0;gap:7px}
+.game-only #result .score-counts p{margin:0;padding:6px 3px;font-size:12px}
+.game-only #result .score-counts strong{font-size:16px;margin-top:2px}
+.game-only #result #feedback{margin:0;font-size:12px;line-height:1.35}
+.game-only #result #breakdown{display:grid;gap:3px;margin:0;padding-inline-start:16px;font-size:12px;line-height:1.3}
+.game-only #result .score-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.game-only #result .score-actions button{display:flex;justify-content:center;align-items:center;width:100%;min-width:0;min-height:34px;margin:0;padding:5px 6px;font-size:14px;font-weight:800;border-radius:9px;white-space:nowrap}
+.icon-kitchen.game-only .scene-ui #finishQuick{font-weight:800}
+.icon-kitchen.game-only .scene-ui #finishQuick[data-action="score"]:not(:disabled){
+ background:linear-gradient(174deg,#dcf7bd 0%,#8dd17c 28%,#4c994b 48%,#34763a 50%,#72b961 56%,#b8e79c 100%);
+ color:#10371c;border-color:#e5ffd6;
+ box-shadow:inset 0 1px 1px #f4ffdf,inset 0 -2px 2px #244d28a8,0 2px 5px #0d0a0fb0;text-shadow:0 1px #d9f5c070;
+}

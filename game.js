@@ -1781,7 +1781,7 @@ const noticeSource=$("stallNotice");
 orderObserver.observe(stage);orderObserver.observe(stage.querySelector(".service-hud"));
 setHeat(DEFAULT_HEAT);setTool("none");paint();requestAnimationFrame(loop);
 const quick=$("finishQuick");
-const setQuick=()=>{const remake=finished&&!stall.playing();quick.hidden=Boolean(stall.playing());quick.textContent=remake?"重新製作":"交付評分";quick.setAttribute("aria-label",quick.textContent);quick.disabled=remake?$("result").open:$("finish").disabled;};
+const setQuick=()=>{const remake=finished&&!stall.playing();quick.hidden=Boolean(stall.playing());quick.textContent=remake?"重新製作":"交付評分";quick.dataset.action=remake?"remake":"score";quick.setAttribute("aria-label",quick.textContent);quick.disabled=remake?$("result").open:$("finish").disabled;};
 new MutationObserver(setQuick).observe($("finish"),{attributes:true,attributeFilter:["disabled"]});setQuick();
 
 quick.addEventListener("click",()=>{if(finished&&!stall.playing()&&!$("result").open){restart();setQuick();}else $("finish").click();});
