@@ -671,7 +671,7 @@ function mergeRefill(p,amount){
  p.refilled=Math.max(0,p.refilled-take);
  // A sufficiently formed shell traps part of the fresh batter, the rest can spill.
  const next=p.batter+take, limit=1.34;
- p.batter=Math.min(limit,next);p.overflow+=Math.max(0,next-limit);
+ p.batter=Math.min(limit,next);addOverflow(p,Math.max(0,next-limit));
 }
 function heatTick(pan,level,dt,stable){
  if(!pan.length)return;
@@ -804,6 +804,12 @@ function turnDragged(p,dx,dy,width,frame){
  p.visualOrientation=p.orientation;
  return true;
 }
+function addOverflow(p,amount){
+ if(!(amount>0))return;
+ const before=p.overflow||0;
+ p.filmBrown=(p.filmBrown||0)*before/(before+amount);
+ p.overflow=before+amount;
+}
 function deposit(p,amount,impact=null){
  if(p.served||!Number.isFinite(amount)||amount<=0)return 0;
  if(p.half||p.turns){
@@ -812,7 +818,7 @@ function deposit(p,amount,impact=null){
   const pocket=p.half?.63:.46;
   const retained=Math.max(0,Math.min(delivered,pocket-(p.refilled||0)));
   coolIron(p,delivered);blendFresh(p,p.batter+(p.refilled||0),retained,1-p.side);
-  p.refilled=(p.refilled||0)+retained;p.overflow+=delivered-retained;
+  p.refilled=(p.refilled||0)+retained;addOverflow(p,delivered-retained);
   if(retained>0&&impact!==false){
     // Material-local contact, not the same painted cap for every pour.
     // A pour into the exposed cavity still retains volume but does not paint the ball.
@@ -830,7 +836,7 @@ function deposit(p,amount,impact=null){
  const before=p.batter+p.overflow;
  const delivered=Math.max(0,Math.min(amount,2.2-before));
  const retained=Math.max(0,Math.min(delivered,1.05-p.batter));
- blendFresh(p,p.batter,retained,1);p.batter+=retained;p.overflow+=delivered-retained;
+ blendFresh(p,p.batter,retained,1);p.batter+=retained;addOverflow(p,delivered-retained);
  coolIron(p,delivered);return delivered;
 }
 function coolIron(p,volume){
@@ -1230,6 +1236,10 @@ function createPour(random=Math.random,onImpact){
    if(s.k==="batter"){
     const iron=pan[s.j]?.tempPlate||ambient;
     s.gel=clamp((s.gel||0)+d*.21*clamp((iron-59)/45,0,1),0,1);
+     // Each thin packet starts raw, even on a previously cooked iron region.
+     if(!s.well){const intensity=Math.pow(Math.max(0,(iron-atHeat(105))/(atHeat(204)-atHeat(105))),1.33),limit=.59+scorchPower(iron)*.31;
+      s.brown=Math.max(s.brown||0,Math.min(limit,(s.brown||0)+d*.072*intensity*clamp((s.gel-.16)/.52,0,1)));}
+
    }
   }
   rewetOverflow(pan,d);
