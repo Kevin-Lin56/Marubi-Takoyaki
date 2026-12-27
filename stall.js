@@ -200,7 +200,13 @@ function deliverPieceV2(s,id,p,rng=Math.random){
  return n?{ok:true,done:false,order:o,plates:[p],flavor,left:n}:finishV2(s,o,[p],rng);
 }
 const v2=Object.freeze({recipes:v2Recipes,durations,spawn:spawnV2,start:startV2,stop:stopV2,tick:tickV2,flavor:flavorV2,cookingState:deliveryCookingState,match:matchV2,deliver:deliverV2,remaining:remainingV2,deliverPiece:deliverPieceV2});
-const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+function initialGuestGrant(profile){
+ const safe=profile&&typeof profile==="object"&&!Array.isArray(profile)?profile:{};
+ if(safe.adminCoinGranted===true)return {...safe,adminCoinGranted:true};
+ const money=Number(safe.money);
+ return {...safe,money:Math.min(1e9,Math.max(0,Math.floor(Number.isFinite(money)?money:0))+5000),adminCoinGranted:true,adminCoinNoticePending:true};
+}
+const api={initialGuestGrant,guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftDuration,init,start,tick,cut,serve,assess,buy,v2};root.MarubiStall=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(globalThis);
 
 "use strict";
@@ -208,6 +214,7 @@ const api={guestStyle,guestAccessories,faces,outfits,recipes,upgrades,veg,shiftD
 root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered,setStatus,sfx,button}){
  const api=root.MarubiStall,skins=root.MarubiSkins||(typeof module!=="undefined"?require("./skins.js"):null),V=api.v2,$=id=>document.getElementById(id),tray=getPlated||(()=>getPan().filter(p=>p.served));
  let saved={};try{saved=JSON.parse(stored("counter","{}"))}catch{}
+ saved=api.initialGuestGrant(saved);
  const state=api.init(saved);let mode="rest",selected=0,key="",elapsed=0,paused=false;const orderFields=new WeakMap(), stage=$("stage");
  let reactionTimer=0, reactedAvatar=null;
  function clearReaction(){
@@ -233,7 +240,13 @@ root.createStallUI=function({stored,persist,onReset,getPan,getPlated,onDelivered
   }
   reactionTimer=setTimeout(clearReaction,1450);
  }
- const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day,cosmetics:state.cosmetics}));
+ let pendingCoinNotice=saved.adminCoinNoticePending===true;
+ const save=()=>persist("counter",JSON.stringify({money:state.money,upgrades:state.upgrades,day:state.day,cosmetics:state.cosmetics,adminCoinGranted:true,adminCoinNoticePending:pendingCoinNotice}));
+ save();
+ if(pendingCoinNotice){
+  root.MarubiGuestCoinNoticePending=true;
+  root.MarubiGuestCoinAcknowledged=()=>{pendingCoinNotice=false;root.MarubiGuestCoinNoticePending=false;save();};
+ }
  const note=text=>{$("stallNotice").textContent=text};
   let deliveryToastTimer=0;
   function clearDeliveryToast(){

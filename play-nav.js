@@ -1,4 +1,28 @@
 "use strict";
+
+(()=>{
+  const box=document.getElementById("adminCoinDialog"), ok=document.getElementById("adminCoinConfirm");
+  if(!box||!ok)return;
+  let pending=null,timer=0;
+  function showWhenReady(){
+   timer=0;
+   if(!pending||box.open)return;
+   if(document.hidden||document.querySelector("dialog[open]")||document.querySelector(".app")?.inert){
+    timer=setTimeout(showWhenReady,350);return;
+   }
+   box.showModal();
+  }
+  window.MarubiShowCoinNotice=done=>{
+   if(pending||box.open)return;
+   pending=typeof done==="function"?done:()=>{};
+   clearTimeout(timer);timer=setTimeout(showWhenReady,650);
+  };
+  ok.onclick=()=>box.close();
+  box.addEventListener("cancel",e=>{e.preventDefault();box.close();});
+  box.addEventListener("close",()=>{const done=pending;pending=null;if(done)void Promise.resolve(done()).catch(()=>{});});
+  if(window.MarubiGuestCoinNoticePending)window.MarubiShowCoinNotice(window.MarubiGuestCoinAcknowledged);
+})();
+
 (()=>{
  const byId=id=>document.getElementById(id);
  const member=location.pathname.startsWith("/game/");
