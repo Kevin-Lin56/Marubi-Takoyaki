@@ -540,7 +540,7 @@ const tintCanvas=document.createElement("canvas");
  const mold=window.Takoyaki.wellBatterSurface(p);
  b.dataset.moldFull=String(Boolean(mold?.full));
  if(mold)b.style.setProperty("--mold-fill",Math.min(1,mold.radius/window.Takoyaki.WELL.radius).toFixed(4));
- if(p.batter){const visible=10*window.Takoyaki.surfaceToast(p);colors(v.ball,visible,!p.turns&&!p.lifted,p.sustainedChar?.[p.turns?1-p.side:p.side]||0);contactCSS(v.ball,p);v.ball.classList.toggle("filled",Boolean(p.fill.octo&&!p.turns));v.ball.style.setProperty("--amount",Math.min(1.12,.58+p.batter*.45));v.ball.style.setProperty("--up",p.turns||p.lifted?"-7%":"1%");v.ball.style.setProperty("--roundness",(39+11*(p.roundness||0))+"%");b.dataset.roundness=(p.roundness||0).toFixed(3);}
+ if(p.batter){const visible=10*window.Takoyaki.surfaceToast(p);colors(v.ball,visible,!p.turns&&!p.lifted,p.sustainedChar?.[p.turns?1-p.side:p.side]||0);contactCSS(v.ball,p);v.ball.classList.toggle("filled",Boolean(p.fill.octo&&!p.turns));v.ball.style.setProperty("--amount",((mold?mold.radius:window.Takoyaki.formedDoughRadius(p.batter))/window.Takoyaki.WELL.radius)*(.98/.86));v.ball.style.setProperty("--up",p.turns||p.lifted?"-7%":"1%");v.ball.style.setProperty("--roundness",(39+11*(p.roundness||0))+"%");b.dataset.roundness=(p.roundness||0).toFixed(3);}
  const food=pan.plated[i];
  v.servedBall.hidden=!food;
  v.plate.disabled=finished;

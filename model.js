@@ -412,6 +412,17 @@ function removeCarried(pan){
  clearCarry(pan);return i;
 }
 
+// Formed volume follows retained batter. Filling a well defines the exact nominal ball radius.
+function formedDoughRadius(mass){
+ const retained=clamp(Number.isFinite(mass)?mass:0,0,1.34);
+ return Math.max(.025,WELL.radius*Math.cbrt(retained/1.05));
+}
+function seatedDoughCenter(radius,y){
+ // Keep the lowest point inside the concave mold, and an overfilled ball above its lip.
+ const rest=WELL.lip-WELL.depth+radius;
+ const lip=radius>WELL.radius?WELL.lip+Math.sqrt(radius*radius-WELL.radius*WELL.radius):-Infinity;
+ return Math.max(y,rest,lip);
+}
 // Cooked dough and ingredients share the same local pose, including when the shell is half open.
 function doughPose(p){
  const fill=Math.min(p.batter,1.05),form=p.form||0,gel=p.gel||0,amount=Math.max(0,fill/1.05),roundness=p.roundness||0;
@@ -423,19 +434,17 @@ function doughPose(p){
  const orientation=p.visualOrientation||p.orientation||fromSpin(p.spin);
  // A genuinely formed ball keeps the same three-axis proportions as it rotates.
  // The cubic root scales volume with the deposited batter, not the turning angle.
- const radius=Math.max(.025,.785*Math.cbrt(Math.min(1.34,Math.max(0,p.batter))/1.05)*(1-.025*gel));
- const variation=.013*Math.sin(p.seed*8);
+ const radius=formedDoughRadius(p.batter);
  if(p.turns){
-  const scale=[radius*(1+variation),radius,radius/(1+variation)];
-  return {fill,form,gel,roundness,open:0,skinRadius:1,y:y+.26*(radius-height),z:0,scale,orientation};
+  const scale=[radius,radius,radius];
+  return {fill,form,gel,roundness,open:0,skinRadius:1,y:seatedDoughCenter(radius,y+.26*(radius-height)),z:0,scale,orientation};
  }
  if(p.half||p.lifted){
   // A lifted half-shell has the same volume envelope as the final ball.
   // No large well-radius shell or floating center before the first face crossing.
-  const shell=radius*1.045;
   const closedHeight=Math.max(naturalHeight,size*(.76+.19*roundness)*Math.sqrt(amount));
   const seated=pool-.077+(.40-pool)*form+gel*.025+.28*(closedHeight-naturalHeight)+.26*(radius-closedHeight);
-  return {fill,form,gel,roundness,open:p.half?1:0,skinRadius:.98,y:seated+.035,z:-.04*amount,scale:[shell,radius*.99,radius*1.03],orientation};
+  return {fill,form,gel,roundness,open:p.half?1:0,skinRadius:1,y:seatedDoughCenter(radius,seated)+.035,z:0,scale:[radius,radius,radius],orientation};
  }
  return {fill,form,gel,roundness,open:0,skinRadius:1,y,z:0,scale:[size,naturalHeight,size*(1+.09*Math.sin(p.seed*8))],orientation};
 }
@@ -1549,7 +1558,7 @@ function cleanPanAt(pan,flow,solids,x,z,dx=0,dz=0,foot=null){
  remove(flow.state.drops,a=>a.y<=.28&&near(a));
  return changed;
 }
-const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,spillSheet,joinedBatterSurface,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,SURFACE_COOKING,surfaceCooking,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
+const core={TRAY,trayPosition,traySlot,discardCarried,FASCIA,fasciaLayout,PAN_X,PAN_Z,PAN_CZ,PAN_FRONT,PAN_BACK,TOOL_EDGE,panWorkArea,OIL_W,OIL_H,IRON_RIM,rimSurface,slopeAt,scorchPower,WELL,wellFloor,wellFill,wellBatterSurface,wellPools,spillProfile,spillProfiles,spillRibbon,spillSheet,joinedBatterSurface,recordSpill,SCRAPER_RADIUS,cleanPanAt,toolSurface,contactSupport,BRUSH_SPREAD,TOOL_PLANE_Y,toolTouchesPan,needleTip,needleImpact,skewerContact,skewerDragContact,skewerTap,CHAR_HEAT,SMOKE_SECONDS,smoking,DEFAULT_HEAT,setpointHeat,dragRoll,dragOrientation,cameraRollFrame,rotateQ,fromSpin,blendOrientation,turnDragged,formedDoughRadius,doughPose,doughSurface,doughFoodOffset,foodBatterContact,foodVisibleOffset,foodBatterSeat,foodSeatOffset,doughRotate,createBodies,ingredients,materials,panLanding,panContains,contactWidth,contactHeight,SURFACE_COOKING,surfaceCooking,newPan,liftForTray,liftFromTray,returnCarriedToWell,cancelTrayLift,placeOnTray,step,apply,dressConflict,score,surfaceToast,panSizzle,turn360,canTurn,deposit,createPour,position,ambient,MAX_HEAT,PREHEAT,targetHeat};
 if(typeof module!=="undefined"&&module.exports)module.exports=core;
 root.Takoyaki=core;
 })(globalThis);

@@ -1938,10 +1938,10 @@ for(let i=0;i<8;i++){
     // Render a full-thickness half shell. Keep the collision/heat pose intact,
     // and interpolate toward the original closed pose independently of seam state.
     const closed=morph>.001?window.Takoyaki.doughPose({...visual,half:false,seam:0,turns:Math.max(1,p.turns||0)}):pose;
-    const [sx,sy,sz]=closed.scale,halfRadius=sy*1.045;
-    const targetX=mix(sx,halfRadius,morph),targetY=mix(sy,sy*.99,morph),targetZ=mix(sz,sy*1.03,morph);
-    // Flat waterline curls inward while lifting, rather than enlarging to the
-    // diameter of the raw disk and collapsing into the ball on the next turn.
+    const [sx,sy,sz]=closed.scale,halfRadius=sy;
+    const targetX=sx,targetY=sy,targetZ=sz;
+    // Lift from the true waterline into the volume-scaled ball; a full well and
+    // its formed ball share the same diameter, including the half/closed transition.
     const curl=1-(1-lift)*(1-lift);
     const size=mix(initial?.radius??targetX,targetX,curl),height=mix(.055,targetY,lift),depth=mix(initial?.radius??targetZ,targetZ,curl);
     const targetYPos=closed.y+.035*morph,y=mix((initial?.y??targetYPos)+.012,targetYPos,lift);
