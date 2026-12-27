@@ -868,13 +868,16 @@ function score(pan){
  const pieces=plates.map(p=>{
   const c=surfaceCooking(p),qualified=c.cooked&&!c.burnt;
   const gold=clamp(c.gold-c.brown,0,1);
-  const heat=gold*40*(qualified?1:.30);
-  const form=(clamp(1-Math.abs(.87-p.batter)/.86,0,1)*.55+(p.turns?.45:0))*24;
-  // Four recognized ingredients, each worth four points; octopus 1–2 portions is optimal.
-  const fill=p.fill||{},octo=Number(fill.octo)||0;
-  const filling=(octo>=1&&octo<=2?4:octo>2?2:0)+ingredients.filter(k=>k!=="octo"&&Number(fill[k])>0).length*4;
+  const heat=gold*40*(qualified?1:.50);
+  // A full well holds 1.05 units; 90% retained earns all portion points.
+  const retained=Math.max(0,(Number(p.batter)||0)+(Number(p.refilled)||0));
+  const portion=clamp(retained/(1.05*.90),0,1);
+  const form=(portion*.55+(p.turns>0?.45:0))*24;
+  // Presence of each distinct filling, not quantity, earns four points.
+  const fill=p.fill||{};
+  const filling=ingredients.filter(k=>Number(fill[k])>0).length*4;
   const dress=Array.isArray(p.dress)?p.dress:[];
-  const garnish=clamp(.45+(p.oil?.22:0)+Math.min(dress.length,3)*.11-(p.early?.1:0),0,1)*12;
+  const garnish=(p.oil?6:0)+(dress.length>0?6:0);
   const rows=[heat,form,filling,garnish];
   return {rows,points:rows.reduce((a,b)=>a+b,0),qualified,gold,cooked:c.cooked,burnt:c.burnt};
  });
