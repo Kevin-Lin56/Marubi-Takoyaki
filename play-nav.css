@@ -714,7 +714,8 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 }
 
 /* v2.5.7: guide emphasis only; centered mobile entry reminder. */
-.game-only #opsBody b,.game-only #opsBody strong{color:#ff8585;font-weight:800}
+.game-only #opsBody b{color:#ffcf70;font-weight:800}
+.game-only #opsBody strong{color:#ff8585;font-weight:800}
 .game-only #phoneOrientationHint:modal{box-sizing:border-box;width:300px;max-width:300px;text-align:center}
 .game-only #phoneOrientationHint>h2,.game-only #phoneOrientationHint>p{text-align:center;margin:0 0 12px}
 .game-only #phoneOrientationHint>button{display:block;margin:0 auto;min-width:100px}
@@ -784,7 +785,8 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #profileDialog #scoreGuideBody{border-radius:10px;line-height:1.45;overflow-wrap:anywhere}
 .game-only #profileDialog #scoreGuideBody .cooking-steps{padding-inline-start:1.4em;margin:.4em 0}
 .game-only #profileDialog #scoreGuideBody .cooking-steps li{margin:.45em 0}
-.game-only #profileDialog #scoreGuideBody b,.game-only #profileDialog #scoreGuideBody strong{color:#ff8585;font-weight:800}
+.game-only #profileDialog #scoreGuideBody b{color:#ffcf70;font-weight:800}
+.game-only #profileDialog #scoreGuideBody strong{color:#ff8585;font-weight:800}
 .game-only #profileDialog #scoreGuideBody .score-guide-lead,.game-only #profileDialog #scoreGuideBody .guide-hint{margin:.55em 0;text-align:left}
 
 /* Mode confirmation follows the game's distinct metallic confirm / cancel colors. */
