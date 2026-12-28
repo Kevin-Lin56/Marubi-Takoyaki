@@ -151,6 +151,7 @@
    section.setAttribute("name","marubi-profile-sections");
    section.querySelector("summary").addEventListener("click",event=>{
      event.preventDefault();
+     if(section.id==="copyrightNotice" && event.detail>0 && !event.target.closest(".copyright-trigger"))return;
      const shouldOpen=!section.open;
      for(const other of profileSections)if(other!==section)other.open=false;
      section.open=shouldOpen;

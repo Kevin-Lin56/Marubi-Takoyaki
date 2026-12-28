@@ -888,29 +888,54 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .game-only #profileDialog .score-tools #scoreGuide{min-width:0;margin:0}
 .game-only #profileDialog .score-tools #scoreGuideBody{width:calc(200% + var(--profile-gap));max-width:none;box-sizing:border-box}
 .game-only #profileDialog #scoreHistoryOpen{box-sizing:border-box;width:100%;min-width:0;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);margin:0;padding:0 8px;border-radius:var(--profile-frame);font-size:.86rem;line-height:1.15;font-weight:800;display:grid;place-items:center;background:linear-gradient(163deg,#f2e4fb,#c8b0ee 38%,#987bc6 49%,#c9b3e9 57%,#af93de);border-color:#e6d3fa;color:#302347}
-.game-only #scoreHistoryDialog{width:min(440px,calc(100% - 22px));box-sizing:border-box;text-align:left}
-.game-only #scoreHistoryDialog h2{text-align:center;margin:0 0 10px}
-.game-only #scoreHistoryDialog .score-history-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 7px}
-.game-only #scoreHistoryDialog .score-history-summary div{display:grid;gap:3px;text-align:center;border:1px solid #9c805d;border-radius:9px;background:#201c29;padding:8px;color:#f4e6d6}
+.game-only #scoreHistoryBody h2{text-align:center;margin:0 0 10px}
+.game-only #scoreHistoryBody .score-history-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 7px}
+.game-only #scoreHistoryBody .score-history-summary div{display:grid;gap:3px;text-align:center;border:1px solid #9c805d;border-radius:9px;background:#201c29;padding:8px;color:#f4e6d6}
 .game-only #scoreHistoryBest{font-size:1.2rem;color:#ffcf70}
 .game-only #scoreHistoryCount{font-size:1.2rem;color:#9de3ea}
 .game-only #scoreHistoryStatus{color:#ffd6a0;text-align:center;line-height:1.4;font-size:.85rem;margin:7px 0}
 .game-only #scoreHistoryStatus:empty{display:none}
 .game-only #scoreHistoryList{display:grid;grid-auto-rows:max-content;align-content:start;gap:7px;margin:7px 0}
-.game-only #scoreHistoryDialog .score-history-card{width:100%;margin:0;box-sizing:border-box;border:1px solid #856e57;border-radius:9px;background:#241e2b;color:#fff6e7;overflow:hidden}
-.game-only #scoreHistoryDialog .score-history-card>summary{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:7px;background:linear-gradient(165deg,#3e394c,#26232f 50%,#393241);color:#fff7e7;cursor:pointer}
-.game-only #scoreHistoryDialog .score-history-card>summary>span{display:grid;gap:2px;min-width:0}
-.game-only #scoreHistoryDialog .score-history-card time{font-size:.76rem;color:#e6cfb3;text-align:right;overflow-wrap:anywhere}
-.game-only #scoreHistoryDialog .score-history-points{font-size:1rem;color:#ffcf70;font-weight:800}
-.game-only #scoreHistoryDialog .score-history-rank{color:#b5e9ee}
-.game-only #scoreHistoryDialog .score-history-details{padding:7px 10px;font-size:.88rem;line-height:1.45}
-.game-only #scoreHistoryDialog .score-history-details p{margin:0 0 4px}
-.game-only #scoreHistoryDialog .score-history-details ul{margin:4px 0 0;padding-left:1.3em}
-.game-only #scoreHistoryDialog .score-history-actions{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:7px}
-.game-only #scoreHistoryDialog .score-history-actions button:not([hidden]){flex:1;min-width:80px}
+.game-only #scoreHistoryBody .score-history-card{width:100%;margin:0;box-sizing:border-box;border:1px solid #856e57;border-radius:9px;background:#241e2b;color:#fff6e7;overflow:hidden}
+.game-only #scoreHistoryBody .score-history-card>summary{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:42px;padding:7px;background:linear-gradient(165deg,#3e394c,#26232f 50%,#393241);color:#fff7e7;cursor:pointer}
+.game-only #scoreHistoryBody .score-history-card>summary>span{display:grid;gap:2px;min-width:0}
+.game-only #scoreHistoryBody .score-history-card time{font-size:.76rem;color:#e6cfb3;text-align:right;overflow-wrap:anywhere}
+.game-only #scoreHistoryBody .score-history-points{font-size:1rem;color:#ffcf70;font-weight:800}
+.game-only #scoreHistoryBody .score-history-rank{color:#b5e9ee}
+.game-only #scoreHistoryBody .score-history-details{padding:7px 10px;font-size:.88rem;line-height:1.45}
+.game-only #scoreHistoryBody .score-history-details p{margin:0 0 4px}
+.game-only #scoreHistoryBody .score-history-details ul{margin:4px 0 0;padding-left:1.3em}
+.game-only #scoreHistoryBody .score-history-actions{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:7px}
+.game-only #scoreHistoryBody .score-history-actions button:not([hidden]){flex:1;min-width:80px}
 .game-only #scoreSaveStatus{font-size:.75rem;text-align:center;color:#c9e9d7;margin:2px 0;min-height:1.2em}
-.game-only #scoreHistoryDialog [hidden]{display:none!important}
-.game-only #scoreHistoryDialog[open]{display:flex;flex-direction:column;overflow:hidden!important;min-height:0;gap:5px}
-.game-only #scoreHistoryDialog[open]>:not(#scoreHistoryList){flex:none}
-.game-only #scoreHistoryDialog #scoreHistoryList{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-gutter:stable}
-html[data-marubi-rotated=true] .game-only #scoreHistoryDialog #scoreHistoryList{touch-action:none!important}
+.game-only #scoreHistoryBody [hidden]{display:none!important}
+
+/* Profile footer: equal return/close actions, centered labels and inline score foldout. */
+.game-only #profileDialog .user-links{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}
+.game-only #profileDialog .user-links #gameHome,.game-only #profileDialog .user-links #profileClose{grid-row:auto;grid-column:auto;display:grid;place-items:center;width:100%;min-width:0;height:var(--profile-row);min-height:var(--profile-row);max-height:var(--profile-row);margin:0;padding:0 5px;font:inherit;font-size:.86rem;font-weight:800;line-height:1.15;text-align:center;box-sizing:border-box;border-radius:var(--profile-frame)}
+.game-only #profileDialog .user-links #gameHome{background:linear-gradient(163deg,#ffe2d6,#edaa95 37%,#ba7264 49%,#f7b8a6 57%,#e39a88);border-color:#ffddce;color:#49251f}
+.game-only #profileDialog .user-links:has(#gameRecovery) #gameHome{grid-row:3;grid-column:1}
+.game-only #profileDialog .user-links:has(#gameRecovery) #profileClose{grid-row:3;grid-column:2}
+.game-only #profileDialog .user-links:has(#gameRecovery) #gameRecovery{grid-row:2;grid-column:1/-1}
+.game-only #profileDialog .user-links:has(#gameRecovery):has(#gameAdmin:not([hidden])) #gameRecovery{grid-column:1}
+.game-only #profileDialog .user-links:has(#gameRecovery) #gameAdmin{grid-row:2;grid-column:2}
+.game-only #profileDialog .user-links:has(#gameRecovery) #accountNavStatus{grid-row:4;grid-column:1/-1}
+.game-only #profileDialog :is(#help,#flavorGuide,#scoreGuide,#scoreHistorySection)>summary{position:relative;display:flex;justify-content:center;align-items:center;text-align:center;padding-inline:23px}
+.game-only #profileDialog :is(#help,#flavorGuide,#scoreGuide,#scoreHistorySection)>summary::after{content:"\25be";position:absolute;right:10px;top:50%;transform:translateY(-50%);line-height:1}
+.game-only #profileDialog :is(#help,#flavorGuide,#scoreGuide,#scoreHistorySection)[open]>summary::after{content:"\25b4"}
+.game-only #profileDialog #hudScaleSettings>summary{position:relative;justify-content:center;text-align:center;padding-inline:64px}
+.game-only #profileDialog #hudScaleSettings>summary small{position:absolute;right:24px;margin:0}
+.game-only #profileDialog #hudScaleSettings>summary::after{position:absolute;right:10px}
+.game-only #profileDialog .score-tools #scoreHistorySection{min-width:0;width:100%;margin:0}
+.game-only #profileDialog #scoreHistoryOpen{display:flex;justify-content:center;align-items:center;font-size:.86rem;line-height:1.15}
+.game-only #profileDialog #scoreHistoryBody{width:calc(200% + var(--profile-gap));margin-left:calc(-100% - var(--profile-gap));margin-top:var(--profile-gap);box-sizing:border-box;text-align:left;min-width:0;padding:0}
+.game-only #profileDialog #copyrightNotice>summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;align-items:center;width:100%;height:auto;min-height:25px;max-height:none;padding:0;background:none;border:none;box-shadow:none;cursor:default}
+.game-only #profileDialog #copyrightNotice>summary::after{content:none}
+.game-only #profileDialog #copyrightNotice .profile-version{grid-column:2;white-space:nowrap}
+.game-only #profileDialog #copyrightNotice .copyright-trigger{grid-column:3;justify-self:end;display:inline-flex;align-items:center;justify-content:center;gap:.25em;white-space:nowrap;border:1px solid #f1d4a9;border-radius:999px;padding:3px 9px;background:linear-gradient(163deg,#fff0d4,#d2ab83 46%,#a67c59 50%,#e8c398 58%,#ddbb93);color:#382419;box-shadow:inset 0 1px 1px #fff9,0 1px 3px #0004;font-size:.77rem;font-weight:800;line-height:1.1;cursor:pointer}
+.game-only #profileDialog #copyrightNotice .copyright-trigger::after{content:"\25be"}
+.game-only #profileDialog #copyrightNotice[open] .copyright-trigger::after{content:"\25b4"}
+.game-only #profileDialog #copyrightNotice>summary:focus-visible{outline:2px solid #f5d5ad;outline-offset:2px}
+
+/* Use the profile panel’s single scroll surface; avoid nested mobile scrolling. */
+.game-only #profileDialog #scoreHistoryList{overflow:visible;max-height:none;min-height:0}

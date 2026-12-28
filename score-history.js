@@ -2,7 +2,7 @@
 "use strict";
 (()=>{
  const member=location.pathname.startsWith("/game/"),$=id=>document.getElementById(id);
- const open=$("scoreHistoryOpen"),dialog=$("scoreHistoryDialog"),list=$("scoreHistoryList"),
+ const open=$("scoreHistoryOpen"),dialog=$("scoreHistorySection"),list=$("scoreHistoryList"),
   status=$("scoreHistoryStatus"),best=$("scoreHistoryBest"),count=$("scoreHistoryCount"),more=$("scoreHistoryMore"),retry=$("scoreHistoryRetry");
  if(!open||!dialog||!list)return;
  const guestKey="marubi.scoreHistory.guest.v1",pageSize=20,labels=["雙面火候","成形與份量","內餡搭配","刷油與裝飾","裝盤數量"],maxima=[40,24,16,12,8];
@@ -92,9 +92,8 @@
   }catch(e){if(token===epoch&&dialog.open){status.textContent="暫時無法讀取評分紀錄，請重試。";retry.hidden=false}}
   finally{if(token===epoch){loading=false;more.disabled=false;}}
  }
- open.onclick=()=>{for(const el of $("profileDialog").querySelectorAll("details[open]"))el.open=false;dialog.showModal();void load()};
- $("scoreHistoryClose").onclick=()=>dialog.close();
- dialog.addEventListener("close",()=>{if(dialog.open)return;epoch++;loading=false;open.focus({preventScroll:true})});
+ dialog.addEventListener("toggle",()=>{if(dialog.open){void load()}else{epoch++;loading=false}});
+ $("profileDialog").addEventListener("close",()=>{if(!$("profileDialog").open)dialog.open=false});
  more.onclick=()=>void load(false);retry.onclick=()=>void load(true);
  window.addEventListener("online",()=>{if(member&&pending.length)void savePending()});
  if(member)window.addEventListener("load",()=>{void window.MarubiWallet.init().then(()=>{ensureBound();if(pending.length)void savePending()}).catch(()=>{})},{once:true});
