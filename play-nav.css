@@ -748,6 +748,8 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 .icon-kitchen.game-only #stallStart .stall-bell{
  font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
  font-variant-emoji:emoji;color:#d8a327;text-shadow:none;font-weight:400;
+ /* Optical correction for the color emoji’s lower ink center; scale with the HUD. */
+ transform:translateY(-.12em);
 }
 .game-only #result .score-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em;margin:.45em 0;text-align:center}
 .game-only #result .score-counts p{margin:0;padding:.35em .25em;border:1px solid var(--ui-metal-edge);border-radius:9px;background:var(--ui-metal-bg);color:var(--ui-metal-ink)}
