@@ -240,7 +240,7 @@
 
 /* User information uses one row height and one gutter throughout. */
 .game-only .game-metal-dialog.profile-panel#profileDialog{
- --profile-gap:7px;--profile-row:40px;--profile-frame:9px;
+ --profile-gap:7px;--profile-row:40px;--profile-frame:9px;--profile-bottom-pad:17px;--profile-border:1px;
 }
 .game-only #profileDialog[open]{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:var(--profile-gap);align-content:start}
 .game-only #profileDialog>*,.game-only #profileDialog .profile-ident{margin:0;min-width:0}
@@ -941,3 +941,9 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 
 /* Use the profile panel’s single scroll surface; avoid nested mobile scrolling. */
 .game-only #profileDialog #scoreHistoryList{overflow:visible;max-height:none;min-height:0}
+
+/* Precisely center the collapsed footer between the preceding row and outer frame. */
+.game-only #profileDialog{padding-block-end:var(--profile-bottom-pad)}
+.game-only #profileDialog #copyrightNotice:not([open])>summary{transform:translateY(calc((var(--profile-bottom-pad) + var(--profile-border) - var(--profile-gap))/2))}
+.game-only #profileDialog #copyrightNotice .profile-version>span{font-weight:400}
+.game-only #profileDialog #copyrightNotice .profile-version #version{font-weight:700}
