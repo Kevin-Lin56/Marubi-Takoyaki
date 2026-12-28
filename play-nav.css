@@ -857,3 +857,28 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
 @keyframes perfect-popper-kick{0%,100%{transform:rotate(-37deg)}10%{transform:rotate(-42deg) scale(.94)}25%{transform:rotate(-30deg) scale(1.05)}45%{transform:rotate(-37deg)}}
 @keyframes perfect-popper-burst{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.45)}8%{opacity:1}52%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--spin))}88%,100%{opacity:0;transform:translate(calc(var(--dx) + 12px),calc(var(--dy) + 26px)) rotate(calc(var(--spin) + 180deg))}}
 @media(prefers-reduced-motion:reduce){.game-only #result .perfect-rank-title,.game-only #result .perfect-popper-cone{animation:none}.game-only #result .perfect-confetti{animation:none;opacity:0}}
+/* Both profile guides share one readable typography hierarchy; no blank line after titles. */
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody){
+ font-family:inherit;font-size:.90rem;font-weight:400;line-height:1.5;overflow-wrap:anywhere;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) .cooking-steps{
+ padding-inline-start:1.65em;display:grid;gap:.7em;margin:.35em 0;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) .cooking-steps li{
+ font-family:inherit;font-size:1em;line-height:1.5;font-weight:400;margin:0;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) .cooking-steps li::marker{
+ font-size:1.12em;font-weight:800;color:#ffcf70;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) b{
+ font-family:inherit;font-size:1.12em;font-weight:800;color:#ffcf70;line-height:1.35;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) :is(li,.guide-hint)>b:first-child{
+ display:block;margin:0;line-height:1.35;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) strong{
+ font-family:inherit;font-size:inherit;font-weight:400;color:#ff8585;
+}
+.game-only #profileDialog :is(#opsBody,#scoreGuideBody) :is(.guide-hint,.score-guide-lead){
+ font-family:inherit;font-size:inherit;font-weight:400;line-height:1.5;margin:.55em 0;text-align:left;
+}
