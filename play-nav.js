@@ -146,7 +146,7 @@
    showEntry(!done||(cameFromHome&&!reload));
    home?.addEventListener("click",()=>{try{sessionStorage.removeItem(guestSessionKey)}catch{}});
  }
- const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details")];
+ const profileSections=[...byId("profileDialog").querySelectorAll(":scope > details, :scope > .score-tools > details")];
  for(const section of profileSections){
    section.setAttribute("name","marubi-profile-sections");
    section.querySelector("summary").addEventListener("click",event=>{
