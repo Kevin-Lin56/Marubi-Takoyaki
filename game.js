@@ -1731,10 +1731,35 @@ let scorePreviewFrame=0,scorePreviewStart=0,scorePreviewLast=-Infinity,scorePrev
   $("scoreCloseupFallback").replaceChildren();$("scoreCloseupFallback").hidden=true;delete $("scoreCloseup").dataset.renderer;
   if(typeof setQuick==="function")setQuick();
  }
- $("result").addEventListener("close",clearScoreCloseup);
+ function showScoreRank(points){
+  const rank=$("rank"),perfect=points===100;
+  rank.classList.toggle("perfect-rank",perfect);
+  rank.replaceChildren();
+  if(!perfect){rank.textContent=points>=85?"金黃滿堂":points>=65?"屋台好手":"下一盤會更好";return;}
+  const title=document.createElement("span");title.className="perfect-rank-title";title.textContent="風華絕代";
+  const colors=["#ff577f","#ffd76a","#68e7f5","#a48cff","#7cf5b8","#ff9b5d"];
+  const makePopper=(side)=>{
+   const popper=document.createElement("span");popper.className="perfect-popper "+side;popper.setAttribute("aria-hidden","true");
+   const cone=document.createElement("i");cone.className="perfect-popper-cone";popper.append(cone);
+   const stream=document.createElement("span");stream.className="perfect-popper-stream";
+   for(let i=0;i<14;i++){
+    const piece=document.createElement("i");piece.className="perfect-confetti";
+    piece.style.setProperty("--color",colors[(i+(side==="right"?2:0))%colors.length]);
+    piece.style.setProperty("--dx",(38+(i%7)*10)+"px");
+    piece.style.setProperty("--dy",(-17+(i%5)*9-(i%3)*7)+"px");
+    piece.style.setProperty("--spin",(90+(i%5)*120)+"deg");
+    piece.style.setProperty("--delay",(i%7)*30+"ms");
+    stream.append(piece);
+   }
+   popper.append(stream);return popper;
+  };
+  rank.append(makePopper("left"),title,makePopper("right"));
+ }
+ function clearScoreRank(){const rank=$("rank");rank.classList.remove("perfect-rank");rank.textContent="料理評分";}
+ $("result").addEventListener("close",()=>{clearScoreCloseup();clearScoreRank();});
 
 $("finish").onclick=()=>{if(!getCount()||finished||stall.playing()||seasonPending)return;finished=true;cancelTouchDrags();syncAudio();paint();const s=score(pan.plated.filter(Boolean));$("score").textContent=s.points;$("scoreMeter").value=s.points;
- $("rank").textContent=s.points>=85?"金黃滿堂":s.points>=65?"屋台好手":"下一盤會更好";
+ showScoreRank(s.points);
  $("feedback").textContent="各顆獨立評分，前四項平均後加上裝盤數量分數。";
  $("scoreAverage").textContent=s.average.toFixed(1)+" / 92";$("scoreActual").textContent=s.total+" 顆";$("scoreTotal").textContent="8 顆";
  $("breakdown").replaceChildren(...["雙面火候 / 40","成形與份量 / 24","內餡搭配 / 16","刷油與裝飾 / 12","裝盤數 / 8"].map((n,i)=>{const a=document.createElement("li");a.textContent=n+"：取得 "+s.rows[i];return a}));

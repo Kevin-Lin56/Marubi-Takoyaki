@@ -832,3 +832,28 @@ html:has(body.game-only),body.game-only{overscroll-behavior:none}
  color:#10371c;border-color:#e5ffd6;
  box-shadow:inset 0 1px 1px #f4ffdf,inset 0 -2px 2px #244d28a8,0 2px 5px #0d0a0fb0;text-shadow:0 1px #d9f5c070;
 }
+
+/* Perfect score: a brief silent pair of inward-facing party poppers. */
+.game-only #result .summary-card #rank.perfect-rank{
+ position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;
+ min-height:1.68em;padding:0 1.8em;overflow:hidden;font-size:28px;line-height:1.2;
+ font-weight:900;text-align:center;white-space:nowrap;
+}
+.game-only #result .perfect-rank-title{
+ position:relative;z-index:2;display:inline-block;letter-spacing:.08em;
+ color:#ffcf70;background:linear-gradient(95deg,#ff80a4 0%,#ffd76a 22%,#7cf5b8 42%,#68e7f5 60%,#b2a0ff 81%,#ff80a4 100%);
+ -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+ background-size:180% 100%;filter:drop-shadow(0 1px 2px #0009);
+ animation:perfect-rank-shine 3s ease-in-out 2;
+}
+.game-only #result .perfect-popper{position:absolute;z-index:1;bottom:.16em;left:.12em;width:1.5em;height:1.4em;pointer-events:none}
+.game-only #result .perfect-popper.right{left:auto;right:.12em;transform:scaleX(-1)}
+.game-only #result .perfect-popper-cone{position:absolute;bottom:.05em;left:.04em;width:1.12em;height:.76em;transform:rotate(-37deg);transform-origin:12% 75%;clip-path:polygon(0 48%,100% 0,100% 100%);background:repeating-linear-gradient(106deg,#f8df8b 0 16%,#a75bca 17% 26%,#f189a6 27% 38%,#fdd568 39% 54%);filter:drop-shadow(0 1px 1px #0008);animation:perfect-popper-kick 1.65s ease-out 2}
+.game-only #result .perfect-popper-stream{position:absolute;left:.87em;bottom:.88em;width:0;height:0}
+.game-only #result .perfect-confetti{position:absolute;width:.20em;height:.09em;left:0;top:0;border-radius:1px;background:var(--color);opacity:0;animation:perfect-popper-burst 1.65s cubic-bezier(.18,.7,.35,1) var(--delay) 2 both}
+.game-only #result .perfect-confetti:nth-child(3n){height:.18em;width:.075em}
+.game-only #result .perfect-confetti:nth-child(4n){height:.13em;width:.13em;border-radius:50%}
+@keyframes perfect-rank-shine{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes perfect-popper-kick{0%,100%{transform:rotate(-37deg)}10%{transform:rotate(-42deg) scale(.94)}25%{transform:rotate(-30deg) scale(1.05)}45%{transform:rotate(-37deg)}}
+@keyframes perfect-popper-burst{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.45)}8%{opacity:1}52%{opacity:1;transform:translate(var(--dx),var(--dy)) rotate(var(--spin))}88%,100%{opacity:0;transform:translate(calc(var(--dx) + 12px),calc(var(--dy) + 26px)) rotate(calc(var(--spin) + 180deg))}}
+@media(prefers-reduced-motion:reduce){.game-only #result .perfect-rank-title,.game-only #result .perfect-popper-cone{animation:none}.game-only #result .perfect-confetti{animation:none;opacity:0}}

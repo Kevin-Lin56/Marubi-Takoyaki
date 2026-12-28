@@ -868,7 +868,7 @@ function score(pan){
  const pieces=plates.map(p=>{
   const c=surfaceCooking(p),qualified=c.cooked&&!c.burnt;
   const gold=clamp(c.gold-c.brown,0,1);
-  const heat=gold*40*(qualified?1:.50);
+  const heat=(gold+1e-9>=.95?40:gold/.95*40)*(qualified?1:.50);
   // A full well holds 1.05 units; 90% retained earns all portion points.
   const retained=Math.max(0,(Number(p.batter)||0)+(Number(p.refilled)||0));
   const portion=clamp(retained/(1.05*.90),0,1);
